@@ -1,0 +1,5 @@
+# decide 시험: 기존 ADR을 대체하는 결정 (저장 방식 변경)
+/ld:decide 데이터 저장을 JSON 파일 대신 SQLite로 바꿀지 정하고 싶어
+SQLite로 바꾸자.
+@until 커밋할까요 @send 좋아.
+네, 커밋해.
