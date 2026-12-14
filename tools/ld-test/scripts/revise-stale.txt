@@ -1,0 +1,6 @@
+# revise 시험: decide로 ADR-0003을 ADR-0006(SQLite)으로 대체한 상태(연습 저장소 태그 stale-adr0006)에서 확정 문서 4개를 고친다.
+/ld:revise ADR-0006(SQLite 저장)을 확정 문서에 반영해 줘
+@until 개정할까요 @send 추천대로 해 줘.
+네, 이대로 개정해.
+@until 커밋할까요 @send 추천대로 해 줘.
+네, 커밋해.

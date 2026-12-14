@@ -1,0 +1,55 @@
+---
+name: revise
+description: Revise an approved document of an LD project (PRD, tech stack, architecture, spec, plan, review guide, overview) with user approval - bump the revision, add a history row with the reason ID, archive old history rows, find the task cards and documents the change affects and mark them, and commit as DOC. Use when a confirmed document must change, after /ld:decide replaced an ADR, when /ld:next stopped as blocked, or when the user says "문서 고쳐줘", "스펙 개정", "/ld:revise".
+argument-hint: "[문서와 바꿀 내용 (선택)]"
+---
+
+# LD revise
+
+Language rule: write everything the user sees in Korean, every sentence included. Keep IDs, paths and commands in English.
+
+Before starting, read `../../reference/conventions.md` (relative to this skill's folder), especially §4 (revisions), §9 (when documents change) and §10 (approval).
+
+## 0. Readiness
+
+1. If `docs/.ld.json` does not exist, say only: "이 저장소는 LD를 쓰지 않습니다. `/ld:kickoff` 또는 `/ld:adopt`로 시작하세요." and stop.
+2. Read `docs/STATUS.md`. Note a task in `진행` or `막힘`: a revision that unblocks it is expected; a revision that changes what a `진행` task is doing needs the user's explicit yes.
+3. `git status --short`: if there are uncommitted changes outside the documents to revise (e.g. a task in progress), say so. The `DOC:` commit will contain only this revision's files; do not touch or discard the other changes.
+
+## 1. What changes and why
+
+1. Take the request from the argument, the user, the list `decide` left ("`/ld:revise`로 고칠 문서"), or the reason a task is `막힘`. Ask if unclear: which document, what change, why.
+2. Every revision has a reason ID: a task (`T-`), decision (`ADR-`, `D-`), feedback (`FB-`), assumption checked (`A-`) or question answered (`Q-`). If there is none yet, record a `D-NNN` (small decision) with the user's reason, numbered per conventions §3.
+3. Classify:
+   - typo or wording only: fix it, no revision, no history row; still show the change;
+   - content change: +0.1;
+   - scope or structure change (requirements added or removed, dependency rules, data model, phase goals): +1.0, and the doc reviewer runs before approval;
+   - against an adopted ADR: not here. Write a new ADR first with `/ld:decide`, then revise.
+4. Read only what you need: the sections to change, and what cites them.
+
+## 2. Draft the change
+
+1. Edit the document(s). When one decision changes several documents (e.g. an ADR replacement touching tech stack, architecture, a spec and the review guide), revise them together in this one run, each with its own revision bump and history row naming the same reason ID.
+2. Bump the header (`리비전`, `최근 개정`) and add one history row per document: `| 1.3 | YYYY-MM-DD | <바뀐 내용> | <이유 ID> |`. One bump per document per revision run.
+3. History limit: if a document now has more than `limits.changelogRows` (default 5) rows, move the oldest rows to `archive/changelog/<document file name>` (create it with a title line and the same table header; append, newest last) and leave a link line under the history table: `이전 이력: [archive/changelog/<name>](<relative path>)`.
+4. Keep `근거` lines current (e.g. cite the new ADR instead of the replaced one).
+5. Specs hold the current what and how; the why goes to the ADR or `D-` entry, not into the spec.
+
+## 3. Impact
+
+1. Find what relied on the changed parts: Grep the changed IDs and section names (`REQ-004`, `spec/storage.md §저장`, the replaced ADR) in `plan/`, other specs, `review-guide.md`, `checklist.md`, `CLAUDE.md`.
+2. Task cards: for each `대기` or `막힘` card whose 근거, 읽을 것, 완료 기준 or 바뀔 파일 depend on the change, add the line `- 다시 볼 것: <무엇이 바뀌었나> (DOC YYYY-MM-DD)` under its fields. Do not rewrite cards here; `/ld:plan <ID>` or the next `/ld:next` re-checks them. `완료` cards are not changed; if finished code no longer matches the revised document, say so and propose a new card (via `/ld:plan`).
+3. Other documents that now contradict the change and were not part of the request: list them and ask whether to include them in this revision.
+
+## 4. Review and approval
+
+1. For a +1.0 revision, or when the user asks, run the LD doc reviewer agent (`ld:doc-reviewer`) in a fresh context with the changed documents, stage `개정`, the diff, and earlier deferred findings. Show the findings; the user chooses what to fix; deferred findings get a reason (recorded as `Q-`/`D-` in the document). If no reviewer is available, say so.
+2. Show the change (a short diff summary per document: sections, old → new), the revision bumps, and the impact list.
+3. Ask: "이대로 개정할까요?" Only an explicit yes given after the user has seen the change counts. A document stays `확정` after an approved revision; without approval, revert your edits or leave them uncommitted as the user chooses.
+
+## 5. Finish
+
+1. Check that no `{{` placeholder remains, and that links in the changed documents resolve (including the new archive/changelog link).
+2. Update `docs/STATUS.md`: 최근 결정 (one line with the reason ID), 미정 사항 (questions answered or opened). If a `막힘` task is now unblocked, say so and set its STATUS line back to `<ID> (진행)` only if the user wants to resume now; otherwise leave it for `/ld:next`.
+3. List the files and propose the commit `DOC: <요약> (<이유 ID>)` with exactly the revision's files. Commit only after the user says yes. Do not push.
+4. Tell the user what comes next: resume the blocked task with `/ld:next`, re-check marked cards with `/ld:plan <ID>`, or nothing.

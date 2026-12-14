@@ -2,12 +2,13 @@
 
 - 단계: 개발 (플러그인 제작). 작업 목록은 [plan.md](plan.md) 10절
 - 진행 중: 없음
-- 다음 작업: T-010 `revise`, `feedback`, `status`, `phase-end`, `find`
+- 다음 작업: T-011 훅 3개
 
 ## 최근 작업
 
 | 작업 | 요약 | 일지 |
 | --- | --- | --- |
+| T-010 | `revise`, `feedback`, `status`, `find`, `phase-end` 스킬, 피드백 템플릿, 링크 검사 도구 | [log/2026-12.md](log/2026-12.md) |
 | T-009 | `next` 스킬(작업 하나를 커밋까지), 사용자 옵션 3개 | [log/2026-12.md](log/2026-12.md) |
 | T-008 | 에이전트 `doc-reviewer`, `code-reviewer` | [log/2026-12.md](log/2026-12.md) |
 | T-007 | `plan` 스킬(로드맵, 단계 작업 카드, 준비 점검), 카드 형식 검사 도구 | [log/2026-12.md](log/2026-12.md) |

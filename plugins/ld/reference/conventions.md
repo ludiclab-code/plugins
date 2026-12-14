@@ -10,6 +10,8 @@ Every LD skill and agent follows these rules. Skills point here instead of repea
   - document status: `초안` / `검토됨` / `확정`
   - task status: `대기` / `진행` / `완료` / `막힘`
   - ADR status: `제안` / `채택` / `대체됨`
+  - feedback status: `열림` / `처리됨`
+  - a card that a document revision affects gets an extra line `- 다시 볼 것: <이유> (<DOC 날짜>)`; `plan` or `next` removes it after re-checking
 - Template placeholders look like `{{이름}}`. None may remain in a saved document.
 
 ## 2. Is LD active here?
@@ -99,6 +101,7 @@ Exceptions:
 - Log: append only.
 - STATUS: overwritten freely, no revision, no history.
 - `decisions/README.md`: a plain index, no revision.
+- Feedback items (`feedback/FB-NNN-<title>.md`, template `templates/docs/feedback/item.md`): records, no revision. Status `열림` → `처리됨`.
 
 ## 5. What to read (read layers)
 
