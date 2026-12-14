@@ -14,7 +14,7 @@ Before starting, read `../../reference/conventions.md` (relative to this skill's
 
 1. If `docs/.ld.json` does not exist, say only: "이 저장소는 LD를 쓰지 않습니다. `/ld:kickoff` 또는 `/ld:adopt`로 시작하세요." and stop.
 2. Resolve paths from `.ld.json` `paths` (`plan`, `spec`, `prd`, `techStack`, `decisions`), else the defaults (`docs/plan/`, `docs/spec/`, `docs/prd.md`, `docs/tech-stack.md`, `docs/decisions/`). Read `docs/STATUS.md`, the PRD, `tech-stack.md`, `spec/architecture.md` and the ADR index. Read component specs only for the parts you plan now.
-3. `spec/architecture.md` must be `상태: 확정`. If not, follow conventions §10 (`approvalStrictness`, default `경고`: warn and ask "그래도 진행할까요?"; `막음`: stop).
+3. `spec/architecture.md` must be `상태: 확정`. If not, follow conventions §10 (approval strictness setting, now `${user_config.approvalStrictness}`; warn and ask "그래도 진행할까요?"; `막음`: stop).
 4. Consistency check before planning: if a confirmed document cites an ADR whose status is `대체됨`, or the ADR index lists an ADR that a confirmed spec contradicts, the documents are out of date. List them and recommend `/ld:revise` first; treat it like an unapproved stage (conventions §10). Planning on stale specs produces wrong cards.
 5. If a task is `진행` in STATUS, say so; planning does not touch that card unless the user asks.
 6. What to do:

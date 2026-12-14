@@ -1,0 +1,92 @@
+---
+name: next
+description: Do one development task of an LD project from start to commit - read the card and only what it lists, replan, implement within the card's files, verify with evidence, get a fresh-context code review, update documents and the log, then commit after approval and stop. Use when the user says "다음 작업", "작업 진행", "T-012 진행해줘", "/ld:next".
+argument-hint: "[작업 ID (선택, 없으면 STATUS의 다음 작업)]"
+---
+
+# LD next
+
+Language rule: write everything the user sees in Korean, every sentence of every reply included (also the first line after long tool work). Keep IDs, paths, code and commands in English.
+
+Before starting, read `../../reference/conventions.md` (relative to this skill's folder), especially §5-§11 and §14. The log entry format is `../../templates/docs/log/entry.md`; the checklist template is `../../templates/docs/checklist.md`.
+
+Settings (user options):
+- Approval strictness: `${user_config.approvalStrictness}`
+- Suggest clearing context after a task: `${user_config.suggestClear}`
+- New session per task: `${user_config.sessionPerTask}`
+
+One run of this skill = one task = one commit = one log entry. Never start a second task in the same run.
+
+## 0. Readiness and lock
+
+1. If `docs/.ld.json` does not exist, say only: "이 저장소는 LD를 쓰지 않습니다. `/ld:kickoff` 또는 `/ld:adopt`로 시작하세요." and stop.
+2. Read layer 1 only: `CLAUDE.md`, `docs/STATUS.md`, `docs/.ld.json` (paths, `taskPrefix`, limits).
+3. Lock: if STATUS shows a task `진행` (or `막힘`), that task comes first. Say which, and ask whether to continue it or, for `막힘`, whether the blocking reason is resolved. Do not start another task.
+4. Working tree: run `git status --short`. If there are changes that do not belong to the task being resumed, stop and ask the user what to do with them (commit separately, stash, or keep). The review and the commit must contain only this task's changes. Never discard changes yourself.
+5. Pick the task: the argument, else STATUS 다음 작업. Find its card in the current `plan/phase-N.md` (Grep the ID; read only that card). Check:
+   - the phase file is `상태: 확정` (else conventions §10 with the approval strictness above: `경고` → warn and ask "그래도 진행할까요?", `막음` → stop);
+   - the card is `대기` and every `선행 작업` is `완료`;
+   - the card has 근거, 완료 기준, 검증 방법, 바뀔 파일, 읽을 것. A small-change card (fast path) needs only 목표, 완료 기준, 바뀔 파일.
+   If a check fails, say what is missing and stop (offer `/ld:plan <ID>` to fix the card).
+6. Take the lock: set the card's `상태: 진행` and STATUS `진행 중: <ID> (진행)`. These edits are part of this task's commit.
+
+## 1. Read (layer 2) and replan
+
+1. Read the sections listed in `읽을 것` (by `§`, not whole documents), the card's `근거` IDs as needed, and the checklist items (`docs/checklist.md`) whose tags or path patterns overlap `바뀔 파일`. Do not read other documents unless a judgment needs them (layer 3), and search rather than read whole (layer 4).
+2. Replan before writing code:
+   - Grep the log for this task ID and for "다음 작업에 영향" entries of earlier tasks; Grep for deferred review findings that name these files. Apply what still holds.
+   - If a premise changed (an earlier task changed an interface, a spec section, an ADR), fix the card and the spec first when the change is inside this task's scope (conventions §9), and tell the user. If it is outside the scope or changes an approved decision, go to "Blocking" below.
+   - Look for existing code that already does part of this (Grep names, similar functions). Reuse it.
+   - Check that the feature fits the current structure and the architecture's dependency rules. If it only fits with a workaround (special-case branch, temporary adapter, duplicated logic), do not force it: go to "Blocking" and propose a `정리` task before this one.
+3. If the card does not say something the work needs, ask; do not guess.
+
+## 2. Implement
+
+- Change only files listed in `바뀔 파일`. Needing another file means "Blocking" (the card must be revised first), unless the user approves adding it to the card now; then update the card's 바뀔 파일 in the same task.
+- Document first: if implementing makes a spec detail concrete or different and that document is in `바뀔 것 같은 문서`, edit the spec first (revision +0.1, one history row whose 이유 is the task ID), then the code.
+- If a file in 바뀔 파일 has changes you did not make (seen in step 0.4 or now), do not overwrite them; ask.
+- Follow `CLAUDE.md` code rules and the review guide's 주요 위험. Write the tests together with the code.
+
+## 3. Verify with evidence
+
+1. Run exactly what the card's `검증 방법` says, plus the project's test and lint commands from `CLAUDE.md` if the card does not include them. If a listed command does not work on this OS (e.g. a PowerShell-only command on macOS), run the equivalent and record both.
+2. Record for each command: the command, exit code, key result (e.g. "12 passed"), verdict `PASS`/`FAIL`.
+3. On `FAIL`, fix and run again; the evidence is from the final run. Never claim `완료` without evidence.
+4. A manual check (screen, device, another OS) that you cannot do: ask the user to do it and give the exact steps; their reported result is the evidence, marked as reported by the user.
+5. Check each item of `완료 기준` against the evidence; name any item not shown.
+
+## 4. Code review (fresh context)
+
+1. Confirm with `git status --short` that only this task's files changed (plus the card and STATUS edits).
+2. Call the LD code reviewer agent (`ld:code-reviewer`) in a fresh context. Give it: the card (ID and phase file), the changed files and the diff (`git diff` plus new untracked files), the verification evidence, the spec sections and ADRs from 근거/읽을 것, and earlier deferred findings for these files with their reasons. If no reviewer agent is available, say that the review was skipped and why.
+3. Show the findings as reported. The user chooses which to fix. Never fix findings on your own.
+4. Fix the chosen ones, then run the verification again (new evidence). Re-review only if the fixes were large; say which you did.
+5. For each finding the user defers, ask for the reason if none was given. Record finding and reason in the log entry. An empty or token reason ("나중에") is not a deferral; say so and ask again.
+
+## 5. Documents and log
+
+1. Card: `상태: 완료`. If the done criterion had to change, it changed with the user's yes and is noted in the log.
+2. Later cards: if this task changes what a later card assumes (interface, file, criterion), update those cards now (phase file revision +0.1, history row with this task ID), or mark them `다시 볼 것` if the change needs a decision.
+3. Spec sync: specs touched in scope already have their revision and history row; check that spec and code agree.
+4. Checklist: if a review finding repeats one recorded before (Grep the log and the checklist for the same meaning), add an item to `docs/checklist.md` (create it from the template if missing) with tags and path pattern, e.g. `- [storage, src/todo/storage.py] 데이터 파일은 원자적 저장 함수로만 쓴다 (출처: T-004 R-1)`.
+5. Candidates: propose at most 3 `D-`/`A-`/`Q-` candidates that came up (a small decision made, an assumption confirmed or new, a question). Record only those the user accepts, in the documents they belong to (IDs per conventions §3). Skip this when nothing worth recording happened.
+6. Log entry: append to `log/YYYY-MM.md` (create it if missing) from the template: 한 일, 검증 (evidence lines), 결정, 가정·질문, 개정한 문서 (with revision changes), 리뷰 (R-n: fixed, deferred with reasons; mark structure findings `[구조]`), 배운 것, 다음 작업에 영향. No commit hash.
+7. STATUS: 진행 중 `없음`, 다음 작업 = the next `대기` card whose 선행 작업 are done (or `단계 N 작업 끝 → /ld:phase-end`), add this task to 최근 작업 (keep the newest 5 rows; older ones are in the log), update 막힌 것, 미정 사항, 최근 결정.
+
+## 6. Commit and stop
+
+1. List the files in this commit: code, tests, documents changed by the task, the card, STATUS, the log.
+2. Propose the message `<ID>: <요약>` (e.g. `T-012: 로그인 화면 기본 틀`), following any commit prefix rule in `CLAUDE.md`. Commit only after the user says yes. Do not push.
+3. Stop. Do not start the next task. Then, in one or two lines:
+   - if suggest-clearing is `true`: suggest `/clear` before the next task (`/ld:next` will read STATUS and the next card only);
+   - if new-session-per-task is `true`: instead suggest opening a new session named `<next ID> <이름>` for the next task;
+   - structure check: count the tasks completed since the last structure review (Grep the log for `구조 점검`); if it reaches `limits.structureReviewEvery` (default 8), or the reviewer reported a second `[구조]` finding in the same area, recommend `/ld:restructure`;
+   - if every card of the phase is `완료`, recommend `/ld:phase-end`.
+
+## Blocking
+
+When the work cannot continue inside the card (a file outside 바뀔 파일, a change to an approved document or decision, a structure that only fits with a workaround, missing information the user cannot answer now):
+
+1. Set the card to `막힘(<한 문장 이유>)` and STATUS 진행 중 to `<ID> (막힘)` with the reason under 막힌 것.
+2. Stop and explain what needs to change and why, and the options (revise the card with `/ld:plan <ID>`, revise a document with `/ld:revise`, record a decision with `/ld:decide`, add a `정리` task first).
+3. Leave the uncommitted work as it is; tell the user what is uncommitted. Do not commit a half-done task.

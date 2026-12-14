@@ -18,6 +18,7 @@ def main():
     ap.add_argument("script"); ap.add_argument("sandbox"); ap.add_argument("out")
     ap.add_argument("--claude", default=shutil.which("claude") or os.path.expanduser("~/.local/bin/claude.exe"))
     ap.add_argument("--resume", default=None)
+    ap.add_argument("--tools", default=TOOLS, help="허용 도구 목록 (기본: 문서 작업용)")
     a = ap.parse_args()
     with open(a.script, encoding="utf-8") as f:
         msgs = [l.rstrip("\n") for l in f if l.strip() and not l.startswith("#")]
@@ -27,7 +28,7 @@ def main():
     def send(m, log):
         nonlocal sid, last, i
         cmd = [a.claude, "-p", m, "--plugin-dir", PLUGIN_DIR, "--output-format", "json",
-               "--permission-mode", "acceptEdits", "--allowedTools", TOOLS]
+               "--permission-mode", "acceptEdits", "--allowedTools", a.tools]
         if sid:
             cmd += ["--resume", sid]
         r = subprocess.run(cmd, cwd=a.sandbox, capture_output=True, text=True, encoding="utf-8")

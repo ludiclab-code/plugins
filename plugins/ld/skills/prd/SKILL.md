@@ -14,7 +14,7 @@ Before starting, read `../../reference/conventions.md` (relative to this skill's
 
 1. If `docs/.ld.json` does not exist, say only: "이 저장소는 LD를 쓰지 않습니다. `/ld:kickoff` 또는 `/ld:adopt`로 시작하세요." and stop.
 2. Resolve paths: the PRD is at `paths.prd` in `.ld.json`, else `docs/prd.md`; the overview at `paths.overview`, else `docs/overview.md`. Read `docs/STATUS.md` and the overview. Do not read other documents unless needed.
-3. The overview must be `상태: 확정`. If it is not, follow conventions §10: with `approvalStrictness` at `경고` (the default when the option is not set), warn and ask "그래도 진행할까요?"; at `막음`, stop.
+3. The overview must be `상태: 확정`. If it is not, follow conventions §10: with the approval strictness setting (now `${user_config.approvalStrictness}`) at `경고`, warn and ask "그래도 진행할까요?"; at `막음`, stop.
 4. If a PRD already exists:
    - `상태: 초안` with `{{...}}` placeholders left: an earlier interview was cut off. Show what is filled and resume at the first unfilled section.
    - `상태: 확정` or `검토됨`: this is a revision. Ask what to change (or use the argument), change only that, bump the revision (minor for small changes, major when requirements are added or removed), add a change-history row, and skip to step 3. Tell the user that `/ld:revise` is the usual way to change a confirmed document and that this skill will do the same.

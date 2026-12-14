@@ -14,7 +14,7 @@ Before starting, read `../../reference/conventions.md` (relative to this skill's
 
 1. If `docs/.ld.json` does not exist, say only: "이 저장소는 LD를 쓰지 않습니다. `/ld:kickoff` 또는 `/ld:adopt`로 시작하세요." and stop.
 2. Resolve paths from `.ld.json` `paths` (`techStack`, `prd`, `overview`, `decisions`, `reviewGuide`), else the defaults (`docs/tech-stack.md`, `docs/prd.md`, `docs/overview.md`, `docs/decisions/`, `docs/review-guide.md`). Read `docs/STATUS.md`, the overview and the PRD.
-3. The PRD must be `상태: 확정`. If not, follow conventions §10 (`approvalStrictness`, default `경고`: warn and ask "그래도 진행할까요?"; `막음`: stop).
+3. The PRD must be `상태: 확정`. If not, follow conventions §10 (approval strictness setting, now `${user_config.approvalStrictness}`; warn and ask "그래도 진행할까요?"; `막음`: stop).
 4. If `tech-stack.md` exists as an unfinished draft, resume at the first unfilled area. If it is confirmed, this is a revision: change only the area asked for, through the same comparison and ADR rules below, bump the revision and add a change-history row.
 
 ## 1. Interview

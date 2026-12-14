@@ -14,7 +14,7 @@ Before starting, read `../../reference/conventions.md` (relative to this skill's
 
 1. If `docs/.ld.json` does not exist, say only: "이 저장소는 LD를 쓰지 않습니다. `/ld:kickoff` 또는 `/ld:adopt`로 시작하세요." and stop.
 2. Resolve paths from `.ld.json` `paths` (`spec`, `prd`, `techStack`, `decisions`, `reviewGuide`, `overview`), else the defaults (`docs/spec/`, `docs/prd.md`, `docs/tech-stack.md`, `docs/decisions/`, `docs/review-guide.md`, `docs/overview.md`). Read `docs/STATUS.md`, the PRD, `tech-stack.md`, the ADR index and `review-guide.md`. Open the overview and individual ADRs only when needed.
-3. `tech-stack.md` must be `상태: 확정`. If not, follow conventions §10 (`approvalStrictness`, default `경고`: warn and ask "그래도 진행할까요?"; `막음`: stop).
+3. `tech-stack.md` must be `상태: 확정`. If not, follow conventions §10 (approval strictness setting, now `${user_config.approvalStrictness}`; warn and ask "그래도 진행할까요?"; `막음`: stop).
 4. Where to start:
    - With a component name as argument: architecture must be `확정`; write or revise only that component's spec (steps 3-5).
    - `spec/architecture.md` missing or an unfinished draft: start or resume at step 1.
