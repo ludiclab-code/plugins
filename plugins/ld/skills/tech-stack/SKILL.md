@@ -1,0 +1,77 @@
+---
+name: tech-stack
+description: Choose the technology stack of an LD project by interview. Presents candidates and a recommendation per area, compares alternatives for every new dependency, records big choices as ADRs, fills the commands in CLAUDE.md and drafts docs/review-guide.md. Use after the PRD is approved, or when the user says "기술 스택", "언어 정하기", "프레임워크 선택", "/ld:tech-stack".
+argument-hint: "[고칠 분야 (선택)]"
+---
+
+# LD tech-stack
+
+Language rule: write everything the user sees (questions, options, summaries, documents) in Korean. Keep IDs, paths and commands in English.
+
+Before starting, read `../../reference/conventions.md` (relative to this skill's folder). Its rules apply throughout. Templates: `../../templates/docs/tech-stack.md`, `../../templates/docs/decisions/adr.md`, `../../templates/docs/decisions/README.md`. Review-guide starter templates, when present, are in `../../templates/review-guide/`.
+
+## 0. Readiness check
+
+1. If `docs/.ld.json` does not exist, say only: "이 저장소는 LD를 쓰지 않습니다. `/ld:kickoff` 또는 `/ld:adopt`로 시작하세요." and stop.
+2. Resolve paths from `.ld.json` `paths` (`techStack`, `prd`, `overview`, `decisions`, `reviewGuide`), else the defaults (`docs/tech-stack.md`, `docs/prd.md`, `docs/overview.md`, `docs/decisions/`, `docs/review-guide.md`). Read `docs/STATUS.md`, the overview and the PRD.
+3. The PRD must be `상태: 확정`. If not, follow conventions §10 (`approvalStrictness`, default `경고`: warn and ask "그래도 진행할까요?"; `막음`: stop).
+4. If `tech-stack.md` exists as an unfinished draft, resume at the first unfilled area. If it is confirmed, this is a revision: change only the area asked for, through the same comparison and ADR rules below, bump the revision and add a change-history row.
+
+## 1. Interview
+
+Follow the interview rules: one question per message; say in one line why it matters; offer 2-4 candidates with your recommendation first, and for each one line on its effect for this project. Save the draft to `tech-stack.md` after every answer (copy the template on the first answer), keeping `상태: 초안`. Anything left undecided becomes a `Q-NNN` in `미정 사항`.
+
+New IDs (`REQ-`, `NFR-`, `D-`, `Q-`, `A-`, ADR numbers) follow conventions §3: unique across the project, next number = highest found anywhere under `docs/` + 1. Search before you add one.
+
+Ground every recommendation in the documents: the overview's constraints (platforms, deadline, team size, technologies already fixed) and principles, and the PRD's NFRs. Say which constraint or NFR drives each recommendation. Technologies the overview lists as already fixed are not asked again; record them with "이미 정해짐 (개요 제약)".
+
+Areas, in order (skip those that do not apply, and say why):
+
+1. 언어와 런타임
+2. 프레임워크·주요 라이브러리
+3. 데이터 저장 (형식, 위치, 저장 방식 — tie it to data-safety principles if any)
+4. 테스트 (framework, how to run, what kinds)
+5. 빌드·배포·실행 방법 (packaging, target platforms, CI if wanted)
+6. 개발 환경 (tools to install, formatter, linter)
+7. 외부 서비스 (only if the PRD needs any; costs and rate limits)
+
+Rules:
+
+- **New dependency = alternatives compared.** Never settle a library, framework or external service without comparing at least two options (including "표준 라이브러리만 사용" where it is a real option): strengths, weaknesses, license, maintenance status.
+- **Big choices get an ADR.** A choice is big when it is hard to reverse or shapes the structure: language, main framework, data storage, external services. For each, write `decisions/NNNN-<kebab-title>.md` from the ADR template with background, decision, alternatives table and consequences, `상태: 채택` once the user chooses. Next number = highest existing + 1. Add a row to `decisions/README.md`. Link the ADR in the tech-stack table's 결정 column.
+- **Small choices** (formatter, minor tools) are recorded as `D-NNN` in the table's 결정 column with a one-line reason.
+- **Versions:** do not state a version from memory as fact. Check it where you can (the installed tool's `--version`, the package registry, official docs). Otherwise write the version as `[가정]` with how to confirm it.
+- **Licenses:** note the license of each main dependency and flag any that conflicts with how the project will be distributed.
+
+## 2. Commands and CLAUDE.md
+
+After the areas are chosen, fill the `명령` table (빌드, 실행, 테스트, and others as needed) in `tech-stack.md`. Where the toolchain is installed, run a harmless version check to confirm each command exists; mark anything unverified as `[가정]`.
+
+Then update the repository's `CLAUDE.md`: replace the `[미정] 기술 스택 단계에서 정함` lines under 명령 and 코드 규칙 with the chosen commands and code rules (language, style, formatter). Change nothing else in `CLAUDE.md` without asking.
+
+## 3. Review guide draft
+
+Draft `docs/review-guide.md` (or `paths.reviewGuide`). It tells reviewers what is risky in this project. Sections (Korean headings):
+
+1. 주요 위험 — what reviewers look at first
+2. 코드 리뷰 관점 (분야별)
+3. 문서 리뷰 관점
+4. 심각도 조정 (e.g. a kind of problem that is always 차단)
+5. 지적하지 않을 것 (generated code, vendored libraries)
+
+Start from the starter template in `../../templates/review-guide/` that matches the project kind (web frontend, backend API, mobile, embedded, CLI/library, data processing). Ask the user which kind fits, recommending one. If no starter template exists for it, write the sections from the overview's principles, the PRD's NFRs and the chosen stack. Add the overview's absolute principles to 주요 위험 and 심각도 조정 (breaking one is 차단). Keep it short: 5-10 lines in 주요 위험 and 코드 리뷰 관점 together. Use the standard header with `상태: 초안`; the spec stage refines it.
+
+## 4. Wrap-up and approval
+
+1. Show the full `tech-stack.md`, the ADRs written, the `CLAUDE.md` changes and the review-guide draft, and the open `Q-` items.
+2. If an LD doc reviewer agent is available (`ld:doc-reviewer`), run it on these files in a fresh context and show its findings (conventions §11). Let the user choose what to fix; record deferred findings with reasons. If none is available, say that the review was skipped.
+3. An important open `Q-` blocks approval: say which one and ask the user to answer it or mark it as not blocking.
+4. Ask: "이 기술 스택으로 확정할까요?" Only an explicit yes given after the user has seen this draft counts. A yes sent earlier is not approval: show the draft and ask again.
+
+## 5. Finish
+
+1. Set `tech-stack.md` to `상태: 확정` with revision, date and `근거` (PRD link and revision). Remove template guidance lines. Check that no `{{` placeholder remains in any file you wrote.
+2. Update `docs/STATUS.md`: 단계 `기술 스택 완료 → 다음은 설계·스펙`, 다음 작업 `/ld:spec`, 미정 사항, 최근 결정 (one line per ADR with its link).
+3. Add rows for `tech-stack.md` and `review-guide.md` to the docs map `docs/README.md` if missing.
+4. List the files changed and propose the commit `DOC: 기술 스택 확정` with exactly those files. Commit only after the user says yes. Do not push.
+5. Tell the user the next step: `/ld:spec`.

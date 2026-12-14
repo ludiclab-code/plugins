@@ -21,6 +21,8 @@ Before starting, read `../../reference/conventions.md` (relative to this skill's
 
 Ask one question per message and wait for the answer. For each item:
 
+New IDs (`REQ-`, `NFR-`, `D-`, `Q-`, `A-`, ADR numbers) follow conventions §3: unique across the project, next number = highest found anywhere under `docs/` + 1. Search before you add one.
+
 - Say in one line why it matters.
 - When useful, offer 2-4 candidate answers or examples, with your recommendation first and one line on the effect of each. The user may pick, edit or answer freely.
 - If the user does not know or wants to decide later, record it as a question `Q-NNN` in the overview's `미정 사항` and move on.

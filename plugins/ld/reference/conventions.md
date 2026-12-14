@@ -62,7 +62,7 @@ docs/
 | Feedback | `FB-001` | `feedback/` |
 | Review finding | `R-1`, numbered from 1 in each review | the review result, and the log entry |
 
-- The next number is the highest one found in the files plus one. Never take it from memory or from a list document.
+- IDs are unique across the whole project, not per document. The next number is the highest one found anywhere under `docs/` (and the paths in `.ld.json`) plus one: search with a pattern such as `Q-[0-9]+` before adding one. Never take it from memory, from the current document alone, or from a list document.
 - Link documents by ID: `REQ-003` → `spec/auth.md §2` → `T-012` → log entry.
 
 ## 4. Document header and revisions

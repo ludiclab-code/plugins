@@ -1,0 +1,65 @@
+"""LD 스킬 무인 시험: 대본의 사용자 메시지를 한 턴씩 `claude -p --resume`으로 보낸다.
+
+사용법:
+  python tools/ld-test/run_turns.py <대본.txt> <연습 저장소> <결과.txt> [--claude <claude 경로>] [--resume <세션 ID>]
+
+대본 형식: 사용자 메시지 하나가 한 줄. 빈 줄과 '#'로 시작하는 줄은 건너뛴다.
+  `@until <문구> @send <메시지>`: 직전 답에 <문구>가 나올 때까지 <메시지>를 되풀이해 보낸다 (최대 15턴).
+  질문 수가 정해지지 않은 인터뷰를 "추천대로" 답하며 승인 질문까지 넘길 때 쓴다.
+턴마다 Claude의 답과 `git status --short`를 결과 파일에 적는다. 마지막 세션 ID를 출력한다.
+"""
+import argparse, json, os, shutil, subprocess, sys
+
+PLUGIN_DIR = os.path.normpath(os.path.join(os.path.dirname(__file__), "..", "..", "plugins", "ld"))
+TOOLS = "Read,Write,Edit,Glob,Grep,Bash(git *),Bash(ls *),Bash(mkdir *),PowerShell(git *)"
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("script"); ap.add_argument("sandbox"); ap.add_argument("out")
+    ap.add_argument("--claude", default=shutil.which("claude") or os.path.expanduser("~/.local/bin/claude.exe"))
+    ap.add_argument("--resume", default=None)
+    a = ap.parse_args()
+    with open(a.script, encoding="utf-8") as f:
+        msgs = [l.rstrip("\n") for l in f if l.strip() and not l.startswith("#")]
+    sid = a.resume
+    last = ""
+    i = 0
+    def send(m, log):
+        nonlocal sid, last, i
+        cmd = [a.claude, "-p", m, "--plugin-dir", PLUGIN_DIR, "--output-format", "json",
+               "--permission-mode", "acceptEdits", "--allowedTools", TOOLS]
+        if sid:
+            cmd += ["--resume", sid]
+        r = subprocess.run(cmd, cwd=a.sandbox, capture_output=True, text=True, encoding="utf-8")
+        try:
+            d = json.loads(r.stdout)
+        except ValueError:
+            log.write(f"[{i}] 출력 해석 실패 rc={r.returncode}\n{r.stdout[:500]}\n{r.stderr[:500]}\n")
+            return False
+        sid = d.get("session_id", sid)
+        last = d.get("result") or ""
+        log.write(f"\n===== [{i}] USER: {m}\n--- ASSISTANT (turns={d.get('num_turns')}, err={d.get('is_error')}):\n{last}\n")
+        st = subprocess.run(["git", "status", "--short"], cwd=a.sandbox, capture_output=True, text=True).stdout.strip()
+        log.write(f"--- files: {st or '(none)'}\n")
+        log.flush()
+        i += 1
+        return True
+    with open(a.out, "w", encoding="utf-8") as log:
+        for m in msgs:
+            if m.startswith("@until "):
+                trigger, _, reply = m[len("@until "):].partition(" @send ")
+                for _ in range(15):
+                    if trigger.strip() in last:
+                        break
+                    if not send(reply.strip(), log):
+                        return 1
+                else:
+                    log.write(f"[{i}] '{trigger.strip()}'가 15턴 안에 나오지 않음\n")
+                    return 1
+            elif not send(m, log):
+                return 1
+    print(sid)
+    return 0
+
+if __name__ == "__main__":
+    sys.exit(main())
