@@ -23,7 +23,7 @@ Run `sh "${CLAUDE_PLUGIN_ROOT}/scripts/ld.sh" precheck` from the repository root
 
 ## 2. Structure review
 
-If the LD structure reviewer is available (`/ld:restructure`, agent `ld:structure-reviewer`), recommend running it now and let the user decide; it produces 정리 cards for the next phase and `plan/debt.md` entries. If it is not available, say that the structure review was skipped. Do not refactor code in this skill.
+Recommend running `/ld:restructure` now (agent `ld:structure-reviewer`) and let the user decide; it produces 정리 cards for the next phase and `plan/debt.md` entries. Run it after this skill's commit, as its own `DOC:` commit. If the user declines or the reviewer is not available, record that the structure review was skipped. Do not refactor code in this skill.
 
 ## 3. Retrospective
 

@@ -33,6 +33,26 @@ def strip_code(text):
     return re.sub(r"`[^`\n]*`", "", text)
 
 
+def card_fields(card):
+    """카드의 `- 필드: 값` 줄을 읽는다. 값이 비어 있고 아래에 들여 쓴 줄이 이어지면 그것을 값으로 본다."""
+    fields = {}
+    lines = card.splitlines()
+    for n, line in enumerate(lines):
+        m = re.match(r"^- ([^:\n]+):(.*)$", line)
+        if not m:
+            continue
+        value = m.group(2).strip()
+        if not value:
+            more = []
+            for nxt in lines[n + 1:]:
+                if not nxt.strip() or not nxt.startswith((" ", "\t")):
+                    break
+                more.append(nxt.strip())
+            value = " ".join(more)
+        fields[m.group(1).strip()] = value
+    return fields
+
+
 class Check:
     def __init__(self, root):
         self.root = root
@@ -174,7 +194,7 @@ class Check:
                 head = c.splitlines()[0].strip()
                 if not re.match(tp + r"\d+", head):
                     continue
-                fields = dict(re.findall(r"^- ([^:\n]+): (.*)$", c, flags=re.M))
+                fields = card_fields(c)
                 short = "종류" not in fields and "크기" not in fields
                 need = SHORT_CARD_FIELDS if short else CARD_FIELDS
                 probs = [f"'{f}' 없음" for f in need if not fields.get(f, "").strip()]

@@ -11,7 +11,7 @@
 import argparse, json, os, shutil, subprocess, sys
 
 PLUGIN_DIR = os.path.normpath(os.path.join(os.path.dirname(__file__), "..", "..", "plugins", "ld"))
-TOOLS = "Read,Write,Edit,Glob,Grep,Bash(git *),Bash(ls *),Bash(mkdir *),PowerShell(git *)"
+TOOLS = "Read,Write,Edit,Glob,Grep,Bash(git *),Bash(sh *),Bash(ls *),Bash(mkdir *),PowerShell(git *)"
 
 def main():
     ap = argparse.ArgumentParser()

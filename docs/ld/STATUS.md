@@ -2,12 +2,13 @@
 
 - 단계: 개발 (플러그인 제작). 작업 목록은 [plan.md](plan.md) 10절
 - 진행 중: 없음
-- 다음 작업: T-014 structure-reviewer, `restructure` (T-012 통합 시험은 T-014가 끝나야 시작)
+- 다음 작업: T-012 처음부터 끝까지 통합 시험
 
 ## 최근 작업
 
 | 작업 | 요약 | 일지 |
 | --- | --- | --- |
+| T-014 | 에이전트 `structure-reviewer`, `restructure` 스킬(정리 카드와 구조 부채 목록) | [log/2026-12.md](log/2026-12.md) |
 | T-011 | 훅 3개(현황 불러오기, 비밀 정보 보호, 문서 누락 알림), 실행기 `ld.sh`, 문서 사전 점검 스크립트, 옵션 `docMissingWarning` | [log/2026-12.md](log/2026-12.md) |
 | T-010 | `revise`, `feedback`, `status`, `find`, `phase-end` 스킬, 피드백 템플릿, 링크 검사 도구 | [log/2026-12.md](log/2026-12.md) |
 | T-009 | `next` 스킬(작업 하나를 커밋까지), 사용자 옵션 3개 | [log/2026-12.md](log/2026-12.md) |

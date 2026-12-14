@@ -189,6 +189,7 @@ Changing documents during development:
 - Before implementing, look for similar existing code and check that the feature fits the current structure. If it does not fit, do not force it: set `막힘` and ask; on approval add a `정리` task before the feature task.
 - A `정리` task never changes behavior and is never mixed with a feature. The same tests pass before and after; if there are none, a task adding tests that pin current behavior comes first.
 - A structural change gets an ADR and an architecture revision. Large changes go in steps where old and new structure coexist for a while.
+- Structure review (`/ld:restructure`, agent `structure-reviewer`, read-only): at phase end, every `limits.structureReviewEvery` tasks (default 8) counted from the last log entry `## 구조 점검 — YYYY-MM-DD`, or when the code reviewer flags a second `[구조]` finding in the same area. Picked findings become `정리` cards; the code is changed only by `/ld:next`.
 - Findings not fixed now go to `plan/debt.md` with problem, location, impact, when to pay, and the reason for deferring.
 
 ## 14. Sessions
