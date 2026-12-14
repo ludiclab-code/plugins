@@ -19,7 +19,7 @@ Before starting, read `../../reference/conventions.md` (relative to this skill's
 
 ## 1. Interview
 
-Follow the interview rules: one question per message; say in one line why it matters; offer 2-4 candidates with your recommendation first, and for each one line on its effect for this project. Save the draft to `tech-stack.md` after every answer (copy the template on the first answer), keeping `상태: 초안`. Anything left undecided becomes a `Q-NNN` in `미정 사항`.
+Follow the interview rules in conventions §15: ask the big choices (those that get an ADR, see Rules) one at a time, each candidate with one line on its effect for this project; show the small choices together as one draft and ask only what to change. Save the draft to `tech-stack.md` after every answer (copy the template on the first answer), keeping `상태: 초안`. Anything left undecided becomes a `Q-NNN` in `미정 사항`.
 
 New IDs (`REQ-`, `NFR-`, `D-`, `Q-`, `A-`, ADR numbers) follow conventions §3: unique across the project, next number = highest found anywhere under `docs/` + 1. Search before you add one.
 
@@ -64,7 +64,7 @@ If no starter file matches (the user names a kind not in the list), write the se
 
 ## 4. Wrap-up and approval
 
-1. Show the full `tech-stack.md`, the ADRs written, the `CLAUDE.md` changes and the review-guide draft, and the open `Q-` items.
+1. Show a summary (conventions §15): links to `tech-stack.md`, the ADRs written and the review-guide draft; the choice per area in one line each; the `CLAUDE.md` changes; and the open `Q-` items. Show whole files only if the user asks.
 2. Before the doc reviewer, run `sh "${CLAUDE_PLUGIN_ROOT}/scripts/ld.sh" precheck` from the repository root and pass its output to the reviewer (conventions §11). If an LD doc reviewer agent is available (`ld:doc-reviewer`), run it on these files in a fresh context and show its findings (conventions §11). Let the user choose what to fix; record deferred findings with reasons. If none is available, say that the review was skipped.
 3. An important open `Q-` blocks approval: say which one and ask the user to answer it or mark it as not blocking.
 4. Ask: "이 기술 스택으로 확정할까요?" Only an explicit yes given after the user has seen this draft counts. A yes sent earlier is not approval: show the draft and ask again.
@@ -75,4 +75,4 @@ If no starter file matches (the user names a kind not in the list), write the se
 2. Update `docs/STATUS.md`: 단계 `기술 스택 완료 → 다음은 설계·스펙`, 다음 작업 `/ld:spec`, 미정 사항, 최근 결정 (one line per ADR with its link).
 3. Add rows for `tech-stack.md` and `review-guide.md` to the docs map `docs/README.md` if missing.
 4. List the files changed and propose the commit `DOC: 기술 스택 확정` with exactly those files. Commit only after the user says yes. Do not push.
-5. Tell the user the next step: `/ld:spec`.
+5. Tell the user the next step, with the clear hint (conventions §14): `/ld:spec`.

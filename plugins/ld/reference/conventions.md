@@ -179,7 +179,7 @@ Changing documents during development:
 - Finding format: `R-1 높음 — src/auth/login.ts:42 — 빈 비밀번호를 통과시킨다.` followed by one sentence on why it matters. Code findings need a `file:line`.
 - Before a doc review, run the LD pre-check script (the calling skill gives the exact command) and pass its output to the reviewer, which then skips those mechanical problems (headers, `{{ }}`, broken links, size, duplicate or undefined IDs, card fields). If it cannot run (no `sh` or Python 3), say so; the reviewer checks those itself.
 - Review only what is new or changed; read around it for contradictions and duplicates.
-- Show the result and let the user choose what to fix. Never fix findings on your own.
+- Show the result to the user as a compact table, one row per finding: ID, 심각도, 내용 (one line, with `file:line` for code), 수정안 (one line). Give the why and the details only when the user asks. Let the user choose what to fix. Never fix findings on your own.
 - A finding the user defers is recorded with its reason (log for tasks, the document's `Q-`/`D-` for doc reviews). Next time the same finding is shown as `보류됨`, not as a blocker. An empty or token reason is not a valid deferral.
 - A finding that repeats goes into `checklist.md` with tags, for example `[auth, src/auth/*]`.
 
@@ -203,4 +203,19 @@ Changing documents during development:
 - State lives in documents, not in chat. A session can be cleared at any time.
 - Main session: document stages, planning, revisions, decisions, reviews, phase end. No implementation.
 - Work session: one task with `next` up to the commit, then suggest `/clear` before the next task.
+- Clear hint: after a stage's or task's commit, tell the user in one line: "상태는 문서에 남아 있으니 `/clear`로 대화를 비운 뒤 `<다음 명령>`으로 새로 시작하세요." Continuing several stages in one conversation makes every reply re-read the whole chat. Document stages (`kickoff`, `prd`, `tech-stack`, `spec`, `plan`, `phase-end`) always give it; `next` gives it as its options say.
 - If the card does not say something the work needs, ask instead of guessing.
+
+## 15. Interviews and drafts
+
+Document stages (`kickoff`, `prd`, `tech-stack`, `spec`, `plan`) gather answers this way. Each skill lists its items and says which of them count as hard to reverse.
+
+- Draft first. Do not ask what earlier documents (overview, PRD, tech stack, ADRs, architecture) already answer or let you derive: fill it in and say which document it came from.
+- Batch the rest. Show several items at once as a draft (a short list or table: your proposal for each, and where useful 2-4 alternatives with one line on the effect of each) and ask the user to name only what to change ("고칠 곳만 알려 주세요"). Accepting a batch is not approval of the document (§10).
+- One question per message only for choices that are hard to reverse: an ADR-sized choice, an absolute principle, the scope (what is in or out). Each says in one line why it matters and offers 2-4 candidates, your recommendation first, with one line on the effect of each.
+- The user may pick, edit or answer freely. What the user does not know or wants to decide later becomes a `Q-NNN` in the document's `미정 사항`.
+- Save the draft file after every answer, keeping `상태: 초안`, so the interview can resume.
+
+Showing a draft for approval: show a summary, not the whole document: the file link, what changed this time (for a new document, its main points in a few lines), the counts the stage has (REQ/NFR, ADRs, cards), and the open `Q-` items. Show the whole document only when the user asks.
+
+Doc reviewer model: `ld:doc-reviewer` runs on `sonnet` as a trial (agent front matter); if its findings get worse, remove the line to go back to the session's model. `code-reviewer` and `structure-reviewer` keep the session's model.

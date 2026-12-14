@@ -78,7 +78,7 @@ One run of this skill = one task = one commit = one log entry. Never start a sec
 1. List the files in this commit: code, tests, documents changed by the task, the card, STATUS, the log.
 2. Propose the message `<ID>: <요약>` (e.g. `T-012: 로그인 화면 기본 틀`), following any commit prefix rule in `CLAUDE.md`. Commit only after the user says yes. Do not push.
 3. Stop. Do not start the next task. Then, in one or two lines:
-   - if suggest-clearing is `true`: suggest `/clear` before the next task (`/ld:next` will read STATUS and the next card only);
+   - if suggest-clearing is `true`: give the clear hint (conventions §14) for `/ld:next`, which reads STATUS and the next card only;
    - if new-session-per-task is `true`: instead suggest opening a new session named `<next ID> <이름>` for the next task;
    - structure check: count the tasks completed since the last structure review (Grep the log for `구조 점검`); if it reaches `limits.structureReviewEvery` (default 8), or the reviewer reported a second `[구조]` finding in the same area, recommend `/ld:restructure`;
    - if every card of the phase is `완료`, recommend `/ld:phase-end`.

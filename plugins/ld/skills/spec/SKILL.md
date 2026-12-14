@@ -23,7 +23,7 @@ Before starting, read `../../reference/conventions.md` (relative to this skill's
 
 ## 1. Architecture interview
 
-Follow the interview rules: one question per message; say in one line why it matters; offer 2-4 candidates with your recommendation first and one line on the effect of each. Save the draft to `spec/architecture.md` after every answer (copy the template on the first answer), `상태: 초안`. Ground every proposal in the PRD (REQ/NFR), the tech stack and its ADRs, and say which ones drive it. Do not re-ask what those documents decided. Undecided points become `Q-NNN`.
+Follow the interview rules in conventions §15: draft the items below and show them in batches, asking only what to change; ask one at a time only for structural choices that get an ADR. Save the draft to `spec/architecture.md` after every answer (copy the template on the first answer), `상태: 초안`. Ground every proposal in the PRD (REQ/NFR), the tech stack and its ADRs, and say which ones drive it. Do not re-ask what those documents decided. Undecided points become `Q-NNN`.
 
 New IDs follow conventions §3: unique across the project, next number = highest found anywhere under `docs/` + 1. Search before you add one.
 
@@ -41,7 +41,7 @@ A structural choice that is hard to reverse (e.g. layering style, a process or t
 ## 2. Architecture coverage and approval
 
 1. Build a coverage table: every REQ and NFR → the component(s) responsible. A REQ without a component, or a component without a REQ/NFR, is pointed out and resolved with the user (or recorded as `Q-`).
-2. Show the full architecture draft, the coverage table, new ADRs and open `Q-` items.
+2. Show a summary (conventions §15): the file link, the components and dependency rules in a few lines, the coverage gaps (or that there are none), new ADRs and open `Q-` items. Show the whole draft or the full coverage table only if the user asks.
 3. Before the doc reviewer, run `sh "${CLAUDE_PLUGIN_ROOT}/scripts/ld.sh" precheck` from the repository root and pass its output to the reviewer (conventions §11). If an LD doc reviewer agent is available (`ld:doc-reviewer`), run it on the architecture, the PRD and new ADRs in a fresh context and show its findings (conventions §11). The user chooses what to fix; record deferred findings with reasons. If none is available, say that the review was skipped.
 4. An important open `Q-` blocks approval: say which one.
 5. Ask: "이 아키텍처로 확정할까요?" Only an explicit yes given after the user has seen this draft counts. Then set `상태: 확정`, revision, date, `근거` (PRD, tech-stack, ADR links).
@@ -50,7 +50,7 @@ A structural choice that is hard to reverse (e.g. layering style, a process or t
 
 Write one spec per component that needs one (`spec/<component-name>.md`, English kebab-case file name) from the component template, one component at a time:
 
-1. Say which component and which REQ/NFR it serves. Propose the whole spec at once: 목적 (with REQ/NFR IDs), 인터페이스 (functions, commands or endpoints with inputs and outputs), 데이터 모델, 동작과 예외 (normal flow, edge cases, failures), 오류 처리, 테스트 방법 (which tests confirm each behavior, tied to the REQ acceptance criteria).
+1. Say which component and which REQ/NFR it serves. Propose the whole spec at once (save it to the file and show a summary, conventions §15): 목적 (with REQ/NFR IDs), 인터페이스 (functions, commands or endpoints with inputs and outputs), 데이터 모델, 동작과 예외 (normal flow, edge cases, failures), 오류 처리, 테스트 방법 (which tests confirm each behavior, tied to the REQ acceptance criteria).
 2. Every behavior must be checkable; reuse the PRD's acceptance wording (exact output text, exit codes) rather than restating it differently. If the PRD and the spec would disagree, stop and ask; do not change the PRD here.
 3. Ask the user to confirm or edit. Save after each answer. Then ask for this spec's approval ("이 스펙으로 확정할까요?") and set it to `확정`.
 4. A trivial component may be covered by its row in the architecture instead of its own spec; say so and let the user choose.
@@ -68,4 +68,4 @@ Refine `review-guide.md` with what the architecture makes checkable: add the dep
 2. Update `docs/STATUS.md`: 단계 `설계 완료 → 다음은 개발 계획` (or, while specs are still being written, `설계 중: <남은 구성요소>`), 다음 작업 `/ld:plan` (or `/ld:spec <다음 구성요소>`), 미정 사항, 최근 결정 (ADRs).
 3. Add rows for `spec/architecture.md` and each spec to the docs map `docs/README.md` if missing.
 4. List the files changed and propose the commit `DOC: 설계 — 아키텍처와 스펙 확정` (or `DOC: 스펙 <구성요소>` for a single spec) with exactly those files. Commit only after the user says yes. Do not push.
-5. Tell the user the next step.
+5. Tell the user the next step, with the clear hint (conventions §14).

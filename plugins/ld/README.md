@@ -42,3 +42,5 @@ user 범위로 한 번 설치하면 된다. 이 체계를 쓰지 않는 폴더�
 - 결정 `/ld:decide`, 문서 개정 `/ld:revise`, 피드백 `/ld:feedback`, 현황 `/ld:status`, 찾기 `/ld:find`, 단계 정리 `/ld:phase-end`, 구조 점검 `/ld:restructure`
 
 문서와 출력은 한국어다.
+
+`ld:doc-reviewer`는 비용을 줄이려고 `sonnet` 모델로 시험 중이다. 리뷰 품질이 떨어지면 되돌린다 (`agents/doc-reviewer.md`의 `model` 줄 삭제).

@@ -1,6 +1,6 @@
 ---
 name: kickoff
-description: Start a new project the LD way. Interview the user one question at a time to write the project overview, then create CLAUDE.md, docs/ skeleton, STATUS and docs/.ld.json. Use when the user says "새 프로젝트를 시작할 거야", "새 프로젝트 시작", "프로젝트 착수", "kickoff", or asks to begin a project from scratch with LD.
+description: Start a new project the LD way. Interview the user (draft first, hard choices one at a time) to write the project overview, then create CLAUDE.md, docs/ skeleton, STATUS and docs/.ld.json. Use when the user says "새 프로젝트를 시작할 거야", "새 프로젝트 시작", "프로젝트 착수", "kickoff", or asks to begin a project from scratch with LD.
 argument-hint: "[프로젝트 한 줄 설명 (선택)]"
 ---
 
@@ -19,13 +19,10 @@ Before starting, read `../../reference/conventions.md` (relative to this skill's
 
 ## 1. Interview
 
-Ask one question per message and wait for the answer. For each item:
+Follow the interview rules in conventions §15. Ask item 1 alone and wait for the answer. Then draft the other items from what you know and show them in batches, asking only what to change. Ask 범위 밖 (5) and 절대 원칙 (7) one at a time: they are hard to reverse.
 
 New IDs (`REQ-`, `NFR-`, `D-`, `Q-`, `A-`, ADR numbers) follow conventions §3: unique across the project, next number = highest found anywhere under `docs/` + 1. Search before you add one.
 
-- Say in one line why it matters.
-- When useful, offer 2-4 candidate answers or examples, with your recommendation first and one line on the effect of each. The user may pick, edit or answer freely.
-- If the user does not know or wants to decide later, record it as a question `Q-NNN` in the overview's `미정 사항` and move on.
 - Keep the number of big open-ended questions to the items below. Anything else that comes up becomes a `Q-`.
 - Do not ask about technology choices (language, framework, database). Only record technologies the user says are already fixed, as constraints. The rest is decided in the tech-stack stage.
 
@@ -44,7 +41,7 @@ Save after every answer. On the first answer, copy `../../templates/docs/overvie
 
 ## 2. Wrap-up and approval
 
-1. Show the full overview draft and the list of open `Q-` items.
+1. Show the draft as a summary (conventions §15): the file link, its main points, and the open `Q-` items. Show the whole file only if the user asks.
 2. Before the doc reviewer, run `sh "${CLAUDE_PLUGIN_ROOT}/scripts/ld.sh" precheck` from the repository root and pass its output to the reviewer (conventions §11). If an LD doc reviewer agent is available (`ld:doc-reviewer`), run it on `docs/overview.md` in a fresh context and show its findings (format in conventions §11). Let the user choose what to fix; fix only those, and record deferred findings with their reasons as `Q-`/`D-` in the overview. If no reviewer is available, say that the review was skipped.
 3. Ask for explicit approval: "이 개요로 확정할까요?" Only an explicit yes given after the user has seen this draft counts. A yes sent earlier (for example several answers sent at once before you showed the draft) is not approval: show the draft and ask again. If the user wants changes, make them and ask again.
 
@@ -66,4 +63,4 @@ After approval:
 
 1. List the files created or changed.
 2. Propose the commit `DOC: 착수 — 개요와 문서 뼈대` with exactly those files, and commit only after the user says yes. Do not push.
-3. Tell the user the next step: `/ld:prd`로 기획 문서를 만든다.
+3. Tell the user the next step, with the clear hint (conventions §14): `/ld:prd`로 기획 문서를 만든다.

@@ -58,4 +58,4 @@ Move each such rule into the spec section or checklist item where it belongs (wi
 2. Append to `log/YYYY-MM.md` an entry `## 단계 N 정리 — YYYY-MM-DD` with: 문서 리뷰 (R-n, fixed / deferred with reasons), 구조 점검 (run / skipped), 회고 (the three parts), 옮긴 제약, archive (what moved), 링크 검사 (evidence), 다음 단계.
 3. Update `docs/STATUS.md`: 단계 `단계 N 완료 → 다음은 단계 N+1 계획`, 진행 중 `없음`, 다음 작업 `/ld:plan` (단계 N+1), 최근 결정. If this was the last phase in the roadmap, say so and suggest what comes next (release, feedback round).
 4. List the files (including moves) and propose the commit `DOC: 단계 N 정리` with exactly those. Commit only after the user says yes. Do not push.
-5. Tell the user the next step: `/ld:plan` for phase N+1 (and `/ld:restructure` first if they chose to run it).
+5. Tell the user the next step, with the clear hint (conventions §14): `/ld:plan` for phase N+1 (and `/ld:restructure` first if they chose to run it).

@@ -27,7 +27,7 @@ Before starting, read `../../reference/conventions.md` (relative to this skill's
 
 Propose phases from the PRD's release scope and the architecture. Each phase has one goal and an observable done criterion (what a user or program can see when the phase is done). Phase 1 is the smallest end-to-end slice that runs; first-release REQs are covered by the end of the planned phases. Usually 2-4 phases; do not detail later phases now, only goal and done criterion.
 
-Ask one question to confirm or edit the phases (with your recommendation and one line on the effect of each alternative split). Save `plan/roadmap.md` from the template, `상태: 초안`.
+Show the proposed phases as one draft and ask what to change (conventions §15), with your recommendation and one line on the effect of each alternative split. Save `plan/roadmap.md` from the template, `상태: 초안`.
 
 ## 2. Phase cards
 
@@ -58,7 +58,7 @@ Every card has all template fields:
    - every card has 근거, 완료 기준, 검증 방법, 바뀔 파일, 읽을 것;
    - no important `Q-` is open (list any that are, and whether they block).
    Untrue items are shown to the user with a proposed fix, not ticked.
-2. Show the roadmap (if new), all cards of the phase, the table and the checklist. Keep the card list compact in the message (ID, 이름, 크기, 선행 작업) and point to the file for full cards if long.
+2. Show a summary (conventions §15): the file links, the phases in one line each (if the roadmap is new), the cards as a compact list (ID, 이름, 크기, 선행 작업), readiness items that are not true, and open `Q-` items. Show full cards only if the user asks.
 3. Before the doc reviewer, run `sh "${CLAUDE_PLUGIN_ROOT}/scripts/ld.sh" precheck` from the repository root and pass its output to the reviewer (conventions §11). If an LD doc reviewer agent is available (`ld:doc-reviewer`), run it on the plan files with the PRD and architecture in a fresh context and show its findings (conventions §11). The user chooses what to fix; record deferred findings with reasons. If none is available, say that the review was skipped.
 4. Ask: "이 계획으로 확정할까요?" Only an explicit yes given after the user has seen this draft counts. Then set roadmap and phase file to `상태: 확정` with revision, date and `근거`.
 
@@ -74,4 +74,4 @@ For a single card: change only what is asked (or split it into `a`/`b` cards tha
 2. Update `docs/STATUS.md`: 단계 `개발 단계 N`, 진행 중 `없음`, 다음 작업 `<첫 작업 ID> <이름> (/ld:next)`, 미정 사항, 최근 결정.
 3. Add rows for `plan/roadmap.md` and `plan/phase-N.md` to the docs map `docs/README.md` if missing.
 4. List the files changed and propose the commit `DOC: 계획 — 단계 N` (or `DOC: 계획 개정 — <작업 ID>`) with exactly those files. Commit only after the user says yes. Do not push.
-5. Tell the user the next step: `/ld:next` starts the first task; clear the context (`/clear`) before it.
+5. Tell the user the next step, with the clear hint (conventions §14): `/ld:next` starts the first task.
