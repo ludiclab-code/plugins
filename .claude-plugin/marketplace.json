@@ -1,0 +1,11 @@
+{
+  "name": "ludiclab",
+  "owner": {
+    "name": "ludiclab-code",
+    "email": "ludiclab.code@gmail.com"
+  },
+  "metadata": {
+    "description": "ludiclab-code의 Claude Code 플러그인 모음"
+  },
+  "plugins": []
+}
