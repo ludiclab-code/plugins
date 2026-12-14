@@ -1,0 +1,194 @@
+# LD conventions
+
+Every LD skill and agent follows these rules. Skills point here instead of repeating them. If a skill and this file disagree, this file wins; report the mismatch to the user.
+
+## 1. Language
+
+- Write every document, question, button label and summary for the user in Korean.
+- Keep IDs, file paths, commands and code in English.
+- Status values are Korean and fixed (scripts read them exactly):
+  - document status: `초안` / `검토됨` / `확정`
+  - task status: `대기` / `진행` / `완료` / `막힘`
+  - ADR status: `제안` / `채택` / `대체됨`
+- Template placeholders look like `{{이름}}`. None may remain in a saved document.
+
+## 2. Is LD active here?
+
+- LD is active in a repository only when `docs/.ld.json` exists (or the path it names).
+- When it does not exist, every skill except `kickoff` and `adopt` only says: "이 저장소는 LD를 쓰지 않습니다. `/ld:kickoff` 또는 `/ld:adopt`로 시작하세요." Hooks do nothing.
+- `.ld.json` holds machine-read values only:
+
+```json
+{
+  "ld": "1",
+  "paths": {},
+  "taskPrefix": "T-",
+  "limits": { "docLines": 300, "changelogRows": 5, "structureReviewEvery": 8 }
+}
+```
+
+- `paths` maps a document kind to a location when it differs from the default below (set by `adopt`). Keys: `overview`, `prd`, `techStack`, `spec`, `decisions`, `plan`, `log`, `checklist`, `reviewGuide`, `status`, `archive`.
+
+Default layout:
+
+```
+docs/
+├── .ld.json
+├── README.md            문서 지도
+├── STATUS.md            현황 (항상 읽음)
+├── overview.md
+├── prd.md
+├── tech-stack.md
+├── spec/architecture.md, spec/<name>.md
+├── decisions/README.md, decisions/NNNN-<title>.md
+├── plan/roadmap.md, plan/phase-N.md, plan/debt.md
+├── log/YYYY-MM.md
+├── checklist.md
+├── review-guide.md
+└── archive/             끝난 내용 (구조는 docs/를 따름)
+```
+
+## 3. IDs
+
+| Kind | Form | Where it lives |
+| --- | --- | --- |
+| Requirement | `REQ-001` | `prd.md` |
+| Non-functional requirement | `NFR-001` | `prd.md` |
+| Decision record | file `decisions/0001-<title>.md`, cited as `ADR-0001` | `decisions/` |
+| Small decision | `D-001` | the document it changed, and the log entry |
+| Open question | `Q-001` | the document's `미정 사항` section, collected in STATUS |
+| Assumption | `A-001` (marked `[가정]`) | the document that relies on it |
+| Task | `T-001` (prefix from `taskPrefix`), split as `T-012a`, `T-012b` | `plan/phase-N.md` |
+| Feedback | `FB-001` | `feedback/` |
+| Review finding | `R-1`, numbered from 1 in each review | the review result, and the log entry |
+
+- The next number is the highest one found in the files plus one. Never take it from memory or from a list document.
+- Link documents by ID: `REQ-003` → `spec/auth.md §2` → `T-012` → log entry.
+
+## 4. Document header and revisions
+
+Every document except the exceptions below starts with:
+
+```
+# 제목
+
+- 리비전: 1.0   - 상태: 초안   - 최근 개정: YYYY-MM-DD
+- 근거: 바탕이 된 문서와 결정 (링크)
+- 표기: [가정] 아직 확인 안 됨(확인 방법 적음), [미정] 아직 안 정함
+```
+
+and ends with:
+
+```
+## 변경 이력 (최근 5줄)
+
+| 리비전 | 날짜 | 바뀐 내용 | 이유 |
+| --- | --- | --- | --- |
+```
+
+- A content change adds 0.1. A change of scope or structure adds 1.0 (1.3 → 2.0).
+- Bump at most once per task. Several edits in one task share one row.
+- The `이유` cell names the task, decision or feedback ID.
+- Typo and wording fixes get no bump and no row.
+- Keep only the newest rows (`limits.changelogRows`, default 5). Move older rows to `archive/changelog/<document name>.md`.
+- Status: `초안` while being written, `검토됨` after the doc reviewer ran and the user saw the result, `확정` only after the user explicitly approves.
+
+Exceptions:
+
+- ADR: never edited after `채택`. A new ADR replaces it; the old one becomes `대체됨 → ADR-NNNN`.
+- Log: append only.
+- STATUS: overwritten freely, no revision, no history.
+- `decisions/README.md`: a plain index, no revision.
+
+## 5. What to read (read layers)
+
+1. Always, at session start: `CLAUDE.md`, `docs/STATUS.md`.
+2. Per task: the task card, the sections its `읽을 것` lists, checklist items whose tags overlap the card's `바뀔 파일`.
+3. When a judgment needs it: `decisions/README.md` → the ADR, `prd.md`, `spec/architecture.md`.
+4. Search only: `archive/`, `log/`, `research/`, `test-reports/`, `git log`, chat transcripts (last resort).
+
+Do not read layer 3 or 4 documents whole when a search answers the question.
+
+## 6. Tasks
+
+- One task = one commit = one log entry. Plan tasks in this unit from the start.
+- A task has one purpose, fits in one session, and has a checkable done criterion. If it grows, split it (`a`/`b`) and revise the plan.
+- Card format: `templates/docs/plan/phase.md`. Kinds: `기능` (behavior changes) and `정리` (no behavior change).
+- Only one task may be `진행`. STATUS shows it and it works as a lock: `next` refuses to start another.
+- `막힘` always has a one-sentence reason, also shown in STATUS.
+- Change only the files listed in `바뀔 파일`. Needing another file means stop and revise the card.
+- Small-change fast path: a small bug or wording fix may use a short card (goal, done criterion, files). It still gets a commit and a log entry.
+
+## 7. Commits
+
+- Task commit: `T-012: 요약` (prefix from `taskPrefix`). It holds the code, the documents the task changed and the log entry together.
+- Documents only: `DOC: 요약` (document stages, feedback, requirement changes, measured results).
+- Commit only after the user approves. Never push unless asked.
+- A repository may add its own prefix rule in `CLAUDE.md` (for example `ld: T-001 ...`); follow it.
+
+## 8. Log entry
+
+Format: `templates/docs/log/entry.md`. Write it at the end of each task in `log/YYYY-MM.md` (month of the commit).
+
+- Verification evidence is required: the command run this time, exit code, result, verdict (`PASS`/`FAIL`). Without evidence the task is not `완료`.
+- At the end of a task, propose at most 3 candidates for decisions (`D-`), assumptions (`A-`) or questions (`Q-`). Record only what the user accepts. Do not raise rejected ones again; skip trivial changes.
+- No commit hash. Find commits with `git log --grep T-012`.
+
+## 9. When documents change
+
+Update on events, not on a schedule:
+
+| Event | Required action |
+| --- | --- |
+| Before a task (replan) | If premises changed, fix plan and spec first |
+| A design decision during a task | Document first, then code. Big → ADR, small → `D-` in the log |
+| End of task, before commit | Spec matches code; plan status; impact on next tasks; STATUS; log |
+| After a review | Add repeated findings to the checklist |
+| End of a phase | Doc review, structure review, move lasting constraints, archive, raise doc status |
+| Outside change (feedback, measurement, requirement) | Revise now with `DOC:`, mark affected tasks |
+
+Changing documents during development:
+
+- In the task's scope (a document listed in the card's `바뀔 것 같은 문서`, details only): edit the document first, then the code, in the same task commit; the history row names the task.
+- Out of scope, or changing an approved decision (PRD scope, architecture dependency rules, against an ADR): set the task to `막힘`, stop, explain what and why, and after approval revise with a separate `DOC:` commit via `revise`. Replace ADRs, never edit them. Mark affected tasks `다시 볼 것`.
+- When code and documents disagree: ask which is right. Wrong document → `DOC:` commit; wrong code → new task card.
+- When unsure, treat it as out of scope.
+- Changing the content of a `확정` document always needs user approval. A +1.0 change gets a doc review again.
+
+## 10. Approval
+
+- Approval is an explicit answer from the user. A finished draft or an existing file is not approval.
+- Stage gates: the doc reviewer checks first, the result is shown, then ask "다음 단계로 갈까요?".
+- When a previous stage is not approved: with the `approvalStrictness` option at `경고` (default), warn and ask "그래도 진행할까요?"; at `막음`, do not proceed.
+- An important open `Q-` blocks approval of its document.
+
+## 11. Reviews
+
+- Reviews run in a fresh context (a subagent), never in the session that wrote the work.
+- Severity: `차단` (principle violation, data loss, security), `높음` (wrong behavior), `중간` (missed case or omission), `낮음` (suggestion).
+- Finding format: `R-1 높음 — src/auth/login.ts:42 — 빈 비밀번호를 통과시킨다.` followed by one sentence on why it matters. Code findings need a `file:line`.
+- Review only what is new or changed; read around it for contradictions and duplicates.
+- Show the result and let the user choose what to fix. Never fix findings on your own.
+- A finding the user defers is recorded with its reason (log for tasks, the document's `Q-`/`D-` for doc reviews). Next time the same finding is shown as `보류됨`, not as a blocker. An empty or token reason is not a valid deferral.
+- A finding that repeats goes into `checklist.md` with tags, for example `[auth, src/auth/*]`.
+
+## 12. Size and archive
+
+- A document over `limits.docLines` (default 300) lines is split.
+- At the end of a phase: finished task cards shrink to one line with a log link; finished phase files, replaced ADRs, finished feedback and checklist items now enforced by tools move to `archive/` (same structure as `docs/`).
+- Before archiving, move constraints that still apply into the spec or the checklist.
+- Specs hold the current what and how; the why lives in ADRs.
+
+## 13. Structure upkeep
+
+- Before implementing, look for similar existing code and check that the feature fits the current structure. If it does not fit, do not force it: set `막힘` and ask; on approval add a `정리` task before the feature task.
+- A `정리` task never changes behavior and is never mixed with a feature. The same tests pass before and after; if there are none, a task adding tests that pin current behavior comes first.
+- A structural change gets an ADR and an architecture revision. Large changes go in steps where old and new structure coexist for a while.
+- Findings not fixed now go to `plan/debt.md` with problem, location, impact, when to pay, and the reason for deferring.
+
+## 14. Sessions
+
+- State lives in documents, not in chat. A session can be cleared at any time.
+- Main session: document stages, planning, revisions, decisions, reviews, phase end. No implementation.
+- Work session: one task with `next` up to the commit, then suggest `/clear` before the next task.
+- If the card does not say something the work needs, ask instead of guessing.
