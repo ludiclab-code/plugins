@@ -1,0 +1,2 @@
+# plan 시험(어긋남): decide로 ADR을 대체한 뒤 확정 문서를 고치지 않은 상태에서 plan을 부른다. 먼저 revise를 권하는지 본다.
+/ld:plan

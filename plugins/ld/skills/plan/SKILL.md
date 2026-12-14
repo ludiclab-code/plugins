@@ -1,0 +1,75 @@
+---
+name: plan
+description: Plan development of an LD project. Splits the work into phases (plan/roadmap.md) and writes the current phase's task cards (plan/phase-N.md), each one purpose, one session, one commit, with basis, observable done criterion, verification command, files to change and what to read; checks readiness before asking for approval. Use after the specs are approved, at the start of each phase, or when the user says "개발 계획", "작업 나누기", "다음 단계 계획", "/ld:plan".
+argument-hint: "[단계 번호 또는 고칠 작업 ID (선택)]"
+---
+
+# LD plan
+
+Language rule: write everything the user sees (questions, options, summaries, documents) in Korean. Keep IDs, paths and commands in English.
+
+Before starting, read `../../reference/conventions.md` (relative to this skill's folder), especially §5 (read layers) and §6 (tasks). Templates: `../../templates/docs/plan/roadmap.md`, `../../templates/docs/plan/phase.md`.
+
+## 0. Readiness check
+
+1. If `docs/.ld.json` does not exist, say only: "이 저장소는 LD를 쓰지 않습니다. `/ld:kickoff` 또는 `/ld:adopt`로 시작하세요." and stop.
+2. Resolve paths from `.ld.json` `paths` (`plan`, `spec`, `prd`, `techStack`, `decisions`), else the defaults (`docs/plan/`, `docs/spec/`, `docs/prd.md`, `docs/tech-stack.md`, `docs/decisions/`). Read `docs/STATUS.md`, the PRD, `tech-stack.md`, `spec/architecture.md` and the ADR index. Read component specs only for the parts you plan now.
+3. `spec/architecture.md` must be `상태: 확정`. If not, follow conventions §10 (`approvalStrictness`, default `경고`: warn and ask "그래도 진행할까요?"; `막음`: stop).
+4. Consistency check before planning: if a confirmed document cites an ADR whose status is `대체됨`, or the ADR index lists an ADR that a confirmed spec contradicts, the documents are out of date. List them and recommend `/ld:revise` first; treat it like an unapproved stage (conventions §10). Planning on stale specs produces wrong cards.
+5. If a task is `진행` in STATUS, say so; planning does not touch that card unless the user asks.
+6. What to do:
+   - No `plan/roadmap.md`: write the roadmap, then phase 1 (steps 1-3).
+   - Roadmap exists and the current phase has no phase file, or the user names a phase: plan that phase (steps 2-3).
+   - A task ID as argument: revise that card only (step 4).
+   - The current phase still has open cards and no argument: show its progress and ask what to change; do not plan the next phase before `phase-end`.
+
+## 1. Roadmap
+
+Propose phases from the PRD's release scope and the architecture. Each phase has one goal and an observable done criterion (what a user or program can see when the phase is done). Phase 1 is the smallest end-to-end slice that runs; first-release REQs are covered by the end of the planned phases. Usually 2-4 phases; do not detail later phases now, only goal and done criterion.
+
+Ask one question to confirm or edit the phases (with your recommendation and one line on the effect of each alternative split). Save `plan/roadmap.md` from the template, `상태: 초안`.
+
+## 2. Phase cards
+
+Write `plan/phase-N.md` from the template. Task IDs use `taskPrefix` from `.ld.json` (default `T-`); the next number is the highest found anywhere under `docs/` (including `archive/`) + 1 (conventions §3).
+
+Splitting rules (conventions §6):
+
+- One purpose per task. If the goal reads "A and B", split it.
+- Fits in one session: implement, verify, review and update documents. Code and its tests go in the same task.
+- Checkable: the done criterion is an observable result, reusing the PRD acceptance wording (exact output text, exit codes) where a REQ applies. "Tests exist" or "works well" is not a done criterion.
+- Size S / M / L. An L card is split unless the user decides otherwise.
+- The first task of phase 1 usually sets up the skeleton so the build and test commands from `tech-stack.md` actually run.
+- Order follows the architecture's dependency rules (lower layers first) and NFR risk (verify risky assumptions early). `선행 작업` names real dependencies only.
+- Kind `기능` changes behavior; `정리` restructures without behavior change and needs tests that pass before and after.
+
+Every card has all template fields:
+
+- `근거`: REQ/NFR IDs and spec sections (`spec/storage.md §3`), ADR IDs where they constrain the work.
+- `검증 방법`: the commands from `tech-stack.md` (or a manual check procedure when no command can show it), plus what output means pass.
+- `바뀔 파일`: concrete paths that follow the architecture's directory layout. Only these files may change during the task.
+- `읽을 것`: the minimum the implementer needs: spec sections by `§`, ADRs, review-guide only if relevant. Not whole documents when a section suffices. This list is what `next` reads, so it must be enough.
+- `바뀔 것 같은 문서`: documents the task will likely refine in scope (e.g. a spec section). A component marked `[미정] 해당 작업 때 작성` in the architecture gets its spec written in the first task that touches it; list it here.
+
+## 3. Readiness check and approval
+
+1. Fill the phase file's 준비 점검: a REQ/NFR → task table for everything this phase covers, then tick each item only when true:
+   - every 필수 REQ in this phase's scope has a task;
+   - every card has 근거, 완료 기준, 검증 방법, 바뀔 파일, 읽을 것;
+   - no important `Q-` is open (list any that are, and whether they block).
+   Untrue items are shown to the user with a proposed fix, not ticked.
+2. Show the roadmap (if new), all cards of the phase, the table and the checklist. Keep the card list compact in the message (ID, 이름, 크기, 선행 작업) and point to the file for full cards if long.
+3. If an LD doc reviewer agent is available (`ld:doc-reviewer`), run it on the plan files with the PRD and architecture in a fresh context and show its findings (conventions §11). The user chooses what to fix; record deferred findings with reasons. If none is available, say that the review was skipped.
+4. Ask: "이 계획으로 확정할까요?" Only an explicit yes given after the user has seen this draft counts. Then set roadmap and phase file to `상태: 확정` with revision, date and `근거`.
+
+## 4. Revising a card
+
+For a single card: change only what is asked (or split it into `a`/`b` cards that keep the original ID as prefix), keep the other cards, bump the phase file's revision with a history row naming the reason. A card that is `진행` is changed only with the user's explicit yes. Cards marked `다시 볼 것` by `revise` are re-checked against the changed documents here.
+
+## 5. Finish
+
+1. Check that no `{{` placeholder remains and that every `읽을 것` and `근거` reference resolves to an existing file and section.
+2. Update `docs/STATUS.md`: 단계 `개발 단계 N`, 진행 중 `없음`, 다음 작업 `<첫 작업 ID> <이름> (/ld:next)`, 미정 사항, 최근 결정.
+3. Add rows for `plan/roadmap.md` and `plan/phase-N.md` to the docs map `docs/README.md` if missing.
+4. List the files changed and propose the commit `DOC: 계획 — 단계 N` (or `DOC: 계획 개정 — <작업 ID>`) with exactly those files. Commit only after the user says yes. Do not push.
+5. Tell the user the next step: `/ld:next` starts the first task; clear the context (`/clear`) before it.

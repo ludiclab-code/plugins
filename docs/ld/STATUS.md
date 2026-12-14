@@ -2,12 +2,13 @@
 
 - 단계: 개발 (플러그인 제작). 작업 목록은 [plan.md](plan.md) 10절
 - 진행 중: 없음
-- 다음 작업: T-007 `plan`
+- 다음 작업: T-008 doc-reviewer, code-reviewer
 
 ## 최근 작업
 
 | 작업 | 요약 | 일지 |
 | --- | --- | --- |
+| T-007 | `plan` 스킬(로드맵, 단계 작업 카드, 준비 점검), 카드 형식 검사 도구 | [log/2026-12.md](log/2026-12.md) |
 | T-006 | `spec`(아키텍처 → 구성요소 스펙), `decide`(ADR 작성·대체) 스킬 | [log/2026-12.md](log/2026-12.md) |
 | T-005 | review-guide 문서 템플릿과 분야별 시작 템플릿 6종, `tech-stack` 연결 | [log/2026-12.md](log/2026-12.md) |
 | T-004 | `prd`, `tech-stack` 스킬, 한 턴씩 무인 시험 도구 `tools/ld-test/` | [log/2026-12.md](log/2026-12.md) |
