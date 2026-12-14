@@ -6,7 +6,7 @@ argument-hint: "[단계 번호 (선택)]"
 
 # LD phase-end
 
-Language rule: write everything the user sees in Korean, every sentence included. Keep IDs, paths and commands in English.
+Language rule: write everything the user sees in Korean, every sentence of every reply included (the first line too, also after long tool work). Keep IDs, paths, code and commands in English.
 
 Before starting, read `../../reference/conventions.md` (relative to this skill's folder), especially §4, §11 and §12.
 
@@ -46,7 +46,7 @@ Move each such rule into the spec section or checklist item where it belongs (wi
 
 1. Phase file: shrink each finished card to one line `- T-012 <이름> — 완료, [일지](../../log/YYYY-MM.md)` (paths relative to the file's new location), keep the header, goal, readiness table and history, set `상태: 확정`, then move it to `archive/plan/phase-N.md`. In `plan/roadmap.md` set the phase row's 상태 to `완료` and its 계획 link to the archived file.
 2. Replaced ADRs (`상태: 대체됨 → ADR-NNNN`): move to `archive/decisions/`. Only the status line was ever changed; keep the file otherwise as is.
-3. History rows: for every document with more than `limits.changelogRows` (default 5) rows, move the oldest to `archive/changelog/<document file name>` with a link line under the table (as in `revise`).
+3. History rows: for every document with more than `limits.changelogRows` (default 5) rows, move the oldest to the archive changelog file named in conventions §4 with a link line under the table (as in `revise`).
 4. Processed feedback (`상태: 처리됨`): move to `archive/feedback/`.
 5. Checklist items now enforced by a tool: move to `archive/checklist.md` with the tool named.
 6. Fix every link that pointed to a moved file: Grep the old paths (file names) across `docs/`, `CLAUDE.md` and `README.md`, and rewrite them relative to each linking file. Links inside archived files are fixed too.

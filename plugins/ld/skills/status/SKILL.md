@@ -5,7 +5,7 @@ description: Show where an LD project stands - stage, task in progress or blocke
 
 # LD status
 
-Language rule: write everything the user sees in Korean. Keep IDs, paths and commands in English.
+Language rule: write everything the user sees in Korean, every sentence of every reply included (the first line too, also after long tool work). Keep IDs, paths, code and commands in English.
 
 This skill only reads. It never edits files or commits.
 

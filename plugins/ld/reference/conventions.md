@@ -4,7 +4,7 @@ Every LD skill and agent follows these rules. Skills point here instead of repea
 
 ## 1. Language
 
-- Write every document, question, button label and summary for the user in Korean.
+- Write every document, question, button label and summary for the user in Korean, every sentence of every reply (the first line too, also after long tool work).
 - Keep IDs, file paths, commands and code in English.
 - Status values are Korean and fixed (scripts read them exactly):
   - document status: `초안` / `검토됨` / `확정`
@@ -93,7 +93,7 @@ and ends with:
 - Bump at most once per task. Several edits in one task share one row.
 - The `이유` cell names the task, decision or feedback ID.
 - Typo and wording fixes get no bump and no row.
-- Keep only the newest rows (`limits.changelogRows`, default 5). Move older rows to `archive/changelog/<document name>.md`.
+- Keep only the newest rows (`limits.changelogRows`, default 5). Move older rows to `archive/changelog/<path under docs/ with / replaced by ->.changelog.md` (e.g. `prd.changelog.md`, `spec-storage.changelog.md`, `README.changelog.md` for the docs map), newest last, and leave the line `이전 이력: [<file name>](<relative link>)` under the table.
 - Status: `초안` while being written, `검토됨` after the doc reviewer ran and the user saw the result, `확정` only after the user explicitly approves.
 
 Exceptions:
@@ -162,6 +162,7 @@ Changing documents during development:
 ## 10. Approval
 
 - Approval is an explicit answer from the user. A finished draft or an existing file is not approval.
+- Ask an approval question (`…할까요?`) only at the end of the message that shows what is being approved, and only one per message. Do not announce it in advance (not "답을 주시면 … 할까요?라고 여쭙겠습니다"); a yes to an announced question is not approval.
 - Stage gates: the doc reviewer checks first, the result is shown, then ask "다음 단계로 갈까요?".
 - When a previous stage is not approved: with the `approvalStrictness` option at `경고` (default), warn and ask "그래도 진행할까요?"; at `막음`, do not proceed.
 - An important open `Q-` blocks approval of its document.

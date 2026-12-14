@@ -6,7 +6,7 @@ argument-hint: "[범위: 전체 또는 폴더 (선택)]"
 
 # LD restructure
 
-Language rule: write everything the user sees in Korean, every sentence of every reply included (the first line too). Keep IDs, paths and commands in English.
+Language rule: write everything the user sees in Korean, every sentence of every reply included (the first line too, also after long tool work). Keep IDs, paths, code and commands in English.
 
 Before starting, read `../../reference/conventions.md` (relative to this skill's folder), especially §6 (tasks), §11 (reviews) and §13 (structure upkeep). Templates: `../../templates/docs/plan/debt.md`, `../../templates/docs/plan/phase.md`.
 
@@ -61,7 +61,7 @@ Extra cards, before the cleanup card when needed:
 Where the cards go:
 
 - A phase is in progress: add them to the current `plan/phase-N.md` and ask where in the order (by default before the next feature task that touches the same files). Update `선행 작업` of later cards that must wait for the cleanup.
-- Between phases (the last phase was closed): add them to `plan/phase-(N+1).md` under `## 정리 작업 (구조 점검 YYYY-MM-DD)`; create that file from the phase template as `상태: 초안` if missing (`/ld:plan` completes it).
+- Between phases (the last phase was closed): add them to `plan/phase-(N+1).md` under `## 구조 점검 작업 (YYYY-MM-DD)` (cleanup and 기능 보완 cards alike); create that file from the phase template as `상태: 초안` if missing (`/ld:plan` completes it).
 
 Number cards per conventions §3 (search all of `docs/` including `archive/`). Bump the phase file's revision with a history row (이유 `구조 점검 YYYY-MM-DD`).
 

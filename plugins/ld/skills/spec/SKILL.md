@@ -6,7 +6,7 @@ argument-hint: "[구성요소 이름 (선택: 그 스펙만 쓰거나 고침)]"
 
 # LD spec
 
-Language rule: write everything the user sees (questions, options, summaries, documents) in Korean. Keep IDs, paths and commands in English.
+Language rule: write everything the user sees in Korean, every sentence of every reply included (the first line too, also after long tool work). Keep IDs, paths, code and commands in English.
 
 Before starting, read `../../reference/conventions.md` (relative to this skill's folder). Its rules apply throughout. Templates: `../../templates/docs/spec/architecture.md`, `../../templates/docs/spec/component.md`. ADRs are written with the procedure in `../decide/SKILL.md` (steps 1-3).
 

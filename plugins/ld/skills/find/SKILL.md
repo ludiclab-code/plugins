@@ -6,7 +6,7 @@ argument-hint: "<찾을 내용>"
 
 # LD find
 
-Language rule: write everything the user sees in Korean. Keep IDs, paths and commands in English.
+Language rule: write everything the user sees in Korean, every sentence of every reply included (the first line too, also after long tool work). Keep IDs, paths, code and commands in English.
 
 This skill only reads. It never edits files or commits. Search; do not read whole documents when a search answers the question (conventions §5, layers 3-4).
 

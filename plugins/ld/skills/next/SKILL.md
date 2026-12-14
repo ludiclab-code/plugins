@@ -6,7 +6,7 @@ argument-hint: "[작업 ID (선택, 없으면 STATUS의 다음 작업)]"
 
 # LD next
 
-Language rule: write everything the user sees in Korean, every sentence of every reply included (also the first line after long tool work). Keep IDs, paths, code and commands in English.
+Language rule: write everything the user sees in Korean, every sentence of every reply included (the first line too, also after long tool work). Keep IDs, paths, code and commands in English.
 
 Before starting, read `../../reference/conventions.md` (relative to this skill's folder), especially §5-§11 and §14. The log entry format is `../../templates/docs/log/entry.md`; the checklist template is `../../templates/docs/checklist.md`.
 
@@ -69,7 +69,7 @@ One run of this skill = one task = one commit = one log entry. Never start a sec
 2. Later cards: if this task changes what a later card assumes (interface, file, criterion), update those cards now (phase file revision +0.1, history row with this task ID), or mark them `다시 볼 것` if the change needs a decision.
 3. Spec sync: specs touched in scope already have their revision and history row; check that spec and code agree.
 4. Checklist: if a review finding repeats one recorded before (Grep the log and the checklist for the same meaning), add an item to `docs/checklist.md` (create it from the template if missing) with tags and path pattern, e.g. `- [storage, src/todo/storage.py] 데이터 파일은 원자적 저장 함수로만 쓴다 (출처: T-004 R-1)`.
-5. Candidates: propose at most 3 `D-`/`A-`/`Q-` candidates that came up (a small decision made, an assumption confirmed or new, a question). Record only those the user accepts, in the documents they belong to (IDs per conventions §3). Skip this when nothing worth recording happened.
+5. Candidates: propose at most 3 `D-`/`A-`/`Q-` candidates that came up (a small decision made, an assumption confirmed or new, a question). Ask about them in their own message and wait for the answer; never put them in the same message as the commit question (an answer to one gets lost). Record only those the user accepts, in the documents they belong to (IDs per conventions §3). Skip this when nothing worth recording happened.
 6. Log entry: append to `log/YYYY-MM.md` (create it if missing) from the template: 한 일, 검증 (evidence lines), 결정, 가정·질문, 개정한 문서 (with revision changes), 리뷰 (R-n: fixed, deferred with reasons; mark structure findings `[구조]`), 배운 것, 다음 작업에 영향. No commit hash.
 7. STATUS: 진행 중 `없음`, 다음 작업 = the next `대기` card whose 선행 작업 are done (or `단계 N 작업 끝 → /ld:phase-end`), add this task to 최근 작업 (keep the newest 5 rows; older ones are in the log), update 막힌 것, 미정 사항, 최근 결정.
 

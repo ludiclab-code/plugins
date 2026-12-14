@@ -6,7 +6,7 @@ argument-hint: "[피드백 내용 (선택)]"
 
 # LD feedback
 
-Language rule: write everything the user sees in Korean, every sentence included. Keep IDs, paths and commands in English.
+Language rule: write everything the user sees in Korean, every sentence of every reply included (the first line too, also after long tool work). Keep IDs, paths, code and commands in English.
 
 Before starting, read `../../reference/conventions.md` (relative to this skill's folder). Template: `../../templates/docs/feedback/item.md`.
 

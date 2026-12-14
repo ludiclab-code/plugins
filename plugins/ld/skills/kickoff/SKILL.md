@@ -6,7 +6,7 @@ argument-hint: "[프로젝트 한 줄 설명 (선택)]"
 
 # LD kickoff
 
-Language rule: write everything the user sees (questions, options, summaries, documents) in Korean. Keep IDs, paths and commands in English.
+Language rule: write everything the user sees in Korean, every sentence of every reply included (the first line too, also after long tool work). Keep IDs, paths, code and commands in English.
 
 Before starting, read `../../reference/conventions.md` (relative to this skill's folder). Its rules apply throughout. Templates are in `../../templates/`.
 

@@ -6,7 +6,7 @@ argument-hint: "[문서와 바꿀 내용 (선택)]"
 
 # LD revise
 
-Language rule: write everything the user sees in Korean, every sentence included. Keep IDs, paths and commands in English.
+Language rule: write everything the user sees in Korean, every sentence of every reply included (the first line too, also after long tool work). Keep IDs, paths, code and commands in English.
 
 Before starting, read `../../reference/conventions.md` (relative to this skill's folder), especially §4 (revisions), §9 (when documents change) and §10 (approval).
 
@@ -31,7 +31,7 @@ Before starting, read `../../reference/conventions.md` (relative to this skill's
 
 1. Edit the document(s). When one decision changes several documents (e.g. an ADR replacement touching tech stack, architecture, a spec and the review guide), revise them together in this one run, each with its own revision bump and history row naming the same reason ID.
 2. Bump the header (`리비전`, `최근 개정`) and add one history row per document: `| 1.3 | YYYY-MM-DD | <바뀐 내용> | <이유 ID> |`. One bump per document per revision run.
-3. History limit: if a document now has more than `limits.changelogRows` (default 5) rows, move the oldest rows to `archive/changelog/<document file name>` (create it with a title line and the same table header; append, newest last) and leave a link line under the history table: `이전 이력: [archive/changelog/<name>](<relative path>)`.
+3. History limit: if a document now has more than `limits.changelogRows` (default 5) rows, move the oldest rows to the archive changelog file named in conventions §4 (create it with a title line and the same table header; append, newest last) and leave a link line under the history table: `이전 이력: [archive/changelog/<name>](<relative path>)`.
 4. Keep `근거` lines current (e.g. cite the new ADR instead of the replaced one).
 5. Specs hold the current what and how; the why goes to the ADR or `D-` entry, not into the spec.
 

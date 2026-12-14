@@ -8,6 +8,7 @@
   질문 수가 정해지지 않은 인터뷰를 "추천대로" 답하며 승인 질문까지 넘길 때 쓴다.
 턴마다 Claude의 답과 `git status --short`를 결과 파일에 적는다. 마지막 세션 ID를 출력한다.
 """
+import re
 import argparse, json, os, shutil, subprocess, sys
 
 PLUGIN_DIR = os.path.normpath(os.path.join(os.path.dirname(__file__), "..", "..", "plugins", "ld"))
@@ -45,12 +46,16 @@ def main():
         log.flush()
         i += 1
         return True
+    def norm(t):
+        # "커밋을 할까요"도 "커밋할까요"와 같게 본다: 공백과 '할까요' 앞의 을/를을 무시한다.
+        return re.sub(r"[을를]할까요", "할까요", re.sub(r"\s+", "", t))
+
     with open(a.out, "w", encoding="utf-8") as log:
         for m in msgs:
             if m.startswith("@until "):
                 trigger, _, reply = m[len("@until "):].partition(" @send ")
                 for _ in range(15):
-                    if trigger.strip() in last:
+                    if norm(trigger) in norm(last):
                         break
                     if not send(reply.strip(), log):
                         return 1

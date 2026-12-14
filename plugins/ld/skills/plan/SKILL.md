@@ -6,7 +6,7 @@ argument-hint: "[단계 번호 또는 고칠 작업 ID (선택)]"
 
 # LD plan
 
-Language rule: write everything the user sees (questions, options, summaries, documents) in Korean. Keep IDs, paths and commands in English.
+Language rule: write everything the user sees in Korean, every sentence of every reply included (the first line too, also after long tool work). Keep IDs, paths, code and commands in English.
 
 Before starting, read `../../reference/conventions.md` (relative to this skill's folder), especially §5 (read layers) and §6 (tasks). Templates: `../../templates/docs/plan/roadmap.md`, `../../templates/docs/plan/phase.md`.
 
@@ -19,7 +19,7 @@ Before starting, read `../../reference/conventions.md` (relative to this skill's
 5. If a task is `진행` in STATUS, say so; planning does not touch that card unless the user asks.
 6. What to do:
    - No `plan/roadmap.md`: write the roadmap, then phase 1 (steps 1-3).
-   - Roadmap exists and the current phase has no phase file, or the user names a phase: plan that phase (steps 2-3).
+   - Roadmap exists and the current phase has no phase file, or only a `상태: 초안` file that `phase-end` or `restructure` started (sections `## 넘겨받은 작업 (단계 N)`, `## 구조 점검 작업 (YYYY-MM-DD)`), or the user names a phase: plan that phase (steps 2-3).
    - A task ID as argument: revise that card only (step 4).
    - The current phase still has open cards and no argument: show its progress and ask what to change; do not plan the next phase before `phase-end`.
 
@@ -31,7 +31,7 @@ Ask one question to confirm or edit the phases (with your recommendation and one
 
 ## 2. Phase cards
 
-Write `plan/phase-N.md` from the template. Task IDs use `taskPrefix` from `.ld.json` (default `T-`); the next number is the highest found anywhere under `docs/` (including `archive/`) + 1 (conventions §3).
+Write `plan/phase-N.md` from the template. If a draft file already exists, keep its cards and IDs: move them into `## 작업` in the order you propose (re-check each against the current documents like any card), fill the goal, done criterion and readiness check, and drop the draft section headings. Task IDs use `taskPrefix` from `.ld.json` (default `T-`); the next number is the highest found anywhere under `docs/` (including `archive/`) + 1 (conventions §3).
 
 Splitting rules (conventions §6):
 
