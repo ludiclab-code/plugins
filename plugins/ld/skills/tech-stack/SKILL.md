@@ -8,7 +8,7 @@ argument-hint: "[고칠 분야 (선택)]"
 
 Language rule: write everything the user sees (questions, options, summaries, documents) in Korean. Keep IDs, paths and commands in English.
 
-Before starting, read `../../reference/conventions.md` (relative to this skill's folder). Its rules apply throughout. Templates: `../../templates/docs/tech-stack.md`, `../../templates/docs/decisions/adr.md`, `../../templates/docs/decisions/README.md`. Review-guide starter templates, when present, are in `../../templates/review-guide/`.
+Before starting, read `../../reference/conventions.md` (relative to this skill's folder). Its rules apply throughout. Templates: `../../templates/docs/tech-stack.md`, `../../templates/docs/decisions/adr.md`, `../../templates/docs/decisions/README.md`. Review guide: template `../../templates/docs/review-guide.md`, starter files per project kind in `../../templates/review-guide/`.
 
 ## 0. Readiness check
 
@@ -51,15 +51,16 @@ Then update the repository's `CLAUDE.md`: replace the `[미정] 기술 스택 �
 
 ## 3. Review guide draft
 
-Draft `docs/review-guide.md` (or `paths.reviewGuide`). It tells reviewers what is risky in this project. Sections (Korean headings):
+Draft `docs/review-guide.md` (or `paths.reviewGuide`) from the template `../../templates/docs/review-guide.md`. It tells reviewers what is risky in this project; concrete lessons go to `checklist.md` later, not here.
 
-1. 주요 위험 — what reviewers look at first
-2. 코드 리뷰 관점 (분야별)
-3. 문서 리뷰 관점
-4. 심각도 조정 (e.g. a kind of problem that is always 차단)
-5. 지적하지 않을 것 (generated code, vendored libraries)
+1. Pick the project kind. Read `../../templates/review-guide/README.md` for the list and the rule for each kind: `web-frontend`, `backend-api`, `mobile`, `embedded`, `cli-library`, `data-processing`. Ask the user which kind fits, recommending one based on the overview and PRD, with one line on why. If the project spans kinds, pick the main one and name the others.
+2. Read the chosen starter file `../../templates/review-guide/<kind>.md` (and, for a project spanning kinds, the others named). Use its 주요 위험 and 코드 리뷰 관점 as the starting point. Make each line concrete for this project: name the chosen technologies, files or data, and the REQ/NFR/ADR it protects. Drop lines that do not apply; take only applying lines from secondary kinds.
+3. Put the overview's absolute principles first in 주요 위험, and add to 심각도 조정 that breaking one is `차단`.
+4. 문서 리뷰 관점: from the PRD's NFRs and the ADRs (e.g. a document that contradicts an ADR, commands in `CLAUDE.md` that differ from `tech-stack.md`).
+5. 지적하지 않을 것: from the starter file plus the generated or vendored paths of the chosen stack.
+6. Keep it short: 주요 위험 and 코드 리뷰 관점 together 5-10 lines. Fill the header's 근거 with the source documents and the starter file name. Keep `상태: 초안`; the spec stage refines it.
 
-Start from the starter template in `../../templates/review-guide/` that matches the project kind (web frontend, backend API, mobile, embedded, CLI/library, data processing). Ask the user which kind fits, recommending one. If no starter template exists for it, write the sections from the overview's principles, the PRD's NFRs and the chosen stack. Add the overview's absolute principles to 주요 위험 and 심각도 조정 (breaking one is 차단). Keep it short: 5-10 lines in 주요 위험 and 코드 리뷰 관점 together. Use the standard header with `상태: 초안`; the spec stage refines it.
+If no starter file matches (the user names a kind not in the list), write the sections from the overview's principles, the PRD's NFRs and the chosen stack, and say so.
 
 ## 4. Wrap-up and approval
 
