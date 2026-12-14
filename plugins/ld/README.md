@@ -2,16 +2,25 @@
 
 "새 프로젝트를 시작할 거야"라고 하면 인터뷰로 개요를 잡고, 기획·기술 스택·설계·개발 계획 문서를 차례로 만든 뒤, 작업 하나씩 개발하는 흐름을 이끄는 Claude Code 플러그인이다. 개발하면서 문서는 리비전을 올려 가며 고치고, 결정과 경과는 모두 저장소의 `docs/`에 남는다.
 
-> **상태: 개발 중 (0.1.0).** 아직 스킬이 없다. 만드는 순서와 설계는 저장소의 [`docs/ld/plan.md`](../../docs/ld/plan.md)에 있다.
+> **상태: 0.2.0, 개인 사용 시작.** 스킬 14개, 에이전트 3개, 훅 3개가 있다. 훅은 Windows(Git Bash)에서만 실제로 돌려 봤다. 만드는 순서와 설계는 저장소의 [`docs/ld/plan.md`](../../docs/ld/plan.md)에 있다.
 
 ## 설치
+
+GitHub에서:
 
 ```
 claude plugin marketplace add ludiclab-code/plugins
 claude plugin install ld@ludiclab
 ```
 
-user 범위로 한 번 설치하면 된다. 이 체계를 쓰지 않는 폴더에서는 아무것도 하지 않는다.
+이 저장소를 받아 둔 PC에서 로컬로만 쓸 때:
+
+```
+claude plugin marketplace add C:\development\plugins
+claude plugin install ld@ludiclab
+```
+
+user 범위로 한 번 설치하면 된다. 이 체계를 쓰지 않는 폴더에서는 아무것도 하지 않는다. 로컬 폴더에서 설치하면 Claude Code가 그 폴더(`plugins/ld/`)를 직접 읽는다. 고친 내용은 다음 세션 시작이나 `/reload-plugins` 때 바로 적용되며 update 명령은 필요 없다. 사용자 옵션은 `/plugin configure ld@ludiclab`에서 바꾼다.
 
 ## 훅
 
@@ -25,10 +34,11 @@ user 범위로 한 번 설치하면 된다. 이 체계를 쓰지 않는 폴더�
 
 문서 사전 점검: `sh scripts/ld.sh precheck [저장소]` — 머리말, 자리표시, 깨진 링크, 줄 수, 중복·정의 없는 ID, 작업 카드 필드. 문서 리뷰 전에 스킬이 돌린다.
 
-## 쓰는 법 (완성 후)
+## 쓰는 법
 
-- 새 프로젝트: `/ld:kickoff` 또는 "새 프로젝트를 시작할 거야"
+- 새 프로젝트: `/ld:kickoff` 또는 "새 프로젝트를 시작할 거야" → `/ld:prd` → `/ld:tech-stack` → `/ld:spec` → `/ld:plan`
 - 이미 진행 중인 저장소: `/ld:adopt` — 문서 위치와 작업 ID는 그대로 두고 `docs/.ld.json`으로 연결한다 (`paths`, `phases`, `records`, `taskPattern`)
-- 개발: `/ld:next`로 작업 하나를 커밋까지 진행
+- 개발: `/ld:next`로 작업 하나를 커밋까지 진행하고, 커밋 뒤 `/clear`
+- 결정 `/ld:decide`, 문서 개정 `/ld:revise`, 피드백 `/ld:feedback`, 현황 `/ld:status`, 찾기 `/ld:find`, 단계 정리 `/ld:phase-end`, 구조 점검 `/ld:restructure`
 
 문서와 출력은 한국어다.

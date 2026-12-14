@@ -1,6 +1,6 @@
 {
   "name": "ld",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "문서 주도 개발: 착수 인터뷰 → 문서 → 작업 단위 개발 → 문서 개정. 모든 결정과 경과를 저장소 docs/에 남긴다.",
   "author": {
     "name": "ludiclab-code",
@@ -40,7 +40,7 @@
     "docMissingWarning": {
       "type": "boolean",
       "title": "문서 누락 알림",
-      "description": "작업(T-) 커밋에 코드만 있고 문서나 일지가 없을 때 경고할지 (경고만 하고 막지는 않음)",
+      "description": "작업 커밋(T-012 등)에 코드만 있고 문서나 일지가 없을 때 경고할지 (경고만 하고 막지는 않음)",
       "default": true
     }
   }
