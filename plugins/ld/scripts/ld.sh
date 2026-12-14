@@ -1,0 +1,58 @@
+#!/bin/sh
+# LD 실행기: Python 3을 찾아 이 폴더의 스크립트를 돌린다 (표준 라이브러리만 씀).
+#   sh ld.sh hook <session-start|guard-secrets|doc-missing>   훅 (docs/.ld.json이 없는 폴더에서는 아무것도 안 함)
+#   sh ld.sh precheck [저장소 폴더]                            문서 사전 점검
+# 실행기는 python3 → python → py -3 순서로 찾고, 실제로 Python 3이 도는지 확인한다
+# (Windows의 Microsoft Store 안내용 가짜 python3/python은 여기서 걸러진다).
+here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+mode=$1
+[ $# -gt 0 ] && shift
+
+if [ "$mode" = hook ]; then
+  root=${CLAUDE_PROJECT_DIR:-$PWD}
+  [ -f "$root/docs/.ld.json" ] || exit 0
+fi
+
+works() {
+  # shellcheck disable=SC2086
+  $1 -c 'import sys; sys.exit(0 if sys.version_info >= (3, 8) else 1)' >/dev/null 2>&1
+}
+
+find_python() {
+  cache=${CLAUDE_PLUGIN_DATA:+$CLAUDE_PLUGIN_DATA/python}
+  if [ -n "$cache" ] && [ -f "$cache" ]; then
+    c=$(cat "$cache")
+    first=${c%% *}
+    if command -v "$first" >/dev/null 2>&1; then echo "$c"; return 0; fi
+  fi
+  for c in python3 python "py -3"; do
+    first=${c%% *}
+    command -v "$first" >/dev/null 2>&1 || continue
+    if works "$c"; then
+      if [ -n "$cache" ]; then mkdir -p "$CLAUDE_PLUGIN_DATA" 2>/dev/null && echo "$c" > "$cache"; fi
+      echo "$c"
+      return 0
+    fi
+  done
+  return 1
+}
+
+py=$(find_python)
+if [ -z "$py" ]; then
+  case "$mode" in
+    hook)
+      # 세션 시작 때만 한 줄 알리고, 나머지 훅은 조용히 넘어간다.
+      [ "$1" = session-start ] && echo "LD: Python 3을 찾지 못해 LD 훅이 동작하지 않습니다. 현황은 docs/STATUS.md를 직접 읽으세요."
+      exit 0 ;;
+    *)
+      echo "LD: Python 3을 찾지 못했습니다 (python3, python, py -3)." >&2
+      exit 3 ;;
+  esac
+fi
+
+export PYTHONIOENCODING=utf-8
+case "$mode" in
+  hook) exec $py "$here/ld_hooks.py" "$@" ;;
+  precheck) exec $py "$here/ld_precheck.py" "$@" ;;
+  *) echo "사용법: sh ld.sh hook <이름> | precheck [폴더]" >&2; exit 2 ;;
+esac

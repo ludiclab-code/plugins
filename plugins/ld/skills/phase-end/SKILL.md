@@ -19,7 +19,7 @@ Before starting, read `../../reference/conventions.md` (relative to this skill's
 
 ## 1. Document review
 
-Run the LD doc reviewer agent (`ld:doc-reviewer`) in a fresh context with stage `단계 끝`: the documents this phase changed (Grep the phase's task IDs in history rows and the log), the phase file, `review-guide.md`, `checklist.md`, and earlier deferred findings. Show the findings; the user chooses what to fix. Fixes to approved documents follow the `revise` rules (revision, history row with reason `단계 N 정리`). Deferred findings get a reason. If no reviewer is available, say so.
+Run `sh "${CLAUDE_PLUGIN_ROOT}/scripts/ld.sh" precheck` from the repository root first. Then run the LD doc reviewer agent (`ld:doc-reviewer`) in a fresh context with stage `단계 끝` and the pre-check output: the documents this phase changed (Grep the phase's task IDs in history rows and the log), the phase file, `review-guide.md`, `checklist.md`, and earlier deferred findings. Show the findings; the user chooses what to fix. Fixes to approved documents follow the `revise` rules (revision, history row with reason `단계 N 정리`). Deferred findings get a reason. If no reviewer is available, say so.
 
 ## 2. Structure review
 
@@ -50,7 +50,7 @@ Move each such rule into the spec section or checklist item where it belongs (wi
 4. Processed feedback (`상태: 처리됨`): move to `archive/feedback/`.
 5. Checklist items now enforced by a tool: move to `archive/checklist.md` with the tool named.
 6. Fix every link that pointed to a moved file: Grep the old paths (file names) across `docs/`, `CLAUDE.md` and `README.md`, and rewrite them relative to each linking file. Links inside archived files are fixed too.
-7. Check all relative Markdown links under `docs/` (and in `CLAUDE.md`) resolve to existing files. If the project has a link or pre-check script, run it; otherwise check with Glob. Report the result as evidence (number of links checked, broken: 0). Do not finish with broken links.
+7. Check all relative Markdown links under `docs/` (and in `CLAUDE.md`) resolve to existing files. Run `sh "${CLAUDE_PLUGIN_ROOT}/scripts/ld.sh" precheck` (it checks links and the rest of the mechanical rules); if it cannot run, check with Glob. Report the result as evidence (number of links checked, broken: 0). Do not finish with broken links.
 
 ## 6. Status and records
 

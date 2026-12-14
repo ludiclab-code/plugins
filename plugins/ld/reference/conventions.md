@@ -18,6 +18,7 @@ Every LD skill and agent follows these rules. Skills point here instead of repea
 
 - LD is active in a repository only when `docs/.ld.json` exists (or the path it names).
 - When it does not exist, every skill except `kickoff` and `adopt` only says: "이 저장소는 LD를 쓰지 않습니다. `/ld:kickoff` 또는 `/ld:adopt`로 시작하세요." Hooks do nothing.
+- Hooks (only where the marker exists): at session start `docs/STATUS.md` is added to the context; editing `.env`, key and certificate files is blocked (ask the user to enter secret values themselves); a task commit with code but no log entry gets a warning (option `docMissingWarning`, default on): add the missing log entry and STATUS update instead of ignoring it. Hooks need `sh` and Python 3; without them they skip, so skills still read STATUS themselves.
 - `.ld.json` holds machine-read values only:
 
 ```json
@@ -170,6 +171,7 @@ Changing documents during development:
 - Reviews run in a fresh context (a subagent), never in the session that wrote the work.
 - Severity: `차단` (principle violation, data loss, security), `높음` (wrong behavior), `중간` (missed case or omission), `낮음` (suggestion).
 - Finding format: `R-1 높음 — src/auth/login.ts:42 — 빈 비밀번호를 통과시킨다.` followed by one sentence on why it matters. Code findings need a `file:line`.
+- Before a doc review, run the LD pre-check script (the calling skill gives the exact command) and pass its output to the reviewer, which then skips those mechanical problems (headers, `{{ }}`, broken links, size, duplicate or undefined IDs, card fields). If it cannot run (no `sh` or Python 3), say so; the reviewer checks those itself.
 - Review only what is new or changed; read around it for contradictions and duplicates.
 - Show the result and let the user choose what to fix. Never fix findings on your own.
 - A finding the user defers is recorded with its reason (log for tasks, the document's `Q-`/`D-` for doc reviews). Next time the same finding is shown as `보류됨`, not as a blocker. An empty or token reason is not a valid deferral.

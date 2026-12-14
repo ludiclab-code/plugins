@@ -43,13 +43,13 @@ Before starting, read `../../reference/conventions.md` (relative to this skill's
 
 ## 4. Review and approval
 
-1. For a +1.0 revision, or when the user asks, run the LD doc reviewer agent (`ld:doc-reviewer`) in a fresh context with the changed documents, stage `개정`, the diff, and earlier deferred findings. Show the findings; the user chooses what to fix; deferred findings get a reason (recorded as `Q-`/`D-` in the document). If no reviewer is available, say so.
+1. Before the doc reviewer, run `sh "${CLAUDE_PLUGIN_ROOT}/scripts/ld.sh" precheck` from the repository root and pass its output to the reviewer (conventions §11). For a +1.0 revision, or when the user asks, run the LD doc reviewer agent (`ld:doc-reviewer`) in a fresh context with the changed documents, stage `개정`, the diff, and earlier deferred findings. Show the findings; the user chooses what to fix; deferred findings get a reason (recorded as `Q-`/`D-` in the document). If no reviewer is available, say so.
 2. Show the change (a short diff summary per document: sections, old → new), the revision bumps, and the impact list.
 3. Ask: "이대로 개정할까요?" Only an explicit yes given after the user has seen the change counts. A document stays `확정` after an approved revision; without approval, revert your edits or leave them uncommitted as the user chooses.
 
 ## 5. Finish
 
-1. Check that no `{{` placeholder remains, and that links in the changed documents resolve (including the new archive/changelog link).
+1. Run `sh "${CLAUDE_PLUGIN_ROOT}/scripts/ld.sh" precheck` and fix what it reports in the changed documents (placeholders, links including the new archive/changelog link, headers). If it cannot run, check those by hand.
 2. Update `docs/STATUS.md`: 최근 결정 (one line with the reason ID), 미정 사항 (questions answered or opened). If a `막힘` task is now unblocked, say so and set its STATUS line back to `<ID> (진행)` only if the user wants to resume now; otherwise leave it for `/ld:next`.
 3. List the files and propose the commit `DOC: <요약> (<이유 ID>)` with exactly the revision's files. Commit only after the user says yes. Do not push.
 4. Tell the user what comes next: resume the blocked task with `/ld:next`, re-check marked cards with `/ld:plan <ID>`, or nothing.

@@ -43,7 +43,7 @@ Open questions from the overview that this PRD answers: mark them answered in th
 ## 2. Wrap-up and approval
 
 1. Show the full PRD draft, the REQ/NFR count, the scenario→REQ mapping, and open `Q-` items.
-2. If an LD doc reviewer agent is available (`ld:doc-reviewer`), run it on the PRD and the overview in a fresh context and show its findings (conventions §11). Let the user choose what to fix; fix only those; record deferred findings with reasons as `Q-`/`D-`. If no reviewer is available, say that the review was skipped.
+2. Before the doc reviewer, run `sh "${CLAUDE_PLUGIN_ROOT}/scripts/ld.sh" precheck` from the repository root and pass its output to the reviewer (conventions §11). If an LD doc reviewer agent is available (`ld:doc-reviewer`), run it on the PRD and the overview in a fresh context and show its findings (conventions §11). Let the user choose what to fix; fix only those; record deferred findings with reasons as `Q-`/`D-`. If no reviewer is available, say that the review was skipped.
 3. An important open `Q-` blocks approval (conventions §10): say which one and ask the user to answer it or mark it as not blocking.
 4. Ask: "이 기획으로 확정할까요?" Only an explicit yes given after the user has seen this draft counts. A yes sent earlier is not approval: show the draft and ask again.
 

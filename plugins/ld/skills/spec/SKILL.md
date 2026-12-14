@@ -42,7 +42,7 @@ A structural choice that is hard to reverse (e.g. layering style, a process or t
 
 1. Build a coverage table: every REQ and NFR → the component(s) responsible. A REQ without a component, or a component without a REQ/NFR, is pointed out and resolved with the user (or recorded as `Q-`).
 2. Show the full architecture draft, the coverage table, new ADRs and open `Q-` items.
-3. If an LD doc reviewer agent is available (`ld:doc-reviewer`), run it on the architecture, the PRD and new ADRs in a fresh context and show its findings (conventions §11). The user chooses what to fix; record deferred findings with reasons. If none is available, say that the review was skipped.
+3. Before the doc reviewer, run `sh "${CLAUDE_PLUGIN_ROOT}/scripts/ld.sh" precheck` from the repository root and pass its output to the reviewer (conventions §11). If an LD doc reviewer agent is available (`ld:doc-reviewer`), run it on the architecture, the PRD and new ADRs in a fresh context and show its findings (conventions §11). The user chooses what to fix; record deferred findings with reasons. If none is available, say that the review was skipped.
 4. An important open `Q-` blocks approval: say which one.
 5. Ask: "이 아키텍처로 확정할까요?" Only an explicit yes given after the user has seen this draft counts. Then set `상태: 확정`, revision, date, `근거` (PRD, tech-stack, ADR links).
 

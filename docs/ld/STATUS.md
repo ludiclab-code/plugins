@@ -2,12 +2,13 @@
 
 - 단계: 개발 (플러그인 제작). 작업 목록은 [plan.md](plan.md) 10절
 - 진행 중: 없음
-- 다음 작업: T-011 훅 3개
+- 다음 작업: T-014 structure-reviewer, `restructure` (T-012 통합 시험은 T-014가 끝나야 시작)
 
 ## 최근 작업
 
 | 작업 | 요약 | 일지 |
 | --- | --- | --- |
+| T-011 | 훅 3개(현황 불러오기, 비밀 정보 보호, 문서 누락 알림), 실행기 `ld.sh`, 문서 사전 점검 스크립트, 옵션 `docMissingWarning` | [log/2026-12.md](log/2026-12.md) |
 | T-010 | `revise`, `feedback`, `status`, `find`, `phase-end` 스킬, 피드백 템플릿, 링크 검사 도구 | [log/2026-12.md](log/2026-12.md) |
 | T-009 | `next` 스킬(작업 하나를 커밋까지), 사용자 옵션 3개 | [log/2026-12.md](log/2026-12.md) |
 | T-008 | 에이전트 `doc-reviewer`, `code-reviewer` | [log/2026-12.md](log/2026-12.md) |
@@ -26,7 +27,8 @@
 
 ## 위험
 
-- 문서 누락 알림 옵션은 훅과 함께 T-011에서 넣는다.
+- 훅은 Windows(Git Bash의 `sh`, `dash`)에서만 실제로 돌려 봤다. macOS·Linux 실기기 확인은 아직이다.
+- Git Bash가 없는 Windows에서는 훅이 PowerShell로 실행되어 `sh`를 못 찾고 오류로 넘어갈 것으로 본다 (막지는 않음, 시험하지 않음).
 - plan.md가 300줄 기준을 넘는다. 작업 계획을 나눌 때 함께 나눈다.
 
 ## 최근 결정

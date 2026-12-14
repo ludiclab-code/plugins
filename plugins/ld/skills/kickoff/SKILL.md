@@ -45,7 +45,7 @@ Save after every answer. On the first answer, copy `../../templates/docs/overvie
 ## 2. Wrap-up and approval
 
 1. Show the full overview draft and the list of open `Q-` items.
-2. If an LD doc reviewer agent is available (`ld:doc-reviewer`), run it on `docs/overview.md` in a fresh context and show its findings (format in conventions §11). Let the user choose what to fix; fix only those, and record deferred findings with their reasons as `Q-`/`D-` in the overview. If no reviewer is available, say that the review was skipped.
+2. Before the doc reviewer, run `sh "${CLAUDE_PLUGIN_ROOT}/scripts/ld.sh" precheck` from the repository root and pass its output to the reviewer (conventions §11). If an LD doc reviewer agent is available (`ld:doc-reviewer`), run it on `docs/overview.md` in a fresh context and show its findings (format in conventions §11). Let the user choose what to fix; fix only those, and record deferred findings with their reasons as `Q-`/`D-` in the overview. If no reviewer is available, say that the review was skipped.
 3. Ask for explicit approval: "이 개요로 확정할까요?" Only an explicit yes given after the user has seen this draft counts. A yes sent earlier (for example several answers sent at once before you showed the draft) is not approval: show the draft and ask again. If the user wants changes, make them and ask again.
 
 ## 3. Generate

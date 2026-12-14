@@ -65,7 +65,7 @@ If no starter file matches (the user names a kind not in the list), write the se
 ## 4. Wrap-up and approval
 
 1. Show the full `tech-stack.md`, the ADRs written, the `CLAUDE.md` changes and the review-guide draft, and the open `Q-` items.
-2. If an LD doc reviewer agent is available (`ld:doc-reviewer`), run it on these files in a fresh context and show its findings (conventions §11). Let the user choose what to fix; record deferred findings with reasons. If none is available, say that the review was skipped.
+2. Before the doc reviewer, run `sh "${CLAUDE_PLUGIN_ROOT}/scripts/ld.sh" precheck` from the repository root and pass its output to the reviewer (conventions §11). If an LD doc reviewer agent is available (`ld:doc-reviewer`), run it on these files in a fresh context and show its findings (conventions §11). Let the user choose what to fix; record deferred findings with reasons. If none is available, say that the review was skipped.
 3. An important open `Q-` blocks approval: say which one and ask the user to answer it or mark it as not blocking.
 4. Ask: "이 기술 스택으로 확정할까요?" Only an explicit yes given after the user has seen this draft counts. A yes sent earlier is not approval: show the draft and ask again.
 

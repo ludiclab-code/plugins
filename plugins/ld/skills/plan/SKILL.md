@@ -59,7 +59,7 @@ Every card has all template fields:
    - no important `Q-` is open (list any that are, and whether they block).
    Untrue items are shown to the user with a proposed fix, not ticked.
 2. Show the roadmap (if new), all cards of the phase, the table and the checklist. Keep the card list compact in the message (ID, 이름, 크기, 선행 작업) and point to the file for full cards if long.
-3. If an LD doc reviewer agent is available (`ld:doc-reviewer`), run it on the plan files with the PRD and architecture in a fresh context and show its findings (conventions §11). The user chooses what to fix; record deferred findings with reasons. If none is available, say that the review was skipped.
+3. Before the doc reviewer, run `sh "${CLAUDE_PLUGIN_ROOT}/scripts/ld.sh" precheck` from the repository root and pass its output to the reviewer (conventions §11). If an LD doc reviewer agent is available (`ld:doc-reviewer`), run it on the plan files with the PRD and architecture in a fresh context and show its findings (conventions §11). The user chooses what to fix; record deferred findings with reasons. If none is available, say that the review was skipped.
 4. Ask: "이 계획으로 확정할까요?" Only an explicit yes given after the user has seen this draft counts. Then set roadmap and phase file to `상태: 확정` with revision, date and `근거`.
 
 ## 4. Revising a card

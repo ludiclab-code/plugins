@@ -34,7 +34,7 @@ Review what is new or changed; read around it to find contradictions and duplica
 9. **Archive safety** (단계 끝 stage): something about to move to `archive/` still holds a constraint that applies; it must move to a spec or the checklist first.
 10. **Placeholders:** `{{...}}` left in a document.
 
-Skip what a pre-check script already reported if the caller says one ran.
+The caller normally passes the output of the LD pre-check (`LD 문서 사전 점검: …`). Do not report those items again; spend the review on what needs judgment. If the caller says the pre-check could not run, also check headers, `{{ }}` placeholders, broken links, the line limit, duplicate or undefined IDs and card fields yourself.
 
 ## Severity
 
