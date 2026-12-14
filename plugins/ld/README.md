@@ -32,13 +32,14 @@ user 범위로 한 번 설치하면 된다. 이 체계를 쓰지 않는 폴더�
 | 비밀 정보 보호 | 파일 편집 전 | `.env`, 키·인증서 파일(`.pem`, `.key`, `.p12` 등), `.ssh/` 편집을 막는다 |
 | 문서 누락 알림 | `git commit` 전 | 작업 커밋(`T-012`, 또는 `.ld.json`의 `taskPattern`)에 코드만 있고 문서나 일지가 없으면 경고만 한다 (옵션 `docMissingWarning`) |
 
-문서 사전 점검: `sh scripts/ld.sh precheck [저장소]` — 머리말, 자리표시, 깨진 링크, 줄 수, 중복·정의 없는 ID, 작업 카드 필드. 문서 리뷰 전에 스킬이 돌린다.
+문서 사전 점검: `sh scripts/ld.sh precheck [저장소]` — 머리말, 자리표시, 깨진 링크, 줄 수, 중복·정의 없는 ID, 작업 카드(카드 파일 필드, 단계 파일 목록과 카드 파일의 짝·상태). 문서 리뷰 전에 스킬이 돌린다.
 
 ## 쓰는 법
 
 - 새 프로젝트: `/ld:kickoff` 또는 "새 프로젝트를 시작할 거야" → `/ld:prd` → `/ld:tech-stack` → `/ld:spec` → `/ld:plan`
 - 이미 진행 중인 저장소: `/ld:adopt` — 문서 위치와 작업 ID는 그대로 두고 `docs/.ld.json`으로 연결한다 (`paths`, `phases`, `records`, `taskPattern`)
 - 개발: `/ld:next`로 작업 하나를 커밋까지 진행하고, 커밋 뒤 `/clear`
+- 작업 카드는 카드마다 파일 하나다: 단계 파일 `docs/plan/phase-1.md`에는 목표·준비 점검·카드 목록(ID, 이름, 상태, 링크)만 두고, 카드 본문은 `docs/plan/phase-1/T-001.md`에 둔다. 상태의 원본은 카드 파일이다. 0.2.x처럼 단계 파일 안에 카드 본문(`### T-001`)이 있으면 `/ld:plan`이 카드 파일로 옮긴다
 - 결정 `/ld:decide`, 문서 개정 `/ld:revise`, 피드백 `/ld:feedback`, 현황 `/ld:status`, 찾기 `/ld:find`, 단계 정리 `/ld:phase-end`, 구조 점검 `/ld:restructure`
 
 문서와 출력은 한국어다.

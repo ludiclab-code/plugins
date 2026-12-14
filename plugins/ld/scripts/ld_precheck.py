@@ -5,7 +5,8 @@
 
 점검: 머리말(리비전·상태), 남은 자리표시 {{ }}, 깨진 상대 링크, 줄 수 기준 초과,
 중복 ID와 정의가 없는 ID 참조(REQ/NFR, 작업 카드, ADR 번호, FB 번호. Q/D/A는 쓰인
-문서 안에 적는 형식이라 보지 않음), 작업 카드 필드.
+문서 안에 적는 형식이라 보지 않음), 작업 카드(카드 파일의 필드, 단계 파일 목록과
+카드 파일이 한 장씩 맞는지, 목록과 카드의 상태가 같은지, 단계 파일 안에 남은 옛 카드 본문).
 종료 코드 0 = 문제 없음, 1 = 문제 있음, 2 = LD 저장소가 아님. 표준 라이브러리만 쓴다.
 """
 import os
@@ -22,6 +23,7 @@ FB_STATES = {"열림", "처리됨"}
 CARD_FIELDS = ["상태", "종류", "목표", "근거", "선행 작업", "완료 기준", "검증 방법", "바뀔 파일", "읽을 것", "바뀔 것 같은 문서", "크기"]
 SHORT_CARD_FIELDS = ["상태", "목표", "완료 기준", "바뀔 파일"]
 CARD_STATES = {"대기", "진행", "완료"}
+LIST_STATES = {"대기", "진행", "완료", "막힘"}
 
 LINK = re.compile(r"\[[^\]]*\]\(([^)\s]+)\)")
 
@@ -94,6 +96,8 @@ class Check:
         fb = lay.dir_of("feedback")
         if path.startswith(fb):
             return "index" if path == fb + "README.md" else "feedback"
+        if lay.is_card(path):
+            return "card"
         if lay.is_phase(path):
             return "phase"
         return "doc"
@@ -172,8 +176,11 @@ class Check:
                 cell = re.match(r"^\|\s*((?:REQ|NFR)-\d+)\s*\|", line)
                 if cell and kind in ("doc", "archive"):
                     defs[cell.group(1)].append(path)
-                card = re.match(r"^#{2,4}\s+(" + tp + r")(?![A-Za-z0-9])", line)
-                if card and kind in ("phase", "archive"):
+                # 카드 파일의 제목 줄 `# T-001 이름`. 단계 파일 안 옛 카드 본문(`### T-001`)도 정의로 세고
+                # cards()가 옮기라고 알린다. 보관된 옛 단계 파일의 카드도 정의로 센다.
+                card = re.match(r"^#{1,4}\s+(" + tp + r")(?![A-Za-z0-9])", line)
+                if card and (kind == "archive" or (kind == "card" and line.startswith("# "))
+                             or (kind == "phase" and line.startswith("##"))):
                     target[card.group(1)].append(path)
                 short = re.match(r"^- (" + tp + r")\s.*— 완료", line)
                 if short and kind == "archive":
@@ -200,29 +207,78 @@ class Check:
             if i not in defs and i not in rec_defs:
                 self.add("정의 없는 ID", i, "참조만 있음: " + ", ".join(sorted(where)[:4]) + (" …" if len(where) > 4 else ""))
 
+    def check_fields(self, where, text):
+        fields = card_fields(text)
+        short = "종류" not in fields and "크기" not in fields
+        need = SHORT_CARD_FIELDS if short else CARD_FIELDS
+        probs = [f"'{f}' 없음" for f in need if not fields.get(f, "").strip()]
+        st = fields.get("상태", "")
+        if st and st not in CARD_STATES and not st.startswith("막힘"):
+            probs.append(f"상태 값 '{st}'")
+        if not short:
+            if fields.get("종류") and fields["종류"] not in ("기능", "정리"):
+                probs.append(f"종류 값 '{fields['종류']}'")
+            if fields.get("크기") and fields["크기"] not in ("S", "M", "L"):
+                probs.append(f"크기 값 '{fields['크기']}'")
+        if probs:
+            self.add("작업 카드", where, "; ".join(probs))
+        return st
+
     def cards(self):
+        """카드 파일 배치 (conventions §6): 단계 파일에는 목록만, 카드 본문은 phase-N/<ID>.md."""
         tp = self.lay.task_pattern
+        list_re = re.compile(r"^- \[(" + tp + r")\]\(([^)\s]+)\)(.*)$")
+        card_states = {}  # 카드 파일 경로 -> (ID, 상태 낱말)
+        for path, text in self.docs.items():
+            if self.kind_of(path) != "card":
+                continue
+            stem = os.path.basename(path)[:-3]
+            lines = text.splitlines()
+            head = lines[0] if lines else ""
+            m = re.match(r"^# (" + tp + r")(?![A-Za-z0-9])", head)
+            if not m:
+                self.add("작업 카드", path, "첫 줄이 '# <작업 ID> <이름>'이 아님")
+                continue
+            if m.group(1) != stem:
+                self.add("작업 카드", path, f"파일 이름과 카드 ID({m.group(1)})가 다름")
+            st = self.check_fields(f"{path} {m.group(1)}", text)
+            card_states[path] = (m.group(1), re.split(r"[\s(]", st, 1)[0] if st else "")
+            if self.lay.phase_of(path) not in self.docs:
+                self.add("작업 카드", path, f"단계 파일 {self.lay.phase_of(path)}이 없음")
         for path, text in self.docs.items():
             if self.kind_of(path) != "phase":
                 continue
-            for c in re.split(r"^### ", text, flags=re.M)[1:]:
-                head = c.splitlines()[0].strip()
-                if not re.match(r"(?:" + tp + r")(?![A-Za-z0-9])", head):
+            folder = self.lay.card_dir(path)
+            base = os.path.dirname(path)
+            listed = set()
+            for line in strip_code(text).splitlines():
+                old = re.match(r"^#{2,4}\s+(" + tp + r")(?![A-Za-z0-9])", line)
+                if old:
+                    self.add("작업 카드", f"{path} {old.group(1)}",
+                             f"단계 파일 안 카드 본문: {folder}{old.group(1)}.md로 옮길 것")
                     continue
-                fields = card_fields(c)
-                short = "종류" not in fields and "크기" not in fields
-                need = SHORT_CARD_FIELDS if short else CARD_FIELDS
-                probs = [f"'{f}' 없음" for f in need if not fields.get(f, "").strip()]
-                st = fields.get("상태", "")
-                if st and st not in CARD_STATES and not st.startswith("막힘"):
-                    probs.append(f"상태 값 '{st}'")
-                if not short:
-                    if fields.get("종류") and fields["종류"] not in ("기능", "정리"):
-                        probs.append(f"종류 값 '{fields['종류']}'")
-                    if fields.get("크기") and fields["크기"] not in ("S", "M", "L"):
-                        probs.append(f"크기 값 '{fields['크기']}'")
-                if probs:
-                    self.add("작업 카드", f"{path} {head.split()[0]}", "; ".join(probs))
+                m = list_re.match(line)
+                if not m:
+                    continue
+                tid, link, rest = m.groups()
+                expect = folder + tid + ".md"
+                target = os.path.normpath(os.path.join(base, link.split("#")[0])).replace("\\", "/")
+                if target != expect:
+                    self.add("작업 카드", f"{path} {tid}", f"목록 링크 {link}가 카드 파일 {expect}가 아님")
+                    continue
+                listed.add(expect)
+                sm = re.search(r"—\s*([^\s,(]+)", rest)
+                lst = sm.group(1) if sm else ""
+                if lst not in LIST_STATES:
+                    self.add("작업 카드", f"{path} {tid}", f"목록 상태 값 '{lst}' (대기/진행/완료/막힘)")
+                if expect not in self.docs:
+                    self.add("작업 카드", f"{path} {tid}", f"카드 파일 {expect}이 없음")
+                elif lst in LIST_STATES and card_states.get(expect, (None, lst))[1] != lst:
+                    self.add("작업 카드", f"{path} {tid}",
+                             f"목록 상태 '{lst}'와 카드 상태 '{card_states[expect][1]}'가 다름 (원본은 카드 파일)")
+            for cp in sorted(card_states):
+                if cp.startswith(folder) and cp not in listed:
+                    self.add("작업 카드", f"{path} {card_states[cp][0]}", f"카드 파일 {cp}이 목록에 없음")
 
     def run(self):
         self.headers()

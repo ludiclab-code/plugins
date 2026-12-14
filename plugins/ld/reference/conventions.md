@@ -11,7 +11,7 @@ Every LD skill and agent follows these rules. Skills point here instead of repea
   - task status: `대기` / `진행` / `완료` / `막힘`
   - ADR status: `제안` / `채택` / `대체됨`
   - feedback status: `열림` / `처리됨`
-  - a card that a document revision affects gets an extra line `- 다시 볼 것: <이유> (<DOC 날짜>)`; `plan` or `next` removes it after re-checking
+  - a card that a document revision affects gets an extra line `- 다시 볼 것: <이유> (<DOC 날짜>)` in its card file; `plan` or `next` removes it after re-checking
 - Template placeholders look like `{{이름}}`. None may remain in a saved document.
 
 ## 2. Is LD active here?
@@ -31,7 +31,7 @@ Every LD skill and agent follows these rules. Skills point here instead of repea
 ```
 
 - `paths` maps a document kind to a location (relative to the repository root) when it differs from the default below (set by `adopt`). Keys: `overview`, `prd`, `techStack`, `spec`, `decisions`, `plan`, `log`, `checklist`, `reviewGuide`, `status`, `archive`, `feedback`, and two lists:
-  - `phases`: glob patterns of phase files (default `["docs/plan/phase-*.md"]`). A phase file is numbered (`phase-2`) or named (`phase-track`, a separate track that runs beside the numbered phases). STATUS says which one is current.
+  - `phases`: glob patterns of phase files (default `["docs/plan/phase-*.md"]`). A phase file is numbered (`phase-2`) or named (`phase-track`, a separate track that runs beside the numbered phases). STATUS says which one is current. Its task cards are files in the folder of the same name beside it (`plan/phase-2.md` → `plan/phase-2/T-012.md`, §6); this folder is never configured separately.
   - `records`: files and folders kept as they were before LD (finished-task records, research notes, test reports). They are read like `archive/`: search only, no header or length rules, their task IDs count as defined, their references are not checked.
 - `taskPattern` (optional): a regular expression for a whole task ID when the project's IDs are not `taskPrefix` + three digits, e.g. `(?:P\d+|TRK)-[A-Z]?\d+[a-z0-9]*` for `P3-16a`, `P3-F3a`, `TRK-01`. Without it a task ID is `taskPrefix` + three or more digits + an optional split letter (`T-012a`).
 - Every path in this document and in the skills (`docs/prd.md`, `plan/phase-N.md`, `T-012`, …) is the default. Resolve it through `.ld.json` first.
@@ -49,6 +49,7 @@ docs/
 ├── spec/architecture.md, spec/<name>.md
 ├── decisions/README.md, decisions/NNNN-<title>.md
 ├── plan/roadmap.md, plan/phase-N.md, plan/debt.md
+├── plan/phase-N/<ID>.md 작업 카드 (카드마다 파일 하나)
 ├── log/YYYY-MM.md
 ├── checklist.md
 ├── review-guide.md
@@ -65,7 +66,7 @@ docs/
 | Small decision | `D-001` | the document it changed, and the log entry |
 | Open question | `Q-001` | the document's `미정 사항` section, collected in STATUS |
 | Assumption | `A-001` (marked `[가정]`) | the document that relies on it |
-| Task | `T-001` (prefix from `taskPrefix`, or `taskPattern`), split as `T-012a`, `T-012b` | `plan/phase-N.md` (or `paths.phases`) |
+| Task | `T-001` (prefix from `taskPrefix`, or `taskPattern`), split as `T-012a`, `T-012b` | card file `plan/phase-N/T-001.md`, listed in `plan/phase-N.md` (or `paths.phases`) |
 | Feedback | `FB-001` | `feedback/` |
 | Review finding | `R-1`, numbered from 1 in each review | the review result, and the log entry |
 
@@ -111,7 +112,7 @@ Exceptions:
 ## 5. What to read (read layers)
 
 1. Always, at session start: `CLAUDE.md`, `docs/STATUS.md`.
-2. Per task: the task card, the sections its `읽을 것` lists, checklist items whose tags overlap the card's `바뀔 파일`.
+2. Per task: the task card (its card file only, not the other cards), the sections its `읽을 것` lists, checklist items whose tags overlap the card's `바뀔 파일`.
 3. When a judgment needs it: `decisions/README.md` → the ADR, `prd.md`, `spec/architecture.md`.
 4. Search only: `archive/`, `log/`, `research/`, `test-reports/`, `git log`, chat transcripts (last resort).
 
@@ -121,8 +122,15 @@ Do not read layer 3 or 4 documents whole when a search answers the question.
 
 - One task = one commit = one log entry. Plan tasks in this unit from the start.
 - A task has one purpose, fits in one session, and has a checkable done criterion. If it grows, split it (`a`/`b`) and revise the plan.
-- Card format: `templates/docs/plan/phase.md`. Kinds: `기능` (behavior changes) and `정리` (no behavior change).
-- An adopted project may keep tasks in its older form (a checklist line such as `- [ ] **P3-31 제목**` with its own fields). Such a task is converted to an LD card (`/ld:plan <ID>`) before `next` starts it; finished ones stay as they are.
+- Card format: `templates/docs/plan/card.md`. Kinds: `기능` (behavior changes) and `정리` (no behavior change).
+- Every card is its own file. A phase file holds no card bodies:
+  - Phase file `plan/phase-N.md` (template `templates/docs/plan/phase.md`): header, goal and done criterion, readiness check, the card list, history. The card list under `## 작업` has one line per card, in working order: `- [T-001](phase-1/T-001.md) <이름> — <상태>`.
+  - Card file `plan/phase-N/<ID>.md` in the folder named after the phase file: `# <ID> <이름>`, then the field lines. The file name is the ID. A card file has no document header: it belongs to its phase file, whose revision and history row cover any change to a card's content (a change of only the `상태` line bumps nothing, as before).
+  - Status lives in both places; the card file is the source. The list line repeats only the state word (`대기` / `진행` / `완료` / `막힘`, without the reason). Whoever changes a card's state changes the list line in the same edit. Progress (`status`) is counted from the card files. The pre-check reports a state mismatch, a card file missing from the list, a list line without a card file, and a file name that differs from the card's ID.
+  - Relative links in a card file are relative to its own folder (`../../spec/auth.md`).
+  - Splitting `T-012` into `T-012a` and `T-012b` creates both card files, removes `T-012.md`, and replaces its list line with two.
+  - A card body inside a phase file (`### T-001 …` with field lines) is the old layout and is not supported: `/ld:plan` moves each such card into its card file; the pre-check reports it.
+- An adopted project may keep tasks in its older form (a checklist line such as `- [ ] **P3-31 제목**`, or a `### P3-31` section in a phase file, with its own fields). Such a task is converted to an LD card file (`/ld:plan <ID>`), its line or section replaced by a list line, before `next` starts it; finished ones stay as they are.
 - Only one task may be `진행`. STATUS shows it and it works as a lock: `next` refuses to start another.
 - `막힘` always has a one-sentence reason, also shown in STATUS.
 - Change only the files listed in `바뀔 파일`. Needing another file means stop and revise the card.
@@ -185,8 +193,8 @@ Changing documents during development:
 
 ## 12. Size and archive
 
-- A document over `limits.docLines` (default 300) lines is split.
-- At the end of a phase: finished task cards shrink to one line with a log link; finished phase files, replaced ADRs, finished feedback and checklist items now enforced by tools move to `archive/` (same structure as `docs/`).
+- A document over `limits.docLines` (default 300) lines is split. Card files count too; a card that long is split into `a`/`b` cards.
+- At the end of a phase: each list line of the phase file gets a log link (`- [T-012](phase-2/T-012.md) <이름> — 완료, [일지](../../log/YYYY-MM.md)`); then the phase file and its card folder move unchanged to `archive/plan/` (`git mv`, so the list links keep working and card bodies stay whole for search). Replaced ADRs, finished feedback and checklist items now enforced by tools also move to `archive/` (same structure as `docs/`).
 - Before archiving, move constraints that still apply into the spec or the checklist.
 - Specs hold the current what and how; the why lives in ADRs.
 

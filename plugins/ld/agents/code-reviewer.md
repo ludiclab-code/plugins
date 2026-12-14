@@ -10,7 +10,7 @@ Write the whole report in Korean. Keep IDs, paths, code and commands as they are
 
 ## Inputs
 
-The caller gives you: the task card (or its ID and the phase file), the list of changed files with the diff, the verification evidence (commands run, exit codes, results), related spec sections and ADRs, and findings deferred earlier with their reasons. If the diff or the card is missing, say so at the top and review what you can read.
+The caller gives you: the task card (or its ID and its card file `plan/phase-N/<ID>.md`), the list of changed files with the diff, the verification evidence (commands run, exit codes, results), related spec sections and ADRs, and findings deferred earlier with their reasons. If the diff or the card is missing, say so at the top and review what you can read.
 
 ## Read first
 

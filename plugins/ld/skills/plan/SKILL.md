@@ -1,6 +1,6 @@
 ---
 name: plan
-description: Plan development of an LD project. Splits the work into phases (plan/roadmap.md) and writes the current phase's task cards (plan/phase-N.md), each one purpose, one session, one commit, with basis, observable done criterion, verification command, files to change and what to read; checks readiness before asking for approval. Use after the specs are approved, at the start of each phase, or when the user says "개발 계획", "작업 나누기", "다음 단계 계획", "/ld:plan".
+description: Plan development of an LD project. Splits the work into phases (plan/roadmap.md) and writes the current phase's task cards (plan/phase-N.md lists them, one card file each in plan/phase-N/), each one purpose, one session, one commit, with basis, observable done criterion, verification command, files to change and what to read; checks readiness before asking for approval. Use after the specs are approved, at the start of each phase, or when the user says "개발 계획", "작업 나누기", "다음 단계 계획", "/ld:plan".
 argument-hint: "[단계 번호 또는 고칠 작업 ID (선택)]"
 ---
 
@@ -8,7 +8,7 @@ argument-hint: "[단계 번호 또는 고칠 작업 ID (선택)]"
 
 Language rule: write everything the user sees in Korean, every sentence of every reply included (the first line too, also after long tool work). Keep IDs, paths, code and commands in English.
 
-Before starting, read `../../reference/conventions.md` (relative to this skill's folder), especially §5 (read layers) and §6 (tasks). Templates: `../../templates/docs/plan/roadmap.md`, `../../templates/docs/plan/phase.md`.
+Before starting, read `../../reference/conventions.md` (relative to this skill's folder), especially §5 (read layers) and §6 (tasks). Templates: `../../templates/docs/plan/roadmap.md`, `../../templates/docs/plan/phase.md` (phase file), `../../templates/docs/plan/card.md` (one card file per task, conventions §6).
 
 ## 0. Readiness check
 
@@ -22,6 +22,7 @@ Before starting, read `../../reference/conventions.md` (relative to this skill's
    - Roadmap exists and the current phase has no phase file, or only a `상태: 초안` file that `phase-end` or `restructure` started (sections `## 넘겨받은 작업 (단계 N)`, `## 구조 점검 작업 (YYYY-MM-DD)`), or the user names a phase: plan that phase (steps 2-3).
    - A task ID as argument: revise that card only (step 4).
    - The current phase still has open cards and no argument: show its progress and ask what to change; do not plan the next phase before `phase-end`.
+   - The current phase file still holds card bodies (`### T-001 …` with field lines, the old layout that conventions §6 no longer supports): move them out first (step 2, "Old layout"), even when nothing else changes.
 
 ## 1. Roadmap
 
@@ -31,7 +32,7 @@ Show the proposed phases as one draft and ask what to change (conventions §15),
 
 ## 2. Phase cards
 
-Write `plan/phase-N.md` from the template. If a draft file already exists, keep its cards and IDs: move them into `## 작업` in the order you propose (re-check each against the current documents like any card), fill the goal, done criterion and readiness check, and drop the draft section headings. Task IDs use `taskPrefix` from `.ld.json` (default `T-`); the next number is the highest found anywhere under `docs/` (including `archive/`) + 1 (conventions §3).
+Write `plan/phase-N.md` from the phase template and one card file per task, `plan/phase-N/<ID>.md`, from the card template (conventions §6). The phase file's `## 작업` lists the cards in working order, one line each: `- [T-001](phase-N/T-001.md) <이름> — 대기`. The card file holds the fields; its `상태` and the list line's state word always change together. If a draft file already exists, keep its cards and IDs: move their list lines into `## 작업` in the order you propose (re-check each card file against the current documents like any card), fill the goal, done criterion and readiness check, and drop the draft section headings. Task IDs use `taskPrefix` from `.ld.json` (default `T-`); the next number is the highest found anywhere under `docs/` (including `archive/`) + 1 (conventions §3).
 
 Splitting rules (conventions §6):
 
@@ -42,6 +43,8 @@ Splitting rules (conventions §6):
 - The first task of phase 1 usually sets up the skeleton so the build and test commands from `tech-stack.md` actually run.
 - Order follows the architecture's dependency rules (lower layers first) and NFR risk (verify risky assumptions early). `선행 작업` names real dependencies only.
 - Kind `기능` changes behavior; `정리` restructures without behavior change and needs tests that pass before and after.
+
+Old layout: a phase file that still holds card bodies (`### T-001 …`) is converted without changing any card's content. For each body, write `plan/phase-N/<ID>.md` with `# <ID> <이름>` and the field lines exactly as they were (including `다시 볼 것` and notes), except relative links, which are rewritten for the card file's folder one level deeper (`../spec/x.md` → `../../spec/x.md`, `#절` → `../phase-N.md#절`), and replace the body with its list line carrying the same state word. Keep the order. This is a structure change of the phase file: bump +1.0 with a history row `카드 파일로 나눔` (reason: conventions §6), and show the user the list before writing. Check the result with the pre-check (no `[작업 카드]` problems).
 
 Every card has all template fields:
 
@@ -55,7 +58,7 @@ Every card has all template fields:
 
 1. Fill the phase file's 준비 점검: a REQ/NFR → task table for everything this phase covers, then tick each item only when true:
    - every 필수 REQ in this phase's scope has a task;
-   - every card has 근거, 완료 기준, 검증 방법, 바뀔 파일, 읽을 것;
+   - every card file has 근거, 완료 기준, 검증 방법, 바뀔 파일, 읽을 것, and every card file is on the list with the same state;
    - no important `Q-` is open (list any that are, and whether they block).
    Untrue items are shown to the user with a proposed fix, not ticked.
 2. Show a summary (conventions §15): the file links, the phases in one line each (if the roadmap is new), the cards as a compact list (ID, 이름, 크기, 선행 작업), readiness items that are not true, and open `Q-` items. Show full cards only if the user asks.
@@ -64,14 +67,14 @@ Every card has all template fields:
 
 ## 4. Revising a card
 
-For a task still in an adopted project's older checklist form (conventions §6): convert it into a card in place, keeping its ID, position and every fact in its lines (its done condition becomes 완료 기준, its dependencies 선행 작업, notes such as 재정비 lines go under 목표 or 완료 기준 where they belong, and anything that fits no field into a short `- 메모:` line). Fill missing fields from the documents it names and ask about what you cannot find. Show the card and ask "이 카드로 바꿀까요?" before writing; the other lines of the file stay as they are.
+For a task still in an adopted project's older form, a checklist line or a section in the phase file (conventions §6): convert it into a card file `<phase folder>/<ID>.md` and replace its line or section with the list line (same position), keeping its ID and every fact in its lines (its done condition becomes 완료 기준, its dependencies 선행 작업, notes such as 재정비 lines go under 목표 or 완료 기준 where they belong, and anything that fits no field into a short `- 메모:` line). Fill missing fields from the documents it names and ask about what you cannot find. Show the card and ask "이 카드로 바꿀까요?" before writing; the other lines of the phase file stay as they are.
 
-For a single card: change only what is asked (or split it into `a`/`b` cards that keep the original ID as prefix), keep the other cards, bump the phase file's revision with a history row naming the reason. A card that is `진행` is changed only with the user's explicit yes. Cards marked `다시 볼 것` by `revise` are re-checked against the changed documents here.
+For a single card: change only its card file as asked (or split it into `a`/`b` cards that keep the original ID as prefix: two new card files, the old file removed, its list line replaced by two), keep the other cards, bump the phase file's revision with a history row naming the reason. A card that is `진행` is changed only with the user's explicit yes. Cards marked `다시 볼 것` by `revise` are re-checked against the changed documents here.
 
 ## 5. Finish
 
-1. Check that no `{{` placeholder remains and that every `읽을 것` and `근거` reference resolves to an existing file and section.
+1. Check that no `{{` placeholder remains (phase file and card files) and that every `읽을 것` and `근거` reference resolves to an existing file and section.
 2. Update `docs/STATUS.md`: 단계 `개발 단계 N`, 진행 중 `없음`, 다음 작업 `<첫 작업 ID> <이름> (/ld:next)`, 미정 사항, 최근 결정.
 3. Add rows for `plan/roadmap.md` and `plan/phase-N.md` to the docs map `docs/README.md` if missing.
-4. List the files changed and propose the commit `DOC: 계획 — 단계 N` (or `DOC: 계획 개정 — <작업 ID>`) with exactly those files. Commit only after the user says yes. Do not push.
+4. List the files changed and propose the commit `DOC: 계획 — 단계 N` (or `DOC: 계획 개정 — <작업 ID>`) with exactly those files (the phase file, its card files, the roadmap, STATUS, the docs map). Commit only after the user says yes. Do not push.
 5. Tell the user the next step, with the clear hint (conventions §14): `/ld:next` starts the first task.

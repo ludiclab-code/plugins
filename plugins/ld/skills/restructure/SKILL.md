@@ -60,8 +60,10 @@ Extra cards, before the cleanup card when needed:
 
 Where the cards go:
 
-- A phase is in progress: add them to the current `plan/phase-N.md` and ask where in the order (by default before the next feature task that touches the same files). Update `선행 작업` of later cards that must wait for the cleanup.
-- Between phases (the last phase was closed): add them to `plan/phase-(N+1).md` under `## 구조 점검 작업 (YYYY-MM-DD)` (cleanup and 기능 보완 cards alike); create that file from the phase template as `상태: 초안` if missing (`/ld:plan` completes it).
+Each card is a card file with a list line (conventions §6).
+
+- A phase is in progress: write the card files into `plan/phase-N/`, add their list lines to `plan/phase-N.md` and ask where in the order (by default before the next feature task that touches the same files). Update `선행 작업` in the card files of later cards that must wait for the cleanup.
+- Between phases (the last phase was closed): write the card files into `plan/phase-(N+1)/` and their list lines into `plan/phase-(N+1).md` under `## 구조 점검 작업 (YYYY-MM-DD)` (cleanup and 기능 보완 cards alike); create that file from the phase template as `상태: 초안` if missing (`/ld:plan` completes it).
 
 Number cards per conventions §3 (search all of `docs/` including `archive/`). Bump the phase file's revision with a history row (이유 `구조 점검 YYYY-MM-DD`).
 

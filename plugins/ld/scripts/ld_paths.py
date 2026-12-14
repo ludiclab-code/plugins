@@ -5,7 +5,9 @@ ld_precheck.py와 ld_hooks.py가 함께 쓴다. 경로는 모두 저장소 기�
 
 .ld.json에서 읽는 값 (conventions §2):
   paths        문서 종류 → 위치. 없으면 기본 위치.
-               phases  단계 파일 glob 목록 (기본 ["docs/plan/phase-*.md"])
+               phases  단계 파일 glob 목록 (기본 ["docs/plan/phase-*.md"]).
+                       단계 파일 옆 같은 이름의 폴더에 카드 파일을 둔다
+                       (docs/plan/phase-1.md → docs/plan/phase-1/T-001.md)
                records 기록 전용 문서·폴더 목록 (머리말·줄 수 검사 없음, 정의는 보관처럼 셈)
   taskPrefix   작업 ID 접두어 (기본 "T-")
   taskPattern  작업 ID 정규식 (선택. 없으면 접두어 + 숫자 3자리 이상 + 나눈 글자)
@@ -77,8 +79,29 @@ class Layout:
         p = self.paths[key]
         return p if p.endswith("/") else p + "/"
 
-    def is_phase(self, path):
+    def _phase_glob(self, path):
         return any(fnmatch.fnmatchcase(path, g) for g in self.phases)
+
+    def is_card(self, path):
+        """카드 파일: 단계 파일과 같은 이름의 폴더 바로 아래 .md (phase-1/T-001.md)."""
+        if not path.endswith(".md") or "/" not in path:
+            return False
+        parent = path.rsplit("/", 1)[0]
+        return self._phase_glob(parent + ".md")
+
+    def is_phase(self, path):
+        # fnmatch의 *는 /도 맞추므로 카드 파일(phase-1/T-001.md)을 먼저 뺀다
+        return self._phase_glob(path) and not self.is_card(path)
+
+    @staticmethod
+    def card_dir(phase_path):
+        """단계 파일의 카드 폴더 (끝에 /)."""
+        return phase_path[:-3] + "/"
+
+    @staticmethod
+    def phase_of(card_path):
+        """카드 파일이 속한 단계 파일."""
+        return card_path.rsplit("/", 1)[0] + ".md"
 
     def is_record(self, path):
         for r in self.records:

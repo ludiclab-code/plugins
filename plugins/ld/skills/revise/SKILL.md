@@ -38,7 +38,7 @@ Before starting, read `../../reference/conventions.md` (relative to this skill's
 ## 3. Impact
 
 1. Find what relied on the changed parts: Grep the changed IDs and section names (`REQ-004`, `spec/storage.md §저장`, the replaced ADR) in `plan/`, other specs, `review-guide.md`, `checklist.md`, `CLAUDE.md`.
-2. Task cards: for each `대기` or `막힘` card whose 근거, 읽을 것, 완료 기준 or 바뀔 파일 depend on the change, add the line `- 다시 볼 것: <무엇이 바뀌었나> (DOC YYYY-MM-DD)` under its fields. Do not rewrite cards here; `/ld:plan <ID>` or the next `/ld:next` re-checks them. `완료` cards are not changed; if finished code no longer matches the revised document, say so and propose a new card (via `/ld:plan`).
+2. Task cards: for each `대기` or `막힘` card whose 근거, 읽을 것, 완료 기준 or 바뀔 파일 depend on the change, add the line `- 다시 볼 것: <무엇이 바뀌었나> (DOC YYYY-MM-DD)` under the fields of its card file (`plan/phase-N/<ID>.md`, conventions §6). The phase file's list line does not change. Do not rewrite cards here; `/ld:plan <ID>` or the next `/ld:next` re-checks them. `완료` cards are not changed; if finished code no longer matches the revised document, say so and propose a new card (via `/ld:plan`).
 3. Other documents that now contradict the change and were not part of the request: list them and ask whether to include them in this revision.
 
 ## 4. Review and approval

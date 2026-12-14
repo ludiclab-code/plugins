@@ -214,9 +214,10 @@ class Adopted(Base):
             "docs/tasks/phase2.md": (
                 "# 단계 2\n\n- 리비전: 1.0   - 상태: 확정\n\n"
                 "- [x] **P2-06 끝난 일** (2026-12-01)\n- [ ] **P2-07a 열린 일**\n  - 완료 조건: 된다\n\n"
-                "### P2-08 새 카드\n- 상태: 대기\n- 목표: 한다\n- 완료 기준: 된다\n- 바뀔 파일: `a.c`\n\n"
+                "- [P2-08](phase2/P2-08.md) 새 카드 — 대기\n\n"
                 "다음: P2-07a, TRK-01, REQ-001, ADR-0001\n"
             ),
+            "docs/tasks/phase2/P2-08.md": "# P2-08 새 카드\n\n- 상태: 대기\n- 목표: 한다\n- 완료 기준: 된다\n- 바뀔 파일: `a.c`\n",
             "docs/tasks/phase-track.md": "# 현장\n\n- 리비전: 1.0   - 상태: 초안\n\n- [ ] **TRK-01 현장 확인**\n",
             "docs/tasks/phase2-done.md": "끝난 일 기록 (머리말 없음)\n" + "줄\n" * 400 + "P2-01 옛 작업\n",
             "docs/research/notes.md": "머리말 없는 조사 노트 P9-99\n",
@@ -266,18 +267,97 @@ class Adopted(Base):
         self.assertEqual(self.hook("doc-missing", data, self.ld), (0, "", ""))
 
 
+def write(root, files):
+    for rel, text in files.items():
+        p = os.path.join(root, *rel.split("/"))
+        os.makedirs(os.path.dirname(p), exist_ok=True)
+        with open(p, "w", encoding="utf-8") as f:
+            f.write(text)
+
+
+def card(tid, name, state="대기"):
+    return f"# {tid} {name}\n\n- 상태: {state}\n- 목표: a\n- 완료 기준: b\n- 바뀔 파일: c\n"
+
+
+PHASE_HEAD = "# 단계 1\n\n- 리비전: 1.0   - 상태: 확정\n\n## 작업\n\n"
+
+
 class DefaultPattern(Base):
     def test_split_task_id(self):
-        os.makedirs(os.path.join(self.ld, "docs", "plan"))
-        with open(os.path.join(self.ld, "docs", "plan", "phase-1.md"), "w", encoding="utf-8") as f:
-            f.write("# 단계 1\n\n- 리비전: 1.0   - 상태: 확정\n\n### T-012a 앞 절반\n- 상태: 대기\n- 목표: a\n"
-                    "- 완료 기준: b\n- 바뀔 파일: c\n\n### T-012b 뒤 절반\n- 상태: 크다\n- 목표: a\n- 완료 기준: b\n- 바뀔 파일: c\n")
-        with open(os.path.join(self.ld, "docs", "STATUS.md"), "w", encoding="utf-8") as f:
-            f.write("# 현황\n\n- 다음 작업: T-012a\n")
+        write(self.ld, {
+            "docs/plan/phase-1.md": PHASE_HEAD + "- [T-012a](phase-1/T-012a.md) 앞 절반 — 대기\n"
+                                    "- [T-012b](phase-1/T-012b.md) 뒤 절반 — 대기\n",
+            "docs/plan/phase-1/T-012a.md": card("T-012a", "앞 절반"),
+            "docs/plan/phase-1/T-012b.md": card("T-012b", "뒤 절반", "크다"),
+            "docs/STATUS.md": "# 현황\n\n- 다음 작업: T-012a\n",
+        })
         code, out, _ = run(["precheck", self.ld])
         self.assertEqual(code, 1)
         self.assertIn("T-012b — 상태 값 '크다'", out)
         self.assertNotIn("T-012a —", out)
+
+
+class CardFiles(Base):
+    """카드 파일 배치 (conventions §6): 단계 파일에는 목록, 카드 본문은 phase-N/<ID>.md."""
+
+    def setUp(self):
+        super().setUp()
+        write(self.ld, {
+            "docs/plan/phase-1.md": PHASE_HEAD + "- [T-001](phase-1/T-001.md) 뼈대 — 완료\n"
+                                    "- [T-002](phase-1/T-002.md) 할 일 추가 — 진행\n"
+                                    "- [T-003](phase-1/T-003.md) 지우기 — 막힘\n",
+            "docs/plan/phase-1/T-001.md": card("T-001", "뼈대", "완료"),
+            "docs/plan/phase-1/T-002.md": card("T-002", "할 일 추가", "진행") + "- 다시 볼 것: 스펙 바뀜 (DOC 2026-12-14)\n",
+            "docs/plan/phase-1/T-003.md": card("T-003", "지우기", "막힘(스펙 미정)"),
+            # 보관된 단계 0: 카드 파일 제목이 정의, 목록 줄은 참조
+            "docs/archive/plan/phase-0.md": PHASE_HEAD + "- [T-000](phase-0/T-000.md) 준비 — 완료, [일지](../../log/2026-12.md)\n",
+            "docs/archive/plan/phase-0/T-000.md": card("T-000", "준비", "완료"),
+            "docs/log/2026-12.md": "# 2026-12\n\n## T-000 준비\n",
+            "docs/STATUS.md": "# 현황\n\n- 진행 중: T-002 (진행)\n- 다음 작업: T-002, 앞서 T-000\n",
+        })
+
+    def test_clean(self):
+        code, out, _ = run(["precheck", self.ld])
+        self.assertEqual(code, 0, out)
+
+    def test_mismatches(self):
+        write(self.ld, {
+            # 목록 상태가 카드와 다름, 카드 파일 없는 줄, 목록에 없는 카드, 링크가 다른 폴더, 옛 카드 본문
+            "docs/plan/phase-1.md": PHASE_HEAD + "- [T-001](phase-1/T-001.md) 뼈대 — 대기\n"
+                                    "- [T-002](phase-1/T-002.md) 할 일 추가 — 진행\n"
+                                    "- [T-004](phase-1/T-004.md) 없는 카드 — 대기\n"
+                                    "- [T-005](other/T-005.md) 엉뚱한 곳 — 대기\n\n"
+                                    "### T-006 옛 카드\n- 상태: 대기\n- 목표: a\n- 완료 기준: b\n- 바뀔 파일: c\n",
+            "docs/plan/phase-1/T-007.md": card("T-008", "이름 다름"),
+        })
+        code, out, _ = run(["precheck", self.ld])
+        self.assertEqual(code, 1)
+        self.assertIn("T-001 — 목록 상태 '대기'와 카드 상태 '완료'가 다름", out)
+        self.assertIn("T-004 — 카드 파일 docs/plan/phase-1/T-004.md이 없음", out)
+        self.assertIn("T-005 — 목록 링크 other/T-005.md가 카드 파일 docs/plan/phase-1/T-005.md가 아님", out)
+        self.assertIn("T-006 — 단계 파일 안 카드 본문: docs/plan/phase-1/T-006.md로 옮길 것", out)
+        self.assertIn("T-003 — 카드 파일 docs/plan/phase-1/T-003.md이 목록에 없음", out)
+        self.assertIn("docs/plan/phase-1/T-007.md — 파일 이름과 카드 ID(T-008)가 다름", out)
+        self.assertNotIn("T-002 —", out)
+        self.assertNotIn("[머리말] docs/plan/phase-1/", out)  # 카드 파일에는 머리말이 없다
+
+    def test_orphan_card_folder(self):
+        write(self.ld, {"docs/plan/phase-2/T-009.md": card("T-009", "단계 파일 없음")})
+        code, out, _ = run(["precheck", self.ld])
+        self.assertEqual(code, 1)
+        self.assertIn("단계 파일 docs/plan/phase-2.md이 없음", out)
+
+    def test_card_file_counts_as_doc(self):
+        git(self.ld, "init", "-q")
+        git(self.ld, "config", "user.email", "t@example.com")
+        git(self.ld, "config", "user.name", "t")
+        git(self.ld, "add", "-A")
+        git(self.ld, "commit", "-q", "-m", "init")
+        write(self.ld, {"src/a.py": "x = 1\n", "docs/plan/phase-1/T-002.md": card("T-002", "할 일 추가", "완료")})
+        git(self.ld, "add", "-A")
+        data = {"tool_name": "Bash", "tool_input": {"command": "git commit -m 'T-002: 할 일 추가'"}}
+        _, out, _ = self.hook("doc-missing", data, self.ld)
+        self.assertIn("일지(docs/log/)가 없습니다", json.loads(out)["systemMessage"])
 
 
 if __name__ == "__main__":

@@ -35,7 +35,7 @@ If it contradicts an absolute principle in the overview or `CLAUDE.md`, say so f
 
 ## 3. Carry it out
 
-- **작업:** write a card in the current `plan/phase-N.md` (or the next phase's file if the user wants it later, or the roadmap's 미정 if that phase has no file yet) following the card rules in conventions §6 and the `plan` skill: all fields, 근거 including `FB-NNN`, observable done criterion, 바뀔 파일, 읽을 것. Small fixes may use the short card (목표, 완료 기준, 바뀔 파일). Bump the phase file's revision with a history row (이유 `FB-NNN`). Ask where it goes in the order.
+- **작업:** write a card file in the current phase's card folder `plan/phase-N/<ID>.md` and its list line in `plan/phase-N.md` (or the next phase's if the user wants it later, or the roadmap's 미정 if that phase has no file yet) following the card rules in conventions §6 and the `plan` skill: all fields, 근거 including `FB-NNN`, observable done criterion, 바뀔 파일, 읽을 것. Small fixes may use the short card (목표, 완료 기준, 바뀔 파일). Bump the phase file's revision with a history row (이유 `FB-NNN`). Ask where it goes in the order.
 - **문서 개정 / ADR:** do not edit approved documents here. Tell the user to run `/ld:revise` or `/ld:decide` next (they will cite `FB-NNN`), and leave the feedback `열림` with the planned step in 처리 방법.
 - **보류:** write the reason in 처리 방법; set `상태: 처리됨`.
 

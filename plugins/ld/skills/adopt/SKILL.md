@@ -38,11 +38,11 @@ Show one compact proposal, then ask once:
 
 1. Document mapping table: LD kind → existing path, or `새로 작성`, or `없음 (나중 단계에서)`. Defaults that already match need no entry.
 2. Records (`paths.records`): finished-task records, research, test reports, folder index files and other documents LD will search but not manage.
-3. Phase files (`paths.phases`) and which one is current; named tracks listed separately.
+3. Phase files (`paths.phases`) and which one is current; named tracks listed separately. LD keeps each card as a file in the folder named after its phase file (`docs/tasks/phase3.md` → `docs/tasks/phase3/P3-31.md`, conventions §6); say that this folder will hold converted and new cards. Existing task lines and sections stay as they are.
 4. Task IDs: the proposed `taskPrefix` (the most common prefix) and `taskPattern`, with the count it matches and every ID shape it does not match. Do not stop at a pattern that misses real IDs.
 5. Document status: for documents the project has been working from (the PRD, specs, plans actually used for implementation), recommend `확정`, since that is how they were used; drafts that were never acted on stay `초안`. One line per document whose status you would set.
 6. Missing documents adopt will create: `docs/STATUS.md`, `docs/log/`, `docs/README.md` (docs map), `review-guide.md`, `tech-stack.md` (commands, from step 1), the ADR index (`decisions/README.md`) if the ADR folder has none, `checklist.md` if there is none, and `overview.md` from `CLAUDE.md` and the PRD (recommended; the user may skip it).
-7. Known content issues adopt will not fix (documents over `limits.docLines`, broken links, contradictions you noticed): they become follow-ups in STATUS (`/ld:revise`), not edits now.
+7. Known content issues adopt will not fix (documents over `limits.docLines`, broken links, contradictions you noticed): they become follow-ups in STATUS (`/ld:revise`), not edits now. Open tasks written as sections inside a phase file (`### P3-31 …`) are older-form tasks like checklist lines: the pre-check reports them as `단계 파일 안 카드 본문`, and each is converted to a card file with `/ld:plan <ID>` before it is worked on.
 
 Ask: "이 짝짓기로 적용할까요? 바꿀 것이 있으면 말씀해 주세요." Apply corrections and show only the changed rows before going on.
 
