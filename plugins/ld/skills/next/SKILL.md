@@ -20,10 +20,10 @@ One run of this skill = one task = one commit = one log entry. Never start a sec
 ## 0. Readiness and lock
 
 1. If `docs/.ld.json` does not exist, say only: "이 저장소는 LD를 쓰지 않습니다. `/ld:kickoff` 또는 `/ld:adopt`로 시작하세요." and stop.
-2. Read layer 1 only: `CLAUDE.md`, `docs/STATUS.md`, `docs/.ld.json` (paths, `taskPrefix`, limits).
+2. Read layer 1 only: `CLAUDE.md`, `docs/STATUS.md`, `docs/.ld.json` (paths, `taskPrefix`, `taskPattern`, limits). Resolve every path below through it (conventions §2): the phase files are `paths.phases`, the log `paths.log`, the checklist `paths.checklist`.
 3. Lock: if STATUS shows a task `진행` (or `막힘`), that task comes first. Say which, and ask whether to continue it or, for `막힘`, whether the blocking reason is resolved. Do not start another task.
 4. Working tree: run `git status --short`. If there are changes that do not belong to the task being resumed, stop and ask the user what to do with them (commit separately, stash, or keep). The review and the commit must contain only this task's changes. Never discard changes yourself.
-5. Pick the task: the argument, else STATUS 다음 작업. Find its card in the current `plan/phase-N.md` (Grep the ID; read only that card). Check:
+5. Pick the task: the argument, else STATUS 다음 작업. Find its card in the phase files (Grep the ID; read only that card). If the ID is an older checklist line of an adopted project (`- [ ] **P3-31 …**`, conventions §6), it is not a card yet: say so, offer `/ld:plan <ID>` to convert it, and stop. Check:
    - the phase file is `상태: 확정` (else conventions §10 with the approval strictness above: `경고` → warn and ask "그래도 진행할까요?", `막음` → stop);
    - the card is `대기` and every `선행 작업` is `완료`;
    - the card has 근거, 완료 기준, 검증 방법, 바뀔 파일, 읽을 것. A small-change card (fast path) needs only 목표, 완료 기준, 바뀔 파일.

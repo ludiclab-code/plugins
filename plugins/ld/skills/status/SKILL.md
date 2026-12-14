@@ -10,7 +10,7 @@ Language rule: write everything the user sees in Korean, every sentence of every
 This skill only reads. It never edits files or commits.
 
 1. If `docs/.ld.json` does not exist, say only: "이 저장소는 LD를 쓰지 않습니다. `/ld:kickoff` 또는 `/ld:adopt`로 시작하세요." and stop.
-2. Read `docs/STATUS.md`. If the stage is a development phase, also read the current `plan/phase-N.md` card headers and their `상태` lines only (Grep `^### ` and `^- 상태:`), not whole cards.
+2. Read `docs/STATUS.md` and `docs/.ld.json` (paths, conventions §2). If the stage is a development phase, also read the current phase file's card headers and their `상태` lines only (Grep `^### ` and `^- 상태:`; in an adopted project also the checklist lines `^- \[[ xX]\]`), not whole cards. Named tracks in `paths.phases` (e.g. `phase-track.md`) get one line each: open / total.
 3. Run `git status --short` and `git log --oneline -5`.
 4. Report, compactly:
    - 단계, 진행 중 / 막힘 (with reason), 다음 작업;

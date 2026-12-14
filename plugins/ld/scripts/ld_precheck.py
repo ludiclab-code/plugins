@@ -8,11 +8,13 @@
 문서 안에 적는 형식이라 보지 않음), 작업 카드 필드.
 종료 코드 0 = 문제 없음, 1 = 문제 있음, 2 = LD 저장소가 아님. 표준 라이브러리만 쓴다.
 """
-import json
 import os
 import re
 import sys
 from collections import defaultdict
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from ld_paths import load_marker, Layout  # noqa: E402
 
 DOC_STATES = {"초안", "검토됨", "확정"}
 ADR_STATES = {"제안", "채택"}
@@ -57,11 +59,10 @@ class Check:
     def __init__(self, root):
         self.root = root
         self.problems = defaultdict(list)
-        with open(os.path.join(root, "docs", ".ld.json"), encoding="utf-8") as f:
-            self.marker = json.load(f)
+        self.marker = load_marker(root)
+        self.lay = Layout(self.marker)
         limits = self.marker.get("limits") or {}
         self.doc_lines = int(limits.get("docLines", 300))
-        self.prefix = self.marker.get("taskPrefix") or "T-"
         self.docs = {}
         for dp, _, fns in os.walk(os.path.join(root, "docs")):
             for fn in fns:
@@ -76,23 +77,24 @@ class Check:
     def add(self, kind, where, msg):
         self.problems[kind].append(f"{where} — {msg}")
 
-    # 문서 종류
-    @staticmethod
-    def kind_of(path):
-        p = path[len("docs/"):]
-        if p.startswith("archive/"):
+    # 문서 종류 (위치는 .ld.json paths, 없으면 기본 위치)
+    def kind_of(self, path):
+        lay = self.lay
+        if path.startswith(lay.dir_of("archive")) or lay.is_record(path):
             return "archive"
-        if p.startswith("log/"):
+        if path.startswith(lay.dir_of("log")):
             return "log"
-        if p == "STATUS.md":
+        if path == lay.paths["status"]:
             return "status"
-        if p == "decisions/README.md":
+        dec = lay.dir_of("decisions")
+        if path == dec + "README.md":
             return "adr-index"
-        if re.match(r"decisions/\d{4}-", p):
+        if path.startswith(dec) and re.match(r"\d{4}-", path[len(dec):]):
             return "adr"
-        if p.startswith("feedback/"):
-            return "feedback"
-        if p.startswith("plan/phase-"):
+        fb = lay.dir_of("feedback")
+        if path.startswith(fb):
+            return "index" if path == fb + "README.md" else "feedback"
+        if lay.is_phase(path):
             return "phase"
         return "doc"
 
@@ -147,32 +149,45 @@ class Check:
 
     def ids(self):
         defs = defaultdict(list)   # ID -> [정의 위치]
+        rec_defs = defaultdict(list)  # 기록 전용 문서의 정의: 있으면 정의된 것으로 보지만 중복으로 세지 않음
         refs = defaultdict(set)    # ID -> {참조 문서}
-        tp = re.escape(self.prefix)
-        id_re = re.compile(r"(?<![A-Za-z0-9-])(REQ-\d+|NFR-\d+|ADR-\d{4}|FB-\d+|" + tp + r"\d+|Q-\d+|D-\d+|A-\d+)(?![\d])")
+        tp = self.lay.task_pattern
+        id_re = re.compile(r"(?<![A-Za-z0-9-])(REQ-\d+|NFR-\d+|ADR-\d{4}|FB-\d+|Q-\d+|D-\d+|A-\d+)(?![\d])")
+        task_re = self.lay.task_re
+        dec, fb, arc = self.lay.dir_of("decisions"), self.lay.dir_of("feedback"), self.lay.dir_of("archive")
         for path, text in self.docs.items():
             kind = self.kind_of(path)
-            m = re.match(r"docs/(?:archive/)?decisions/(\d{4})-", path)
-            if m:
-                defs["ADR-" + m.group(1)].append(path)
-            m = re.match(r"docs/(?:archive/)?feedback/(FB-\d+)-", path)
-            if m:
-                defs[m.group(1)].append(path)
+            name = os.path.basename(path)
+            target = rec_defs if self.lay.is_record(path) else defs
+            if path.startswith(dec) or (path.startswith(arc) and "/decisions/" in path[len(arc) - 1:]):
+                m = re.match(r"(\d{4})-", name)
+                if m:
+                    defs["ADR-" + m.group(1)].append(path)
+            if path.startswith(fb) or (path.startswith(arc) and "/feedback/" in path[len(arc) - 1:]):
+                m = re.match(r"(FB-\d+)-", name)
+                if m:
+                    defs[m.group(1)].append(path)
             body = strip_code(text)
             for line in body.splitlines():
                 cell = re.match(r"^\|\s*((?:REQ|NFR)-\d+)\s*\|", line)
                 if cell and kind in ("doc", "archive"):
                     defs[cell.group(1)].append(path)
-                card = re.match(r"^#{2,4}\s+(" + tp + r"\d+)\b", line)
+                card = re.match(r"^#{2,4}\s+(" + tp + r")(?![A-Za-z0-9])", line)
                 if card and kind in ("phase", "archive"):
-                    defs[card.group(1)].append(path)
-                short = re.match(r"^- (" + tp + r"\d+)\s.*— 완료", line)
+                    target[card.group(1)].append(path)
+                short = re.match(r"^- (" + tp + r")\s.*— 완료", line)
                 if short and kind == "archive":
-                    defs[short.group(1)].append(path)
-            if path == "docs/README.md":
-                continue  # 문서 지도의 ID 예시 줄
+                    target[short.group(1)].append(path)
+                # adopt 전부터 쓰던 체크박스 목록: `- [ ] **P2-07 제목**`
+                box = re.match(r"^\s*- \[[ xX]\]\s+\**(" + tp + r")(?![A-Za-z0-9])", line)
+                if box and kind == "phase":
+                    defs[box.group(1)].append(path)
+            if path == "docs/README.md" or self.lay.is_record(path):
+                continue  # 문서 지도의 ID 예시 줄, 기록 전용 문서(검색만 함)
             for i in id_re.findall(body):
                 refs[i].add(path)
+            for m in task_re.finditer(body):
+                refs[m.group(0)].add(path)
         # 중복: 같은 ID를 두 군데에서 정의
         for i, where in defs.items():
             uniq = sorted(set(where))
@@ -182,17 +197,17 @@ class Check:
         for i, where in sorted(refs.items()):
             if i.split("-")[0] in ("Q", "D", "A"):
                 continue
-            if i not in defs:
+            if i not in defs and i not in rec_defs:
                 self.add("정의 없는 ID", i, "참조만 있음: " + ", ".join(sorted(where)[:4]) + (" …" if len(where) > 4 else ""))
 
     def cards(self):
-        tp = re.escape(self.prefix)
+        tp = self.lay.task_pattern
         for path, text in self.docs.items():
             if self.kind_of(path) != "phase":
                 continue
             for c in re.split(r"^### ", text, flags=re.M)[1:]:
                 head = c.splitlines()[0].strip()
-                if not re.match(tp + r"\d+", head):
+                if not re.match(r"(?:" + tp + r")(?![A-Za-z0-9])", head):
                     continue
                 fields = card_fields(c)
                 short = "종류" not in fields and "크기" not in fields

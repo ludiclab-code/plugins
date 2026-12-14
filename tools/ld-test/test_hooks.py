@@ -188,5 +188,97 @@ class Precheck(Base):
         self.assertEqual(run(["precheck", self.plain])[0], 2)
 
 
+class Adopted(Base):
+    """adopt로 연결한 저장소: 문서 위치와 작업 ID가 기본과 다르다 (conventions §2)."""
+
+    MARKER = {
+        "ld": "1",
+        "paths": {
+            "prd": "docs/prd/prd.md", "decisions": "docs/adr/", "plan": "docs/tasks/",
+            "phases": ["docs/tasks/phase*.md"],
+            "records": ["docs/tasks/phase*-done.md", "docs/research/"],
+        },
+        "taskPrefix": "P",
+        "taskPattern": r"(?:P\d+|TRK)-[A-Z]?\d+[a-z0-9]*",
+        "limits": {"docLines": 300},
+    }
+
+    def setUp(self):
+        super().setUp()
+        with open(os.path.join(self.ld, "docs", ".ld.json"), "w", encoding="utf-8") as f:
+            json.dump(self.MARKER, f)
+        self.files = {
+            "docs/STATUS.md": "# 현황\n\n- 다음 작업: P2-07a\n",
+            "docs/prd/prd.md": "# PRD\n\n- 리비전: 1.0   - 상태: 확정 (적용 전부터 씀)\n\n| REQ-001 | 켜기 |\n",
+            "docs/adr/0001-board.md": "# ADR-0001: 보드\n\n- 상태: 채택 (2026-12-01 사용자 결정)\n",
+            "docs/tasks/phase2.md": (
+                "# 단계 2\n\n- 리비전: 1.0   - 상태: 확정\n\n"
+                "- [x] **P2-06 끝난 일** (2026-12-01)\n- [ ] **P2-07a 열린 일**\n  - 완료 조건: 된다\n\n"
+                "### P2-08 새 카드\n- 상태: 대기\n- 목표: 한다\n- 완료 기준: 된다\n- 바뀔 파일: `a.c`\n\n"
+                "다음: P2-07a, TRK-01, REQ-001, ADR-0001\n"
+            ),
+            "docs/tasks/phase-track.md": "# 현장\n\n- 리비전: 1.0   - 상태: 초안\n\n- [ ] **TRK-01 현장 확인**\n",
+            "docs/tasks/phase2-done.md": "끝난 일 기록 (머리말 없음)\n" + "줄\n" * 400 + "P2-01 옛 작업\n",
+            "docs/research/notes.md": "머리말 없는 조사 노트 P9-99\n",
+        }
+        for rel, text in self.files.items():
+            p = os.path.join(self.ld, *rel.split("/"))
+            os.makedirs(os.path.dirname(p), exist_ok=True)
+            with open(p, "w", encoding="utf-8") as f:
+                f.write(text)
+
+    def test_precheck_clean(self):
+        code, out, _ = run(["precheck", self.ld])
+        self.assertEqual(code, 0, out)
+
+    def test_precheck_finds_undefined_and_duplicate(self):
+        with open(os.path.join(self.ld, "docs", "tasks", "phase2.md"), "a", encoding="utf-8") as f:
+            f.write("\n- [ ] **P2-06 같은 번호**\n그리고 P2-09\n")
+        code, out, _ = run(["precheck", self.ld])
+        self.assertEqual(code, 1)
+        self.assertIn("[중복 ID] P2-06", out)
+        self.assertIn("[정의 없는 ID] P2-09", out)
+        self.assertNotIn("P9-99", out)  # 기록 전용 문서의 참조는 보지 않음
+        self.assertNotIn("phase2-done", out)
+
+    def test_doc_missing_with_pattern(self):
+        git(self.ld, "init", "-q")
+        git(self.ld, "config", "user.email", "t@example.com")
+        git(self.ld, "config", "user.name", "t")
+        git(self.ld, "add", "-A")
+        git(self.ld, "commit", "-q", "-m", "init")
+        with open(os.path.join(self.ld, "main.c"), "w", encoding="utf-8") as f:
+            f.write("int x;\n")
+        with open(os.path.join(self.ld, "docs", "tasks", "phase2.md"), "a", encoding="utf-8") as f:
+            f.write("바뀜\n")
+        git(self.ld, "add", "-A")
+        data = {"tool_name": "Bash", "tool_input": {"command": "git commit -m 'P2-07a: 열린 일'"}}
+        _, out, _ = self.hook("doc-missing", data, self.ld)
+        msg = json.loads(out)["systemMessage"]
+        self.assertIn("P2-07a", msg)
+        self.assertIn("일지(docs/log/)가 없습니다", msg)  # docs/tasks/는 문서로 봄
+        os.makedirs(os.path.join(self.ld, "docs", "log"), exist_ok=True)
+        with open(os.path.join(self.ld, "docs", "log", "2026-12.md"), "w", encoding="utf-8") as f:
+            f.write("일지\n")
+        git(self.ld, "add", "-A")
+        self.assertEqual(self.hook("doc-missing", data, self.ld), (0, "", ""))
+        data["tool_input"]["command"] = "git commit -m 'DOC: P2 정리'"
+        self.assertEqual(self.hook("doc-missing", data, self.ld), (0, "", ""))
+
+
+class DefaultPattern(Base):
+    def test_split_task_id(self):
+        os.makedirs(os.path.join(self.ld, "docs", "plan"))
+        with open(os.path.join(self.ld, "docs", "plan", "phase-1.md"), "w", encoding="utf-8") as f:
+            f.write("# 단계 1\n\n- 리비전: 1.0   - 상태: 확정\n\n### T-012a 앞 절반\n- 상태: 대기\n- 목표: a\n"
+                    "- 완료 기준: b\n- 바뀔 파일: c\n\n### T-012b 뒤 절반\n- 상태: 크다\n- 목표: a\n- 완료 기준: b\n- 바뀔 파일: c\n")
+        with open(os.path.join(self.ld, "docs", "STATUS.md"), "w", encoding="utf-8") as f:
+            f.write("# 현황\n\n- 다음 작업: T-012a\n")
+        code, out, _ = run(["precheck", self.ld])
+        self.assertEqual(code, 1)
+        self.assertIn("T-012b — 상태 값 '크다'", out)
+        self.assertNotIn("T-012a —", out)
+
+
 if __name__ == "__main__":
     unittest.main()

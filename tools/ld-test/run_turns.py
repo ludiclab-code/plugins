@@ -47,8 +47,10 @@ def main():
         i += 1
         return True
     def norm(t):
-        # "커밋을 할까요"도 "커밋할까요"와 같게 본다: 공백과 '할까요' 앞의 을/를을 무시한다.
-        return re.sub(r"[을를]할까요", "할까요", re.sub(r"\s+", "", t))
+        # "커밋을 할까요"·"커밋을 만들까요"도 "커밋할까요"와 같게 본다: 공백, 조사, 동사 차이를 무시한다.
+        t = re.sub(r"\s+", "", t)
+        t = re.sub(r"커밋[^.?!]{0,8}?까요", "커밋할까요", t)  # "커밋을 만들까요", "커밋을 해도 될까요"
+        return re.sub(r"[을를]할까요", "할까요", t)
 
     with open(a.out, "w", encoding="utf-8") as log:
         for m in msgs:

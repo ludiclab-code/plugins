@@ -64,6 +64,8 @@ Every card has all template fields:
 
 ## 4. Revising a card
 
+For a task still in an adopted project's older checklist form (conventions §6): convert it into a card in place, keeping its ID, position and every fact in its lines (its done condition becomes 완료 기준, its dependencies 선행 작업, notes such as 재정비 lines go under 목표 or 완료 기준 where they belong, and anything that fits no field into a short `- 메모:` line). Fill missing fields from the documents it names and ask about what you cannot find. Show the card and ask "이 카드로 바꿀까요?" before writing; the other lines of the file stay as they are.
+
 For a single card: change only what is asked (or split it into `a`/`b` cards that keep the original ID as prefix), keep the other cards, bump the phase file's revision with a history row naming the reason. A card that is `진행` is changed only with the user's explicit yes. Cards marked `다시 볼 것` by `revise` are re-checked against the changed documents here.
 
 ## 5. Finish

@@ -13,7 +13,7 @@ Before starting, read `../../reference/conventions.md` (relative to this skill's
 ## 0. Readiness
 
 1. If `docs/.ld.json` does not exist, say only: "이 저장소는 LD를 쓰지 않습니다. `/ld:kickoff` 또는 `/ld:adopt`로 시작하세요." and stop.
-2. Read `docs/STATUS.md`, `plan/roadmap.md` and the phase file `plan/phase-N.md` (N from the argument or STATUS).
+2. Read `docs/STATUS.md`, `docs/.ld.json` (paths, conventions §2), `plan/roadmap.md` if it exists, and the phase file (from the argument or STATUS, among `paths.phases`). A named track (`phase-track.md`) closes the same way when the user asks. In an adopted project, checklist lines count too: `- [x]` is 완료, `- [ ]` is 대기.
 3. Every card must be `완료`. If some are `대기`, list them and ask: finish them first (`/ld:next`), or carry them to the next phase. Carried cards move unchanged (same IDs, `상태: 대기`) into `plan/phase-(N+1).md` under `## 넘겨받은 작업 (단계 N)`; create that file from the phase template as `상태: 초안` if it does not exist (`/ld:plan` completes it later), and remove them from phase N with a history row. Do not close a phase with a `진행` or `막힘` card.
 4. `git status --short` must be clean (all task commits made). If not, stop and say what is uncommitted.
 

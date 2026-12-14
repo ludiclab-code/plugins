@@ -30,7 +30,11 @@ Every LD skill and agent follows these rules. Skills point here instead of repea
 }
 ```
 
-- `paths` maps a document kind to a location when it differs from the default below (set by `adopt`). Keys: `overview`, `prd`, `techStack`, `spec`, `decisions`, `plan`, `log`, `checklist`, `reviewGuide`, `status`, `archive`.
+- `paths` maps a document kind to a location (relative to the repository root) when it differs from the default below (set by `adopt`). Keys: `overview`, `prd`, `techStack`, `spec`, `decisions`, `plan`, `log`, `checklist`, `reviewGuide`, `status`, `archive`, `feedback`, and two lists:
+  - `phases`: glob patterns of phase files (default `["docs/plan/phase-*.md"]`). A phase file is numbered (`phase-2`) or named (`phase-track`, a separate track that runs beside the numbered phases). STATUS says which one is current.
+  - `records`: files and folders kept as they were before LD (finished-task records, research notes, test reports). They are read like `archive/`: search only, no header or length rules, their task IDs count as defined, their references are not checked.
+- `taskPattern` (optional): a regular expression for a whole task ID when the project's IDs are not `taskPrefix` + three digits, e.g. `(?:P\d+|TRK)-[A-Z]?\d+[a-z0-9]*` for `P3-16a`, `P3-F3a`, `TRK-01`. Without it a task ID is `taskPrefix` + three or more digits + an optional split letter (`T-012a`).
+- Every path in this document and in the skills (`docs/prd.md`, `plan/phase-N.md`, `T-012`, …) is the default. Resolve it through `.ld.json` first.
 
 Default layout:
 
@@ -61,7 +65,7 @@ docs/
 | Small decision | `D-001` | the document it changed, and the log entry |
 | Open question | `Q-001` | the document's `미정 사항` section, collected in STATUS |
 | Assumption | `A-001` (marked `[가정]`) | the document that relies on it |
-| Task | `T-001` (prefix from `taskPrefix`), split as `T-012a`, `T-012b` | `plan/phase-N.md` |
+| Task | `T-001` (prefix from `taskPrefix`, or `taskPattern`), split as `T-012a`, `T-012b` | `plan/phase-N.md` (or `paths.phases`) |
 | Feedback | `FB-001` | `feedback/` |
 | Review finding | `R-1`, numbered from 1 in each review | the review result, and the log entry |
 
@@ -118,6 +122,7 @@ Do not read layer 3 or 4 documents whole when a search answers the question.
 - One task = one commit = one log entry. Plan tasks in this unit from the start.
 - A task has one purpose, fits in one session, and has a checkable done criterion. If it grows, split it (`a`/`b`) and revise the plan.
 - Card format: `templates/docs/plan/phase.md`. Kinds: `기능` (behavior changes) and `정리` (no behavior change).
+- An adopted project may keep tasks in its older form (a checklist line such as `- [ ] **P3-31 제목**` with its own fields). Such a task is converted to an LD card (`/ld:plan <ID>`) before `next` starts it; finished ones stay as they are.
 - Only one task may be `진행`. STATUS shows it and it works as a lock: `next` refuses to start another.
 - `막힘` always has a one-sentence reason, also shown in STATUS.
 - Change only the files listed in `바뀔 파일`. Needing another file means stop and revise the card.

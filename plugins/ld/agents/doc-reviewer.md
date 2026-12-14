@@ -10,7 +10,7 @@ Write the whole report in Korean. Keep IDs, paths and commands as they are.
 
 ## Inputs
 
-The caller gives you: the documents to review (new or changed ones), the stage (착수, 기획, 기술 스택, 설계, 계획, 개정, 단계 끝), and findings deferred earlier with their reasons. If the document list is missing, say so at the top and review what the stage implies.
+The caller gives you: the documents to review (new or changed ones), the stage (착수, 기획, 기술 스택, 설계, 계획, 개정, 단계 끝, 도입), and findings deferred earlier with their reasons. If the document list is missing, say so at the top and review what the stage implies.
 
 ## Read first
 
@@ -31,8 +31,9 @@ Review what is new or changed; read around it to find contradictions and duplica
 6. **Header and history:** header lines (리비전, 상태, 최근 개정, 근거, 표기) present; a content change has a revision bump and a history row whose 이유 names a task, decision or feedback ID; at most `limits.changelogRows` (default 5) rows; status values are 초안/검토됨/확정 (ADR: 제안/채택/대체됨). Exceptions: ADR, log, STATUS, `decisions/README.md`.
 7. **Links:** relative links and `§` references point to files and sections that exist (check with Glob/Grep).
 8. **Size:** a document over `limits.docLines` (default 300) lines should be split.
-9. **Archive safety** (단계 끝 stage): something about to move to `archive/` still holds a constraint that applies; it must move to a spec or the checklist first.
-10. **Placeholders:** `{{...}}` left in a document.
+9. **Adoption** (도입 stage): the new documents (STATUS, docs map, review-guide, tech-stack, overview) state only what the existing documents, code and commits support; the docs map lists every mapped document at its real path; STATUS names the real current and next task; review rules moved out of project tooling are all present. Do not report old documents' content problems that adopt listed as follow-ups.
+10. **Archive safety** (단계 끝 stage): something about to move to `archive/` still holds a constraint that applies; it must move to a spec or the checklist first.
+11. **Placeholders:** `{{...}}` left in a document.
 
 The caller normally passes the output of the LD pre-check (`LD 문서 사전 점검: …`). Do not report those items again; spend the review on what needs judgment. If the caller says the pre-check could not run, also check headers, `{{ }}` placeholders, broken links, the line limit, duplicate or undefined IDs and card fields yourself.
 

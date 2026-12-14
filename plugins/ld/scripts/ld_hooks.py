@@ -12,6 +12,9 @@ import re
 import subprocess
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from ld_paths import Layout, load_marker  # noqa: E402
+
 STATUS_MAX_LINES = 120
 
 SECRET_NAMES = {
@@ -33,14 +36,6 @@ def project_root(data):
     return os.environ.get("CLAUDE_PROJECT_DIR") or data.get("cwd") or os.getcwd()
 
 
-def load_marker(root):
-    try:
-        with open(os.path.join(root, "docs", ".ld.json"), encoding="utf-8") as f:
-            return json.load(f)
-    except (OSError, ValueError):
-        return {}
-
-
 def out(text):
     sys.stdout.buffer.write(text.encode("utf-8"))
 
@@ -49,18 +44,19 @@ def out(text):
 
 def session_start(data):
     root = project_root(data)
-    path = os.path.join(root, "docs", "STATUS.md")
+    status = Layout(load_marker(root)).paths["status"]
+    path = os.path.join(root, *status.split("/"))
     try:
         with open(path, encoding="utf-8") as f:
             lines = f.read().splitlines()
     except OSError:
-        out("LD 프로젝트입니다 (docs/.ld.json). docs/STATUS.md가 없습니다. `/ld:status`로 확인하세요.\n")
+        out(f"LD 프로젝트입니다 (docs/.ld.json). {status}가 없습니다. `/ld:status`로 확인하세요.\n")
         return 0
     cut = len(lines) > STATUS_MAX_LINES
     body = "\n".join(lines[:STATUS_MAX_LINES])
-    note = f"\n(… {len(lines) - STATUS_MAX_LINES}줄 생략, 전체는 docs/STATUS.md)" if cut else ""
+    note = f"\n(… {len(lines) - STATUS_MAX_LINES}줄 생략, 전체는 {status})" if cut else ""
     out(
-        "LD 프로젝트입니다 (docs/.ld.json). 지금 상태(docs/STATUS.md, 1층 읽기):\n\n"
+        f"LD 프로젝트입니다 (docs/.ld.json). 지금 상태({status}, 1층 읽기):\n\n"
         f"{body}{note}\n\n"
         "작업은 `/ld:next`, 현황 점검은 `/ld:status`. 문서 규칙은 LD 플러그인의 reference/conventions.md.\n"
     )
@@ -134,15 +130,6 @@ def changed_files(root, cmd):
     return {f.replace("\\", "/") for f in files if f}
 
 
-def doc_dirs(marker):
-    dirs = {"docs/"}
-    for v in (marker.get("paths") or {}).values():
-        if isinstance(v, str) and v:
-            v = v.replace("\\", "/")
-            dirs.add(v if v.endswith("/") else os.path.dirname(v) + "/")
-    return {d for d in dirs if d != "/"}
-
-
 def doc_missing(data):
     if not option_on("docMissingWarning"):
         return 0
@@ -150,31 +137,29 @@ def doc_missing(data):
     if not COMMIT_RE.search(cmd) or "--amend" in cmd:
         return 0
     root = project_root(data)
-    marker = load_marker(root)
-    prefix = marker.get("taskPrefix") or "T-"
-    m = re.search(r"(?<![A-Za-z0-9])" + re.escape(prefix) + r"\d{3,}", cmd)
+    lay = Layout(load_marker(root))
+    m = lay.task_re.search(cmd)
     if not m:
         return 0  # 작업 커밋이 아님 (DOC: 등)
     tid = m.group(0)
     files = changed_files(root, cmd)
     if not files:
         return 0
-    dirs = doc_dirs(marker)
-    log_dir = ((marker.get("paths") or {}).get("log") or "docs/log/").replace("\\", "/")
-    docs = {f for f in files if f == "CLAUDE.md" or any(f.startswith(d) for d in dirs)}
+    log_dir = lay.dir_of("log")
+    docs = {f for f in files if lay.is_doc(f)}
     code = files - docs
     if not code:
         return 0
     logs = {f for f in docs if f.startswith(log_dir)}
     if not docs:
-        what = "문서와 일지(docs/log/)가 없습니다"
+        what = f"문서와 일지({log_dir})가 없습니다"
     elif not logs:
-        what = "일지(docs/log/)가 없습니다"
+        what = f"일지({log_dir})가 없습니다"
     else:
         return 0
     msg = (
         f"LD 경고: {tid} 커밋에 코드만 있고 {what}. 작업 하나 = 커밋 하나 = 일지 항목 하나입니다. "
-        "일지, 작업 카드 상태, docs/STATUS.md를 함께 넣었는지 확인하세요. (경고만 하며 커밋은 막지 않습니다)"
+        f"일지, 작업 카드 상태, {lay.paths['status']}를 함께 넣었는지 확인하세요. (경고만 하며 커밋은 막지 않습니다)"
     )
     out(json.dumps({
         "systemMessage": msg,
