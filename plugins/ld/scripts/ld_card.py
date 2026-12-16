@@ -1,6 +1,6 @@
 """LD 작업 카드 상태 바꾸기: 카드 파일, 단계 파일 목록 줄, STATUS를 한 번에 고친다.
 
-사용법: sh <plugin>/scripts/ld.sh card <작업 ID> <대기|진행|완료|막힘> [막힘 이유] [--root 저장소]
+사용법: sh <plugin>/scripts/ld.sh card <작업 ID> <대기|진행|검증대기|완료|막힘> [막힘 이유] [--root 저장소]
         python ld_card.py <작업 ID> <상태> [막힘 이유] [--root 저장소]
 
 고치는 것 (conventions §6):
@@ -8,8 +8,12 @@
   단계 파일      목록 줄 `- [ID](...) 이름 — <상태>`의 상태 낱말
   STATUS         `- 진행 중:` (진행·막힘이면 `<ID> (<상태>)`, 아니면 `없음`),
                  `## 막힌 것` (막힘이면 `- <ID>: <이유>`, 풀리면 그 줄을 빼고 비면 `- 없음`),
-                 완료이면 `- 다음 작업:`을 목록 순서에서 선행 작업이 끝난 첫 `대기` 카드로
-                 (없으면 단계 끝 안내). 최근 작업 표와 그 밖의 줄은 스킬이 쓴다.
+                 `- 검증대기:` (검증대기 카드 목록, 묶음 표시),
+                 검증대기·완료이면 `- 다음 작업:`을 목록 순서에서 선행 작업이 끝난(완료 또는
+                 검증대기) 첫 `대기` 카드로 (없으면 묶음 검증이나 단계 끝 안내).
+                 최근 작업 표와 그 밖의 줄은 스킬이 쓴다.
+  묶음 줄        `- 묶음 B1 (T-012, T-013): <느린 검증> — 대기`: 묶음의 카드가 모두 완료이면 완료,
+                 아니면 대기 (conventions §6 묶음 검증).
 종료 코드 0 = 고침, 1 = 고칠 수 없음 (카드를 못 찾음 등), 2 = LD 저장소가 아님 또는 사용법 오류.
 표준 라이브러리만 쓴다.
 """
@@ -21,8 +25,8 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from ld_paths import load_marker, Layout  # noqa: E402
 
-STATES = ("대기", "진행", "완료", "막힘")
-USAGE = "사용법: ld.sh card <작업 ID> <대기|진행|완료|막힘> [막힘 이유] [--root 폴더]"
+STATES = ("대기", "진행", "검증대기", "완료", "막힘")
+USAGE = "사용법: ld.sh card <작업 ID> <대기|진행|검증대기|완료|막힘> [막힘 이유] [--root 폴더]"
 
 
 def read(path):
@@ -70,6 +74,18 @@ def list_lines(root, lay, phase):
     return out
 
 
+def batch_lines(root, lay, phase):
+    """묶음 줄: [(줄 번호, 묶음 ID, [작업 ID], 상태 낱말, 상태 낱말 위치)]."""
+    rx = re.compile(r"^- 묶음 (B\d+) \(([^)]*)\):.*\s—\s*([^\s,(—]+)[^—]*$")
+    lines = read(os.path.join(root, phase)).splitlines()
+    out = []
+    for n, (line, code) in enumerate(zip(lines, in_code(lines))):
+        m = None if code else rx.match(line)
+        if m:
+            out.append((n, m.group(1), lay.task_re.findall(m.group(2)), m.group(3), m.span(3)))
+    return out
+
+
 def card_field(text, name):
     m = re.search(r"^- " + re.escape(name) + r":(.*)$", text, flags=re.M)
     return m.group(1).strip() if m else None
@@ -84,12 +100,12 @@ def card_state(root, lay, phase, tid):
 
 
 def next_task(root, lay, phases):
-    """목록 순서에서 선행 작업이 모두 완료인 첫 대기 카드. 없으면 (None, 남은 대기 수)."""
+    """목록 순서에서 선행 작업이 모두 완료(또는 검증대기)인 첫 대기 카드. 없으면 (None, 남은 대기 수)."""
     done, waiting = set(), []
     for ph in phases:
         for _, tid, name, _, _ in list_lines(root, lay, ph):
             st = card_state(root, lay, ph, tid)
-            if st == "완료":
+            if st in ("완료", "검증대기"):
                 done.add(tid)
             elif st == "대기":
                 waiting.append((ph, tid, name))
@@ -101,11 +117,27 @@ def next_task(root, lay, phases):
     return None, len(waiting)
 
 
-def set_line(lines, prefix, value):
+def pending(root, lay, phases):
+    """검증대기 카드: [(작업 ID, 묶음 ID 또는 None)]."""
+    out = []
+    for ph in phases:
+        where = {t: bid for _, bid, ids, _, _ in batch_lines(root, lay, ph) for t in ids}
+        for _, tid, _, _, _ in list_lines(root, lay, ph):
+            if card_state(root, lay, ph, tid) == "검증대기":
+                out.append((tid, where.get(tid)))
+    return out
+
+
+def set_line(lines, prefix, value, after=None):
     for n, line in enumerate(lines):
         if line.startswith(prefix):
             lines[n] = prefix + " " + value
             return True
+    if after:
+        for n, line in enumerate(lines):
+            if line.startswith(after):
+                lines.insert(n + 1, prefix + " " + value)
+                return True
     return False
 
 
@@ -179,8 +211,26 @@ def main(argv):
     plines[n] = plines[n][:a] + state + plines[n][b:]
     write(ppath, "\n".join(plines))
     changed = [f"{card_rel}: 상태 {word}", f"{phase}: 목록 줄 — {state}"]
-
     notes = []
+
+    # 묶음 줄: 묶음의 카드가 모두 완료이면 완료, 아니면 대기
+    for bn, bid, ids, bst, (x, y) in batch_lines(root, lay, phase):
+        if tid not in ids:
+            continue
+        states = [card_state(root, lay, phase, i) for i in ids]
+        want = "완료" if all(st == "완료" for st in states) else "대기"
+        if want != bst:
+            plines = read(ppath).split("\n")
+            plines[bn] = plines[bn][:x] + want + plines[bn][y:]
+            write(ppath, "\n".join(plines))
+            changed.append(f"{phase}: 묶음 {bid} — {want}")
+        if state == "검증대기" and all(st in ("검증대기", "완료") for st in states):
+            notes.append(f"묶음 {bid}의 카드({', '.join(ids)})가 모두 커밋됨 → /ld:verify {bid}")
+
+    waiting = pending(root, lay, phases)
+    limit = (load_marker(root).get("limits") or {}).get("pendingVerify", 5)
+    if state == "검증대기" and isinstance(limit, int) and len(waiting) >= limit:
+        notes.append(f"검증대기 카드가 {len(waiting)}개 (기준 {limit}) → 다음 작업 전에 /ld:verify")
     spath = os.path.join(root, lay.paths["status"])
     if os.path.isfile(spath):
         slines = read(spath).split("\n")
@@ -195,11 +245,17 @@ def main(argv):
                 changed.append("STATUS: 막힌 것 " + (f"{tid} 넣음" if state == "막힘" else f"{tid} 뺌"))
             elif state == "막힘":
                 notes.append("STATUS에 '## 막힌 것' 절이 없어 고치지 않음")
-        if state == "완료":
+        wtext = ", ".join(t + (f" (묶음 {b})" if b else "") for t, b in waiting) or "없음"
+        if any(line.startswith("- 검증대기:") for line in slines) or waiting:
+            if set_line(slines, "- 검증대기:", wtext, after="- 다음 작업:"):
+                changed.append(f"STATUS: 검증대기 {wtext}")
+        if state in ("완료", "검증대기"):
             nxt, left = next_task(root, lay, phases)
             if nxt is None:
+                end = os.path.basename(phase)[:-3]
                 nxt = (f"없음 — 남은 대기 카드 {left}개의 선행 작업이 끝나지 않음" if left
-                       else f"{os.path.basename(phase)[:-3]} 작업 끝 → /ld:phase-end")
+                       else f"{end} 작업 끝 → /ld:verify (검증대기 {len(waiting)}개) 뒤 /ld:phase-end" if waiting
+                       else f"{end} 작업 끝 → /ld:phase-end")
             if set_line(slines, "- 다음 작업:", nxt):
                 changed.append(f"STATUS: 다음 작업 {nxt}")
             else:

@@ -8,7 +8,7 @@ Every LD skill and agent follows these rules. Skills point here instead of repea
 - Keep IDs, file paths, commands and code in English.
 - Status values are Korean and fixed (scripts read them exactly):
   - document status: `초안` / `검토됨` / `확정`
-  - task status: `대기` / `진행` / `완료` / `막힘`
+  - task status: `대기` / `진행` / `검증대기` / `완료` / `막힘` (`검증대기`: committed after the fast verification, the slow one waits for its batch, §6)
   - ADR status: `제안` / `채택` / `대체됨`
   - feedback status: `열림` / `처리됨`
   - a card that a document revision affects gets an extra line `- 다시 볼 것: <이유> (<DOC 날짜>)` in its card file; `plan` or `next` removes it after re-checking
@@ -27,7 +27,7 @@ Every LD skill and agent follows these rules. Skills point here instead of repea
   "ld": "1",
   "paths": {},
   "taskPrefix": "T-",
-  "limits": { "docLines": 300, "changelogRows": 5, "structureReviewEvery": 8 }
+  "limits": { "docLines": 300, "changelogRows": 5, "structureReviewEvery": 8, "pendingVerify": 5 }
 }
 ```
 
@@ -134,7 +134,13 @@ Do not read layer 3 or 4 documents whole when a search answers the question.
   - A card body inside a phase file (`### T-001 …` with field lines) is the old layout and is not supported: `/ld:plan` moves each such card into its card file; the pre-check reports it.
 - An adopted project may keep tasks in its older form (a checklist line such as `- [ ] **P3-31 제목**`, or a `### P3-31` section in a phase file, with its own fields). Such a task is converted to an LD card file (`/ld:plan <ID>`), its line or section replaced by a list line, before `next` starts it; finished ones stay as they are.
 - Only one task may be `진행`. STATUS shows it and it works as a lock: `next` refuses to start another.
-- A task's state lives in three places that change together: the card file's `상태`, its list line in the phase file, STATUS (진행 중, 막힌 것, and 다음 작업 on 완료). `sh "${CLAUDE_PLUGIN_ROOT}/scripts/ld.sh" card <ID> <대기|진행|완료|막힘> [이유]` changes all three at once; edit by hand only when it cannot run.
+- A task's state lives in three places that change together: the card file's `상태`, its list line in the phase file, STATUS (진행 중, 막힌 것, 검증대기, and 다음 작업 on 검증대기/완료). `sh "${CLAUDE_PLUGIN_ROOT}/scripts/ld.sh" card <ID> <대기|진행|검증대기|완료|막힘> [이유]` changes all three at once (and the batch line when the last card of a batch becomes `완료`); edit by hand only when it cannot run.
+- Verification batches (묶음 검증), for projects whose full check is slow (a long build, flashing a device, a check on hardware):
+  - A card's `검증 방법` is the fast check run every time (host tests, lint, a quick compile). Its optional `느린 검증` field names the slow check (full build, flash, device check), or `없음`.
+  - `plan` groups consecutive cards that share the same slow check into a batch, marked by one line in the phase file's list right after the batch's last card: `- 묶음 B1 (T-012, T-013, T-014): <느린 검증 절차> — 대기`. Batch IDs `B1`, `B2` … are numbered within the phase file. A batch holds at most `limits.pendingVerify` cards (default 5). Planning rules: split so that what fast checks can show is apart from what needs the slow one; put risky cards (unconfirmed assumptions, a new hardware path) alone or first and verify them right away; end a batch before a card that relies on an earlier card's behavior being proven by the slow check; avoid two cards of one batch changing the same file.
+  - `next` runs the fast check, review and commit, and sets a batched card to `검증대기` instead of `완료`. The user can override per task: "이번 작업은 바로 빌드까지 해줘" (verify fully now, `완료`) or "빌드는 나중에 묶어서" (defer a card that has no batch; it joins the next `verify` run).
+  - `verify` (`/ld:verify`) runs the slow check once for a batch or for all `검증대기` cards, checks each card's done criterion against the result, sets passed cards to `완료` and the batch line to `완료`, writes one log entry and commits `DOC: 묶음 검증 …`. A failing card stays `검증대기` until a fix commit (`T-013 고침: …`) passes.
+  - A card may start while a `선행 작업` is `검증대기` (say so). `next` recommends `verify` when a batch's last card is committed or `검증대기` cards reach `limits.pendingVerify`. `phase-end` does not close a phase with `검증대기` cards.
 - `막힘` always has a one-sentence reason, also shown in STATUS.
 - Change only the files listed in `바뀔 파일`. Needing another file means stop and revise the card.
 - Small-change fast path: a small bug or wording fix may use a short card (goal, done criterion, files). It still gets a commit and a log entry.
@@ -150,7 +156,7 @@ Do not read layer 3 or 4 documents whole when a search answers the question.
 
 Format: `templates/docs/log/entry.md`. Write it at the end of each task in `log/YYYY-MM.md` (month of the commit).
 
-- Verification evidence is required: the command run this time, exit code, result, verdict (`PASS`/`FAIL`). Without evidence the task is not `완료`.
+- Verification evidence is required: the command run this time, exit code, result, verdict (`PASS`/`FAIL`). Without evidence the task is not `완료`. A batched task's entry holds the fast check's evidence and the line `느린 검증: 묶음 B1 대기`; the slow check's evidence goes into the batch's own entry `## 묶음 검증 <단계> B1 — YYYY-MM-DD`, which makes the tasks `완료`.
 - At the end of a task, propose at most 3 candidates for decisions (`D-`), assumptions (`A-`) or questions (`Q-`). Record only what the user accepts. Do not raise rejected ones again; skip trivial changes.
 - No commit hash. Find commits with `git log --grep T-012`.
 

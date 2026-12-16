@@ -478,5 +478,80 @@ class Shot(Base):
         self.assertIn("찾지 못했습니다", err)
 
 
+class Batches(Base):
+    """묶음 검증 (conventions §6): 검증대기 상태, 묶음 줄, STATUS 검증대기 줄, 사전 점검."""
+
+    def setUp(self):
+        super().setUp()
+        write(self.ld, {
+            "docs/plan/phase-1.md": PHASE_HEAD + "- [T-001](phase-1/T-001.md) 뼈대 — 완료\n"
+                                    "- [T-002](phase-1/T-002.md) 표시 — 대기\n"
+                                    "- [T-003](phase-1/T-003.md) 단위 — 대기\n"
+                                    "- 묶음 B1 (T-002, T-003): 전체 빌드 + 플래시 + 화면 확인 — 대기\n"
+                                    "- [T-004](phase-1/T-004.md) 저장 — 대기\n",
+            "docs/plan/phase-1/T-001.md": card("T-001", "뼈대", "완료"),
+            "docs/plan/phase-1/T-002.md": card("T-002", "표시") + "- 선행 작업: T-001\n",
+            "docs/plan/phase-1/T-003.md": card("T-003", "단위") + "- 선행 작업: T-002\n",
+            "docs/plan/phase-1/T-004.md": card("T-004", "저장") + "- 선행 작업: T-003\n",
+            "docs/STATUS.md": "# 현황\n\n- 단계: 개발 단계 1\n- 진행 중: 없음\n- 다음 작업: T-002 표시 (/ld:next)\n\n## 막힌 것\n\n- 없음\n",
+        })
+
+    def read(self, rel):
+        with open(os.path.join(self.ld, rel), encoding="utf-8") as f:
+            return f.read()
+
+    def card_cmd(self, *args):
+        return run(["card", *args, "--root", self.ld])
+
+    def test_flow(self):
+        self.assertEqual(run(["precheck", self.ld])[0], 0, run(["precheck", self.ld])[1])
+        code, out, err = self.card_cmd("T-002", "검증대기")
+        self.assertEqual(code, 0, err)
+        st = self.read("docs/STATUS.md")
+        self.assertIn("- 다음 작업: T-003 단위 (/ld:next)", st)  # 선행 작업이 검증대기여도 시작 가능
+        self.assertIn("- 검증대기: T-002 (묶음 B1)", st)
+        self.assertIn("- [T-002](phase-1/T-002.md) 표시 — 검증대기", self.read("docs/plan/phase-1.md"))
+        self.assertEqual(run(["precheck", self.ld])[0], 0)
+
+        code, out, _ = self.card_cmd("T-003", "검증대기")
+        self.assertIn("/ld:verify B1", out)
+        self.assertIn("- 검증대기: T-002 (묶음 B1), T-003 (묶음 B1)", self.read("docs/STATUS.md"))
+
+        self.card_cmd("T-002", "완료")
+        self.assertIn("— 대기\n- [T-004]", self.read("docs/plan/phase-1.md"))  # 묶음은 아직 대기
+        code, out, _ = self.card_cmd("T-003", "완료")
+        self.assertIn("묶음 B1 — 완료", out)
+        self.assertIn("화면 확인 — 완료", self.read("docs/plan/phase-1.md"))
+        self.assertIn("- 검증대기: 없음", self.read("docs/STATUS.md"))
+        self.assertEqual(run(["precheck", self.ld])[0], 0, run(["precheck", self.ld])[1])
+
+    def test_limit_and_phase_end_hint(self):
+        with open(os.path.join(self.ld, "docs", ".ld.json"), "w", encoding="utf-8") as f:
+            json.dump({"ld": "1", "paths": {}, "taskPrefix": "T-", "limits": {"pendingVerify": 2}}, f)
+        self.card_cmd("T-002", "검증대기")
+        self.card_cmd("T-003", "검증대기")
+        code, out, _ = self.card_cmd("T-004", "검증대기")
+        self.assertIn("검증대기 카드가 3개 (기준 2)", out)
+        self.assertIn("작업 끝 → /ld:verify (검증대기 3개) 뒤 /ld:phase-end", self.read("docs/STATUS.md"))
+
+    def test_precheck_batch_problems(self):
+        write(self.ld, {
+            "docs/plan/phase-1.md": PHASE_HEAD + "- [T-001](phase-1/T-001.md) 뼈대 — 완료\n"
+                                    "- 묶음 B1 (T-001, T-002): 빌드 — 대기\n"
+                                    "- [T-002](phase-1/T-002.md) 표시 — 대기\n"
+                                    "- [T-003](phase-1/T-003.md) 단위 — 대기\n"
+                                    "- [T-004](phase-1/T-004.md) 저장 — 대기\n"
+                                    "- 묶음 B2 (T-003, T-009): — 완료\n"
+                                    "- 묶음 B3 (T-004) 빌드 — 대기\n",
+        })
+        code, out, _ = run(["precheck", self.ld])
+        self.assertEqual(code, 1)
+        self.assertIn("묶음 B1 — 묶음 줄이 T-002보다 앞에 있음", out)
+        self.assertIn("묶음 B2 — 느린 검증 절차가 없음", out)
+        self.assertIn("묶음 B2 — T-009이 이 단계 목록에 없음", out)
+        self.assertIn("묶음 B2 — 묶음은 완료인데 완료가 아닌 카드: T-003", out)
+        self.assertIn("묶음 줄 형식", out)
+
+
 if __name__ == "__main__":
     unittest.main()

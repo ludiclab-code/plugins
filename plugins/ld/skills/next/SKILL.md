@@ -21,11 +21,11 @@ One run of this skill = one task = one commit = one log entry. Never start a sec
 
 1. If `docs/.ld.json` does not exist, say only: "이 저장소는 LD를 쓰지 않습니다. `/ld:kickoff` 또는 `/ld:adopt`로 시작하세요." and stop.
 2. Read layer 1 only: `CLAUDE.md`, `docs/STATUS.md`, `docs/.ld.json` (paths, `taskPrefix`, `taskPattern`, limits). Resolve every path below through it (conventions §2): the phase files are `paths.phases` (each card is a file in the folder named after its phase file, `plan/phase-N/<ID>.md`), the log `paths.log`, the checklist `paths.checklist`.
-3. Lock: if STATUS shows a task `진행` (or `막힘`), that task comes first. Say which, and ask whether to continue it or, for `막힘`, whether the blocking reason is resolved. Do not start another task.
+3. Lock: if STATUS shows a task `진행` (or `막힘`), that task comes first. Say which, and ask whether to continue it or, for `막힘`, whether the blocking reason is resolved. Do not start another task. If STATUS lists `검증대기` tasks at or above `limits.pendingVerify` (default 5), recommend `/ld:verify` first; continue only if the user says so.
 4. Working tree: run `git status --short`. If there are changes that do not belong to the task being resumed, stop and ask the user what to do with them (commit separately, stash, or keep). The review and the commit must contain only this task's changes. Never discard changes yourself.
 5. Pick the task: the argument, else STATUS 다음 작업. Find its card: Grep the phase files for the list line `[<ID>]`, then read only that card file (`<phase folder>/<ID>.md`), not the other cards. If the card body is still inside the phase file (`### <ID> …`, the old layout), say so, offer `/ld:plan` to move the cards into card files, and stop. If the ID is an older checklist line or section of an adopted project (`- [ ] **P3-31 …**`, conventions §6), it is not a card yet: say so, offer `/ld:plan <ID>` to convert it, and stop. Check:
    - the card's phase file is `상태: 확정` (else conventions §10 with the approval strictness above: `경고` → warn and ask "그래도 진행할까요?", `막음` → stop);
-   - the card is `대기` and every `선행 작업` is `완료`;
+   - the card is `대기` and every `선행 작업` is `완료` or `검증대기` (for `검증대기`, say that this card builds on work whose slow verification is still pending);
    - the card has 근거, 완료 기준, 검증 방법, 바뀔 파일, 읽을 것. A small-change card (fast path) needs only 목표, 완료 기준, 바뀔 파일.
    If a check fails, say what is missing and stop (offer `/ld:plan <ID>` to fix the card).
 6. Take the lock: run `sh "${CLAUDE_PLUGIN_ROOT}/scripts/ld.sh" card <ID> 진행` from the repository root. It sets `상태: 진행` in the card file, `— 진행` on its list line and STATUS `진행 중: <ID> (진행)` together (conventions §6). If it cannot run (no `sh` or Python 3) or reports a problem, make the same three edits by hand. These edits are part of this task's commit.
@@ -50,11 +50,12 @@ One run of this skill = one task = one commit = one log entry. Never start a sec
 
 ## 3. Verify with evidence
 
-1. Run exactly what the card's `검증 방법` says, plus the project's test and lint commands from `CLAUDE.md` if the card does not include them. If a listed command does not work on this OS (e.g. a PowerShell-only command on macOS), run the equivalent and record both.
+0. Fast or full (conventions §6, verification batches): the card's `검증 방법` is the fast check, always run. Its `느린 검증` (a full build, flashing, a device check) is deferred when the card is in a batch line of its phase file, or when the user asked for it ("빌드는 나중에 묶어서"); it is run now when the card has no batch and no such request, or when the user asked ("이번 작업은 바로 빌드까지 해줘"). Say which applies before running anything.
+1. Run exactly what the card's `검증 방법` says (and its `느린 검증` unless deferred), plus the project's test and lint commands from `CLAUDE.md` if the card does not include them. If a listed command does not work on this OS (e.g. a PowerShell-only command on macOS), run the equivalent and record both.
 2. Record for each command: the command, exit code, key result (e.g. "12 passed"), verdict `PASS`/`FAIL`.
 3. On `FAIL`, fix and run again; the evidence is from the final run. Never claim `완료` without evidence.
 4. A manual check (screen, device, another OS) that you cannot do: ask the user to do it and give the exact steps; their reported result is the evidence, marked as reported by the user.
-5. Check each item of `완료 기준` against the evidence; name any item not shown.
+5. Check each item of `완료 기준` against the evidence; name any item not shown. When the slow check is deferred, mark the items only it can show as `묶음 검증에서 확인`; they are not failures.
 
 ## 4. Code review (fresh context)
 
@@ -67,7 +68,7 @@ One run of this skill = one task = one commit = one log entry. Never start a sec
 
 ## 5. Documents and log
 
-1. Card: run `sh "${CLAUDE_PLUGIN_ROOT}/scripts/ld.sh" card <ID> 완료` (or edit by hand as in step 0.6). It sets the card file and its list line to `완료`, STATUS 진행 중 to `없음` and 다음 작업 to the next `대기` card on the list whose 선행 작업 are done (or `<단계> 작업 끝 → /ld:phase-end`). Check its output. If the done criterion had to change, it changed with the user's yes and is noted in the log.
+1. Card: run `sh "${CLAUDE_PLUGIN_ROOT}/scripts/ld.sh" card <ID> 완료`, or `sh "${CLAUDE_PLUGIN_ROOT}/scripts/ld.sh" card <ID> 검증대기` when the slow check was deferred (or edit by hand as in step 0.6). It sets the card file and its list line, STATUS 진행 중 to `없음`, the STATUS `검증대기` line, and 다음 작업 to the next `대기` card on the list whose 선행 작업 are done or `검증대기` (or the end of the phase). Check its output: it says when this was the last card of a batch or when `검증대기` tasks reached the limit. For a deferred card the log entry's 검증 gets the line `느린 검증: 묶음 <B1> 대기` (or `느린 검증: 대기 (사용자 요청)`). If the done criterion had to change, it changed with the user's yes and is noted in the log.
 2. Forward impact (뒤 작업 영향): list what this task produced or changed that later work depends on: interfaces, file locations, data formats, spec sections, assumptions confirmed or broken, and things deliberately left undone. Then check every `대기` or `막힘` card on the phase file's list (and on any track phase file that is open) whose 근거, 읽을 것, 바뀔 파일 or 완료 기준 touches them. For each affected card, one of:
    - its fields no longer hold (interface, file, criterion): update the card file now (phase file revision +0.1, history row with this task ID);
    - it needs to know something but its fields still hold: add the line `- 앞 작업 메모: <내용> (<this ID>)` to the card file; `next` reads it at replan;
@@ -87,7 +88,8 @@ One run of this skill = one task = one commit = one log entry. Never start a sec
    - if suggest-clearing is `true`: give the clear hint (conventions §14) for `/ld:next`, which reads STATUS and the next card only;
    - if new-session-per-task is `true`: instead suggest opening a new session named `<next ID> <이름>` for the next task;
    - structure check: count the tasks completed since the last structure review (Grep the log for `구조 점검`); if it reaches `limits.structureReviewEvery` (default 8), or the reviewer reported a second `[구조]` finding in the same area, recommend `/ld:restructure`;
-   - if every card of the phase is `완료`, recommend `/ld:phase-end`.
+   - verification batch: if the card command said this was the last card of a batch, or that `검증대기` tasks reached the limit, recommend `/ld:verify <B1>` before the next card;
+   - if every card of the phase is `완료`, recommend `/ld:phase-end`; if some are still `검증대기`, recommend `/ld:verify` first.
 
 ## Blocking
 

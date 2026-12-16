@@ -43,6 +43,13 @@ Splitting rules (conventions §6):
 - The first task of phase 1 usually sets up the skeleton so the build and test commands from `tech-stack.md` actually run.
 - Order follows the architecture's dependency rules (lower layers first) and NFR risk (verify risky assumptions early). `선행 작업` names real dependencies only.
 - Kind `기능` changes behavior; `정리` restructures without behavior change and needs tests that pass before and after.
+- Verification batches (conventions §6), when the project's full check is slow (a long build, flashing, a device or hardware check; see `tech-stack.md` and the test strategy). Plan them together with splitting and order:
+  - split so that what a fast check (host tests, lint, quick compile) can show is apart from what only the slow check shows; a card whose done criterion can only be seen on the device says so in its `느린 검증`;
+  - group consecutive cards that share the same slow check into a batch of at most `limits.pendingVerify` (default 5), and put the batch line right after its last card: `- 묶음 B1 (T-012, T-013, T-014): <느린 검증 절차> — 대기`; write the procedure so one run checks all its cards (e.g. one build and flash, then a combined device checklist);
+  - risky cards (unconfirmed `[가정]`, a new hardware path, an NFR risk) are not hidden inside a batch: alone (no batch, verified fully) or first in a batch;
+  - end a batch before a card that relies on an earlier card's behavior being proven by the slow check;
+  - avoid two cards of one batch changing the same file, so a failure points to one card;
+  - a project whose full check is fast needs no batches; say so and leave them out.
 
 Old layout: a phase file that still holds card bodies (`### T-001 …`) is converted without changing any card's content. For each body, write `plan/phase-N/<ID>.md` with `# <ID> <이름>` and the field lines exactly as they were (including `다시 볼 것` and notes), except relative links, which are rewritten for the card file's folder one level deeper (`../spec/x.md` → `../../spec/x.md`, `#절` → `../phase-N.md#절`), and replace the body with its list line carrying the same state word. Keep the order. This is a structure change of the phase file: bump +1.0 with a history row `카드 파일로 나눔` (reason: conventions §6), and show the user the list before writing. Check the result with the pre-check (no `[작업 카드]` problems).
 
@@ -51,7 +58,8 @@ Before writing the cards, Grep the log for `단계 이후:` lines in `다음 작
 Every card has all template fields:
 
 - `근거`: REQ/NFR IDs and spec sections (`spec/storage.md §3`), ADR IDs where they constrain the work.
-- `검증 방법`: the commands from `tech-stack.md` (or a manual check procedure when no command can show it), plus what output means pass.
+- `검증 방법`: the commands from `tech-stack.md` (or a manual check procedure when no command can show it), plus what output means pass. This is the fast check, run every time.
+- `느린 검증`: the slow check that may wait for the batch (full build, flash, device check), or `없음`.
 - `바뀔 파일`: concrete paths that follow the architecture's directory layout. Only these files may change during the task.
 - `읽을 것`: the minimum the implementer needs: spec sections by `§`, ADRs, review-guide only if relevant. Not whole documents when a section suffices. This list is what `next` reads, so it must be enough.
 - `바뀔 것 같은 문서`: documents the task will likely refine in scope (e.g. a spec section). A component marked `[미정] 해당 작업 때 작성` in the architecture gets its spec written in the first task that touches it; list it here.
@@ -61,9 +69,10 @@ Every card has all template fields:
 1. Fill the phase file's 준비 점검: a REQ/NFR → task table for everything this phase covers, then tick each item only when true:
    - every 필수 REQ in this phase's scope has a task;
    - every card file has 근거, 완료 기준, 검증 방법, 바뀔 파일, 읽을 것, and every card file is on the list with the same state;
-   - no important `Q-` is open (list any that are, and whether they block).
+   - no important `Q-` is open (list any that are, and whether they block);
+   - if there are batches: each has a slow-check procedure, no risky card sits inside a batch after its first card, and no card in a batch relies on an earlier card's slow-check result (show the batches in the summary).
    Untrue items are shown to the user with a proposed fix, not ticked.
-2. Show a summary (conventions §15): the file links, the phases in one line each (if the roadmap is new), the cards as a compact list (ID, 이름, 크기, 선행 작업), readiness items that are not true, and open `Q-` items. Show full cards only if the user asks.
+2. Show a summary (conventions §15): the file links, the phases in one line each (if the roadmap is new), the cards as a compact list (ID, 이름, 크기, 선행 작업) with the batch lines in place, readiness items that are not true, and open `Q-` items. Show full cards only if the user asks.
 3. Before the doc reviewer, run `sh "${CLAUDE_PLUGIN_ROOT}/scripts/ld.sh" precheck` from the repository root and pass its output to the reviewer (conventions §11). If an LD doc reviewer agent is available (`ld:doc-reviewer`), run it on the plan files with the PRD and architecture in a fresh context and show its findings (conventions §11). The user chooses what to fix; record deferred findings with reasons. If none is available, say that the review was skipped.
 4. Ask: "이 계획으로 확정할까요?" Only an explicit yes given after the user has seen this draft counts. Then set roadmap and phase file to `상태: 확정` with revision, date and `근거`.
 

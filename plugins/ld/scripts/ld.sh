@@ -2,7 +2,7 @@
 # LD 실행기: Python 3을 찾아 이 폴더의 스크립트를 돌린다 (표준 라이브러리만 씀).
 #   sh ld.sh hook <session-start|guard-secrets|doc-missing>   훅 (docs/.ld.json이 없는 폴더에서는 아무것도 안 함)
 #   sh ld.sh precheck [저장소 폴더]                            문서 사전 점검
-#   sh ld.sh card <작업 ID> <상태> [막힘 이유] [--root 폴더]    카드·목록·STATUS 상태를 함께 바꿈
+#   sh ld.sh card <작업 ID> <상태> [막힘 이유] [--root 폴더]    카드·목록·묶음 줄·STATUS 상태를 함께 바꿈 (대기|진행|검증대기|완료|막힘)
 #   sh ld.sh shot <시안.html> [출력.png] [--size WxH]           시안 이미지 (compare로 전후 비교 이미지)
 # 실행기는 python3 → python → py -3 순서로 찾고, 실제로 Python 3이 도는지 확인한다
 # (Windows의 Microsoft Store 안내용 가짜 python3/python은 여기서 걸러진다).
