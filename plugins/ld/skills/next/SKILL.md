@@ -28,7 +28,7 @@ One run of this skill = one task = one commit = one log entry. Never start a sec
    - the card is `대기` and every `선행 작업` is `완료`;
    - the card has 근거, 완료 기준, 검증 방법, 바뀔 파일, 읽을 것. A small-change card (fast path) needs only 목표, 완료 기준, 바뀔 파일.
    If a check fails, say what is missing and stop (offer `/ld:plan <ID>` to fix the card).
-6. Take the lock: set `상태: 진행` in the card file and `— 진행` on its list line in the phase file (always both, conventions §6), and STATUS `진행 중: <ID> (진행)`. These edits are part of this task's commit.
+6. Take the lock: run `sh "${CLAUDE_PLUGIN_ROOT}/scripts/ld.sh" card <ID> 진행` from the repository root. It sets `상태: 진행` in the card file, `— 진행` on its list line and STATUS `진행 중: <ID> (진행)` together (conventions §6). If it cannot run (no `sh` or Python 3) or reports a problem, make the same three edits by hand. These edits are part of this task's commit.
 
 ## 1. Read (layer 2) and replan
 
@@ -60,13 +60,14 @@ One run of this skill = one task = one commit = one log entry. Never start a sec
 
 1. Confirm with `git status --short` that only this task's files changed (plus the card and STATUS edits).
 2. Call the LD code reviewer agent (`ld:code-reviewer`) in a fresh context. Give it: the card (ID and card file path), the changed files and the diff (`git diff` plus new untracked files), the verification evidence, the spec sections and ADRs from 근거/읽을 것, and earlier deferred findings for these files with their reasons. If no reviewer agent is available, say that the review was skipped and why.
-3. Show the findings as reported. The user chooses which to fix. Never fix findings on your own.
-4. Fix the chosen ones, then run the verification again (new evidence). Re-review only if the fixes were large; say which you did.
-5. For each finding the user defers, ask for the reason if none was given. Record finding and reason in the log entry. An empty or token reason ("나중에") is not a deferral; say so and ask again.
+3. While it runs: start the reviewer in the background when the agent tool allows it, and meanwhile do the parts of step 5 that do not depend on the review: forward impact (5.2), spec sync (5.3), the log entry draft with 리뷰 left open (5.6), and the `D-`/`A-`/`Q-` candidates (5.5, collect only). Do not touch code or tests while the reviewer runs. If it cannot run in the background, run it first and do these afterwards.
+4. One decision: when the review is back, ask the user once for both the findings to fix and the candidates to record (conventions §11). Prefill a recommendation for each: fix, or defer with a proposed reason; record or not. With a question tool (AskUserQuestion), put the findings in one question (options such as `권장대로`, `모두 수정`, `직접 고름`, with the recommendation spelled out in the first option) and the candidates in another (multi-select); without one, send one message with numbered items and a recommendation each, so the user can answer `권장대로` or by number. Never fix findings on your own. If there are no findings and no candidates, skip this step and say so.
+5. Fix the chosen ones, then run the verification again (new evidence). Re-review only if the fixes were large; say which you did. If the fixes change what later cards need, update the forward impact from step 4.3.
+6. A deferred finding needs a reason; the recommended option proposes one. If the user defers without a reason, ask for it. An empty or token reason ("나중에") is not a deferral; say so and ask again. Record finding and reason in the log entry.
 
 ## 5. Documents and log
 
-1. Card: `상태: 완료` in the card file and `— 완료` on its list line. If the done criterion had to change, it changed with the user's yes and is noted in the log.
+1. Card: run `sh "${CLAUDE_PLUGIN_ROOT}/scripts/ld.sh" card <ID> 완료` (or edit by hand as in step 0.6). It sets the card file and its list line to `완료`, STATUS 진행 중 to `없음` and 다음 작업 to the next `대기` card on the list whose 선행 작업 are done (or `<단계> 작업 끝 → /ld:phase-end`). Check its output. If the done criterion had to change, it changed with the user's yes and is noted in the log.
 2. Forward impact (뒤 작업 영향): list what this task produced or changed that later work depends on: interfaces, file locations, data formats, spec sections, assumptions confirmed or broken, and things deliberately left undone. Then check every `대기` or `막힘` card on the phase file's list (and on any track phase file that is open) whose 근거, 읽을 것, 바뀔 파일 or 완료 기준 touches them. For each affected card, one of:
    - its fields no longer hold (interface, file, criterion): update the card file now (phase file revision +0.1, history row with this task ID);
    - it needs to know something but its fields still hold: add the line `- 앞 작업 메모: <내용> (<this ID>)` to the card file; `next` reads it at replan;
@@ -74,9 +75,9 @@ One run of this skill = one task = one commit = one log entry. Never start a sec
    Impact on work that has no card yet (a later phase) goes only into the log entry, starting with `단계 이후:`; `/ld:plan` reads these when it writes that phase. Show the user a `뒤 작업 영향` summary: each affected card with what was done in one line, then `확인한 카드: <ID 범위 또는 개수>, 영향 없음: <나머지>`. If nothing is affected, say so with the range checked.
 3. Spec sync: specs touched in scope already have their revision and history row; check that spec and code agree.
 4. Checklist: if a review finding repeats one recorded before (Grep the log and the checklist for the same meaning), add an item to `docs/checklist.md` (create it from the template if missing) with tags and path pattern, e.g. `- [storage, src/todo/storage.py] 데이터 파일은 원자적 저장 함수로만 쓴다 (출처: T-004 R-1)`.
-5. Candidates: propose at most 3 `D-`/`A-`/`Q-` candidates that came up (a small decision made, an assumption confirmed or new, a question). Ask about them in their own message and wait for the answer; never put them in the same message as the commit question (an answer to one gets lost). Record only those the user accepts, in the documents they belong to (IDs per conventions §3). Skip this when nothing worth recording happened.
+5. Candidates: collect at most 3 `D-`/`A-`/`Q-` candidates that came up (a small decision made, an assumption confirmed or new, a question); the user decides on them together with the review findings in step 4.4, never in the same message as the commit question (an answer to one gets lost). Record only those the user accepts, in the documents they belong to (IDs per conventions §3). Skip this when nothing worth recording happened.
 6. Log entry: append to `log/YYYY-MM.md` (create it if missing) from the template: 한 일, 재계획 (the step 1 report lines), 검증 (evidence lines), 결정, 가정·질문, 개정한 문서 (with revision changes), 리뷰 (R-n: fixed, deferred with reasons; mark structure findings `[구조]`), 배운 것, 다음 작업에 영향 (card IDs with what was done and the range checked, `단계 이후:` lines; never a bare "없음"). No commit hash.
-7. STATUS: 진행 중 `없음`, 다음 작업 = the next `대기` card on the phase file's list whose 선행 작업 (in its card file) are done (or `단계 N 작업 끝 → /ld:phase-end`), add this task to 최근 작업 (keep the newest 5 rows; older ones are in the log), update 막힌 것, 미정 사항, 최근 결정.
+7. STATUS: 진행 중 and 다음 작업 were set in step 5.1 (by hand if the command could not run: 진행 중 `없음`, 다음 작업 = the next `대기` card on the phase file's list whose 선행 작업 are done, or `단계 N 작업 끝 → /ld:phase-end`); add this task to 최근 작업 (keep the newest 5 rows; older ones are in the log), update 막힌 것, 미정 사항, 최근 결정.
 
 ## 6. Commit and stop
 
@@ -92,6 +93,6 @@ One run of this skill = one task = one commit = one log entry. Never start a sec
 
 When the work cannot continue inside the card (a file outside 바뀔 파일, a change to an approved document or decision, a structure that only fits with a workaround, missing information the user cannot answer now):
 
-1. Set the card file to `상태: 막힘(<한 문장 이유>)` and its list line to `— 막힘`, and STATUS 진행 중 to `<ID> (막힘)` with the reason under 막힌 것.
+1. Run `sh "${CLAUDE_PLUGIN_ROOT}/scripts/ld.sh" card <ID> 막힘 <한 문장 이유>` (or edit by hand): the card file gets `상태: 막힘(<이유>)`, its list line `— 막힘`, STATUS 진행 중 `<ID> (막힘)` and the reason under 막힌 것.
 2. Stop and explain what needs to change and why, and the options (revise the card with `/ld:plan <ID>`, revise a document with `/ld:revise`, record a decision with `/ld:decide`, add a `정리` task first).
 3. Leave the uncommitted work as it is; tell the user what is uncommitted. Do not commit a half-done task.

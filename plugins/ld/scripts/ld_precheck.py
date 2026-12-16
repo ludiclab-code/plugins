@@ -141,7 +141,7 @@ class Check:
             items.append(("CLAUDE.md", self.claude))
         for path, text in items:
             base = os.path.dirname(os.path.join(self.root, path))
-            for target in LINK.findall(re.sub(r"```.*?```", "", text, flags=re.S)):
+            for target in LINK.findall(strip_code(text)):  # 코드 블록·인라인 코드 안은 링크가 아님
                 if re.match(r"^[a-z][a-z0-9+.-]*:", target) or target.startswith("#"):
                     continue
                 t = target.split("#")[0]
@@ -267,7 +267,7 @@ class Check:
                     self.add("작업 카드", f"{path} {tid}", f"목록 링크 {link}가 카드 파일 {expect}가 아님")
                     continue
                 listed.add(expect)
-                sm = re.search(r"—\s*([^\s,(]+)", rest)
+                sm = re.search(r"—\s*([^\s,(—]+)[^—]*$", rest)  # 마지막 — 뒤 (이름에 —가 있어도 됨)
                 lst = sm.group(1) if sm else ""
                 if lst not in LIST_STATES:
                     self.add("작업 카드", f"{path} {tid}", f"목록 상태 값 '{lst}' (대기/진행/완료/막힘)")

@@ -178,10 +178,12 @@ class Precheck(Base):
         code, out, _ = run(["precheck", self.ld])
         self.assertEqual(code, 0, out)
         with open(os.path.join(self.ld, "docs", "prd.md"), "w", encoding="utf-8") as f:
-            f.write("# PRD\n\n- 리비전: 1.0   - 상태: 확정\n\n[없음](nothing.md) REQ-001\n")
+            f.write("# PRD\n\n- 리비전: 1.0   - 상태: 확정\n\n[없음](nothing.md) REQ-001\n"
+                    "예시: `- [T-012](phase-2/T-012.md) 이름 — 대기`\n")
         code, out, _ = run(["precheck", self.ld])
         self.assertEqual(code, 1)
         self.assertIn("깨진 링크 nothing.md", out)
+        self.assertNotIn("phase-2/T-012.md", out)  # 인라인 코드 안 예시는 링크가 아님
         self.assertIn("REQ-001", out)
 
     def test_not_ld(self):
@@ -358,6 +360,72 @@ class CardFiles(Base):
         data = {"tool_name": "Bash", "tool_input": {"command": "git commit -m 'T-002: 할 일 추가'"}}
         _, out, _ = self.hook("doc-missing", data, self.ld)
         self.assertIn("일지(docs/log/)가 없습니다", json.loads(out)["systemMessage"])
+
+
+class CardCommand(Base):
+    """ld.sh card: 카드 파일, 목록 줄, STATUS를 함께 바꾼다."""
+
+    def setUp(self):
+        super().setUp()
+        write(self.ld, {
+            "docs/plan/phase-1.md": PHASE_HEAD + "- [T-001](phase-1/T-001.md) 뼈대 — 완료\n"
+                                    "- [T-002](phase-1/T-002.md) 할 일 — 추가 — 대기\n"
+                                    "- [T-003](phase-1/T-003.md) 지우기 — 대기\n"
+                                    "- [T-004](phase-1/T-004.md) 목록 — 대기\n",
+            "docs/plan/phase-1/T-001.md": card("T-001", "뼈대", "완료"),
+            "docs/plan/phase-1/T-002.md": card("T-002", "할 일 — 추가") + "- 선행 작업: T-001\n",
+            "docs/plan/phase-1/T-003.md": card("T-003", "지우기") + "- 선행 작업: T-002\n",
+            "docs/plan/phase-1/T-004.md": card("T-004", "목록") + "- 선행 작업: 없음\n",
+            "docs/STATUS.md": "# 현황\n\n- 단계: 개발 단계 1\n- 진행 중: 없음\n- 다음 작업: T-002 할 일 — 추가 (/ld:next)\n\n"
+                              "## 최근 작업\n\n| 작업 | 요약 | 일지 |\n| --- | --- | --- |\n\n## 막힌 것\n\n- 없음\n\n## 위험\n\n- 없음\n",
+        })
+
+    def read(self, rel):
+        with open(os.path.join(self.ld, rel), encoding="utf-8") as f:
+            return f.read()
+
+    def card_cmd(self, *args):
+        return run(["card", *args, "--root", self.ld])
+
+    def test_start_block_finish(self):
+        code, out, err = self.card_cmd("T-002", "진행")
+        self.assertEqual(code, 0, err)
+        self.assertIn("- 상태: 진행", self.read("docs/plan/phase-1/T-002.md"))
+        self.assertIn("- [T-002](phase-1/T-002.md) 할 일 — 추가 — 진행", self.read("docs/plan/phase-1.md"))
+        self.assertIn("- 진행 중: T-002 (진행)", self.read("docs/STATUS.md"))
+        self.assertEqual(run(["precheck", self.ld])[0], 0, run(["precheck", self.ld])[1])
+
+        code, _, err = self.card_cmd("T-002", "막힘", "스펙에", "없는", "경우")
+        self.assertEqual(code, 0, err)
+        self.assertIn("- 상태: 막힘(스펙에 없는 경우)", self.read("docs/plan/phase-1/T-002.md"))
+        st = self.read("docs/STATUS.md")
+        self.assertIn("- 진행 중: T-002 (막힘)", st)
+        self.assertIn("## 막힌 것\n\n- T-002: 스펙에 없는 경우\n\n## 위험", st)
+        self.assertNotIn("- 없음\n\n## 위험", st)
+
+        code, out, err = self.card_cmd("T-002", "완료")
+        self.assertEqual(code, 0, err)
+        st = self.read("docs/STATUS.md")
+        self.assertIn("- 진행 중: 없음", st)
+        self.assertIn("## 막힌 것\n\n- 없음\n\n## 위험", st)
+        # T-003은 선행 T-002가 이제 완료, 목록 순서상 T-004보다 앞
+        self.assertIn("- 다음 작업: T-003 지우기 (/ld:next)", st)
+        self.assertIn("- [T-002](phase-1/T-002.md) 할 일 — 추가 — 완료", self.read("docs/plan/phase-1.md"))
+        self.assertEqual(run(["precheck", self.ld])[0], 0)
+
+    def test_next_skips_unmet_and_phase_end(self):
+        self.card_cmd("T-004", "완료")  # T-002는 대기, 선행 T-001 완료 → 다음
+        self.assertIn("- 다음 작업: T-002 할 일 — 추가 (/ld:next)", self.read("docs/STATUS.md"))
+        for t in ("T-002", "T-003"):
+            self.card_cmd(t, "완료")
+        self.assertIn("- 다음 작업: phase-1 작업 끝 → /ld:phase-end", self.read("docs/STATUS.md"))
+
+    def test_errors(self):
+        self.assertEqual(self.card_cmd("T-009", "진행")[0], 1)       # 목록에 없음
+        self.assertEqual(self.card_cmd("T-002", "막힘")[0], 2)       # 이유 없음
+        self.assertEqual(self.card_cmd("T-002", "끝")[0], 2)         # 상태 값
+        self.assertEqual(run(["card", "T-002", "진행", "--root", self.plain])[0], 2)
+        self.assertIn("- 상태: 대기", self.read("docs/plan/phase-1/T-002.md"))  # 아무것도 안 바뀜
 
 
 if __name__ == "__main__":

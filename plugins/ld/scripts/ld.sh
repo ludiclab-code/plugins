@@ -2,6 +2,7 @@
 # LD 실행기: Python 3을 찾아 이 폴더의 스크립트를 돌린다 (표준 라이브러리만 씀).
 #   sh ld.sh hook <session-start|guard-secrets|doc-missing>   훅 (docs/.ld.json이 없는 폴더에서는 아무것도 안 함)
 #   sh ld.sh precheck [저장소 폴더]                            문서 사전 점검
+#   sh ld.sh card <작업 ID> <상태> [막힘 이유] [--root 폴더]    카드·목록·STATUS 상태를 함께 바꿈
 # 실행기는 python3 → python → py -3 순서로 찾고, 실제로 Python 3이 도는지 확인한다
 # (Windows의 Microsoft Store 안내용 가짜 python3/python은 여기서 걸러진다).
 here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
@@ -54,5 +55,6 @@ export PYTHONIOENCODING=utf-8
 case "$mode" in
   hook) exec $py "$here/ld_hooks.py" "$@" ;;
   precheck) exec $py "$here/ld_precheck.py" "$@" ;;
-  *) echo "사용법: sh ld.sh hook <이름> | precheck [폴더]" >&2; exit 2 ;;
+  card) exec $py "$here/ld_card.py" "$@" ;;
+  *) echo "사용법: sh ld.sh hook <이름> | precheck [폴더] | card <작업 ID> <상태> [이유]" >&2; exit 2 ;;
 esac

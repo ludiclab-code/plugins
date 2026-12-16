@@ -133,6 +133,7 @@ Do not read layer 3 or 4 documents whole when a search answers the question.
   - A card body inside a phase file (`### T-001 …` with field lines) is the old layout and is not supported: `/ld:plan` moves each such card into its card file; the pre-check reports it.
 - An adopted project may keep tasks in its older form (a checklist line such as `- [ ] **P3-31 제목**`, or a `### P3-31` section in a phase file, with its own fields). Such a task is converted to an LD card file (`/ld:plan <ID>`), its line or section replaced by a list line, before `next` starts it; finished ones stay as they are.
 - Only one task may be `진행`. STATUS shows it and it works as a lock: `next` refuses to start another.
+- A task's state lives in three places that change together: the card file's `상태`, its list line in the phase file, STATUS (진행 중, 막힌 것, and 다음 작업 on 완료). `sh "${CLAUDE_PLUGIN_ROOT}/scripts/ld.sh" card <ID> <대기|진행|완료|막힘> [이유]` changes all three at once; edit by hand only when it cannot run.
 - `막힘` always has a one-sentence reason, also shown in STATUS.
 - Change only the files listed in `바뀔 파일`. Needing another file means stop and revise the card.
 - Small-change fast path: a small bug or wording fix may use a short card (goal, done criterion, files). It still gets a commit and a log entry.
@@ -189,6 +190,7 @@ Changing documents during development:
 - Before a doc review, run the LD pre-check script (the calling skill gives the exact command) and pass its output to the reviewer, which then skips those mechanical problems (headers, `{{ }}`, broken links, size, duplicate or undefined IDs, card fields). If it cannot run (no `sh` or Python 3), say so; the reviewer checks those itself.
 - Review only what is new or changed; read around it for contradictions and duplicates.
 - Show the result to the user as a compact table, one row per finding: ID, 심각도, 내용 (one line, with `file:line` for code), 수정안 (one line). Give the why and the details only when the user asks. Let the user choose what to fix. Never fix findings on your own.
+- One decision per review: ask about all findings at once (and, in `next`, the `D-`/`A-`/`Q-` candidates too), each with a prefilled recommendation (fix, or defer with a proposed reason), so the user can accept it in one answer or change only some.
 - A finding the user defers is recorded with its reason (log for tasks, the document's `Q-`/`D-` for doc reviews). Next time the same finding is shown as `보류됨`, not as a blocker. An empty or token reason is not a valid deferral.
 - A finding that repeats goes into `checklist.md` with tags, for example `[auth, src/auth/*]`.
 

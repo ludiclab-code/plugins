@@ -22,6 +22,7 @@ def main(root):
     for p in files(root):
         text = open(p, encoding="utf-8").read()
         text = re.sub(r"```.*?```", "", text, flags=re.S)  # 코드 블록 안은 링크가 아님
+        text = re.sub(r"`[^`\n]*`", "", text)  # 인라인 코드 안도 링크가 아님
         for target in LINK.findall(text):
             if re.match(r"^[a-z]+:", target) or target.startswith("#"):
                 continue
