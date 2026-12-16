@@ -34,11 +34,12 @@ One run of this skill = one task = one commit = one log entry. Never start a sec
 
 1. Read the sections listed in `읽을 것` (by `§`, not whole documents), the card's `근거` IDs as needed, and the checklist items (`docs/checklist.md`) whose tags or path patterns overlap `바뀔 파일`. Do not read other documents unless a judgment needs them (layer 3), and search rather than read whole (layer 4).
 2. Replan before writing code:
-   - Grep the log for this task ID and for "다음 작업에 영향" entries of earlier tasks; Grep for deferred review findings that name these files. Apply what still holds.
+   - Take what earlier tasks handed forward: the card's `앞 작업 메모` lines, and the log entries that name this task ID (their `다음 작업에 영향` lines). Grep for deferred review findings that name these files. Apply what still holds.
    - If a premise changed (an earlier task changed an interface, a spec section, an ADR), fix the card and the spec first when the change is inside this task's scope (conventions §9), and tell the user. If it is outside the scope or changes an approved decision, go to "Blocking" below.
    - Look for existing code that already does part of this (Grep names, similar functions). Reuse it.
    - Check that the feature fits the current structure and the architecture's dependency rules. If it only fits with a workaround (special-case branch, temporary adapter, duplicated logic), do not force it: go to "Blocking" and propose a `정리` task before this one.
 3. If the card does not say something the work needs, ask; do not guess.
+4. Replan report: before writing code, show the user a short `재계획 결과`, one line per check, each with what was looked at and what came of it. "바꿀 것 없음" is a valid result but must name what was checked (e.g. `앞 작업에서 받은 것: 메모 0건, 일지에서 T-014 언급 0건 → 바꿀 것 없음`). Checks: 앞 작업에서 받은 것, 보류된 리뷰 지적, 전제 변화 (interfaces, spec sections, ADRs the card relies on), 재사용할 코드, 구조 적합. If a check changed the card or a spec, say what changed. Then continue without waiting, unless a check leads to "Blocking". The same lines go into the log entry's `재계획`.
 
 ## 2. Implement
 
@@ -66,11 +67,15 @@ One run of this skill = one task = one commit = one log entry. Never start a sec
 ## 5. Documents and log
 
 1. Card: `상태: 완료` in the card file and `— 완료` on its list line. If the done criterion had to change, it changed with the user's yes and is noted in the log.
-2. Later cards: if this task changes what a later card assumes (interface, file, criterion), update those card files now (phase file revision +0.1, history row with this task ID), or mark them `다시 볼 것` (a line in the card file) if the change needs a decision.
+2. Forward impact (뒤 작업 영향): list what this task produced or changed that later work depends on: interfaces, file locations, data formats, spec sections, assumptions confirmed or broken, and things deliberately left undone. Then check every `대기` or `막힘` card on the phase file's list (and on any track phase file that is open) whose 근거, 읽을 것, 바뀔 파일 or 완료 기준 touches them. For each affected card, one of:
+   - its fields no longer hold (interface, file, criterion): update the card file now (phase file revision +0.1, history row with this task ID);
+   - it needs to know something but its fields still hold: add the line `- 앞 작업 메모: <내용> (<this ID>)` to the card file; `next` reads it at replan;
+   - the change needs a decision: add `- 다시 볼 것: <이유> (<this ID>)` to the card file.
+   Impact on work that has no card yet (a later phase) goes only into the log entry, starting with `단계 이후:`; `/ld:plan` reads these when it writes that phase. Show the user a `뒤 작업 영향` summary: each affected card with what was done in one line, then `확인한 카드: <ID 범위 또는 개수>, 영향 없음: <나머지>`. If nothing is affected, say so with the range checked.
 3. Spec sync: specs touched in scope already have their revision and history row; check that spec and code agree.
 4. Checklist: if a review finding repeats one recorded before (Grep the log and the checklist for the same meaning), add an item to `docs/checklist.md` (create it from the template if missing) with tags and path pattern, e.g. `- [storage, src/todo/storage.py] 데이터 파일은 원자적 저장 함수로만 쓴다 (출처: T-004 R-1)`.
 5. Candidates: propose at most 3 `D-`/`A-`/`Q-` candidates that came up (a small decision made, an assumption confirmed or new, a question). Ask about them in their own message and wait for the answer; never put them in the same message as the commit question (an answer to one gets lost). Record only those the user accepts, in the documents they belong to (IDs per conventions §3). Skip this when nothing worth recording happened.
-6. Log entry: append to `log/YYYY-MM.md` (create it if missing) from the template: 한 일, 검증 (evidence lines), 결정, 가정·질문, 개정한 문서 (with revision changes), 리뷰 (R-n: fixed, deferred with reasons; mark structure findings `[구조]`), 배운 것, 다음 작업에 영향. No commit hash.
+6. Log entry: append to `log/YYYY-MM.md` (create it if missing) from the template: 한 일, 재계획 (the step 1 report lines), 검증 (evidence lines), 결정, 가정·질문, 개정한 문서 (with revision changes), 리뷰 (R-n: fixed, deferred with reasons; mark structure findings `[구조]`), 배운 것, 다음 작업에 영향 (card IDs with what was done and the range checked, `단계 이후:` lines; never a bare "없음"). No commit hash.
 7. STATUS: 진행 중 `없음`, 다음 작업 = the next `대기` card on the phase file's list whose 선행 작업 (in its card file) are done (or `단계 N 작업 끝 → /ld:phase-end`), add this task to 최근 작업 (keep the newest 5 rows; older ones are in the log), update 막힌 것, 미정 사항, 최근 결정.
 
 ## 6. Commit and stop

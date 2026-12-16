@@ -46,6 +46,8 @@ Splitting rules (conventions §6):
 
 Old layout: a phase file that still holds card bodies (`### T-001 …`) is converted without changing any card's content. For each body, write `plan/phase-N/<ID>.md` with `# <ID> <이름>` and the field lines exactly as they were (including `다시 볼 것` and notes), except relative links, which are rewritten for the card file's folder one level deeper (`../spec/x.md` → `../../spec/x.md`, `#절` → `../phase-N.md#절`), and replace the body with its list line carrying the same state word. Keep the order. This is a structure change of the phase file: bump +1.0 with a history row `카드 파일로 나눔` (reason: conventions §6), and show the user the list before writing. Check the result with the pre-check (no `[작업 카드]` problems).
 
+Before writing the cards, Grep the log for `단계 이후:` lines in `다음 작업에 영향` that earlier tasks left for this phase, and use them (as card content or an `앞 작업 메모` line). Say which ones you used.
+
 Every card has all template fields:
 
 - `근거`: REQ/NFR IDs and spec sections (`spec/storage.md §3`), ADR IDs where they constrain the work.

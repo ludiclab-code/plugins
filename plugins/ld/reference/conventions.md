@@ -12,6 +12,7 @@ Every LD skill and agent follows these rules. Skills point here instead of repea
   - ADR status: `제안` / `채택` / `대체됨`
   - feedback status: `열림` / `처리됨`
   - a card that a document revision affects gets an extra line `- 다시 볼 것: <이유> (<DOC 날짜>)` in its card file; `plan` or `next` removes it after re-checking
+  - a card that an earlier task hands something to gets `- 앞 작업 메모: <내용> (<작업 ID>)`; `next` applies it at replan and keeps the line as a record
 - Template placeholders look like `{{이름}}`. None may remain in a saved document.
 
 ## 2. Is LD active here?
@@ -157,9 +158,9 @@ Update on events, not on a schedule:
 
 | Event | Required action |
 | --- | --- |
-| Before a task (replan) | If premises changed, fix plan and spec first |
+| Before a task (replan) | Take what earlier tasks handed forward; if premises changed, fix plan and spec first; show the replan result, "바꿀 것 없음" with what was checked |
 | A design decision during a task | Document first, then code. Big → ADR, small → `D-` in the log |
-| End of task, before commit | Spec matches code; plan status; impact on next tasks; STATUS; log |
+| End of task, before commit | Spec matches code; plan status; hand impact forward to later cards (card fix, `앞 작업 메모`, `다시 볼 것`) and show it; STATUS; log |
 | After a review | Add repeated findings to the checklist |
 | End of a phase | Doc review, structure review, move lasting constraints, archive, raise doc status |
 | Outside change (feedback, measurement, requirement) | Revise now with `DOC:`, mark affected tasks |
