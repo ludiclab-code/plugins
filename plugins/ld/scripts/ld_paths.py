@@ -30,6 +30,7 @@ DEFAULTS = {
     "status": "docs/STATUS.md",
     "archive": "docs/archive/",
     "feedback": "docs/feedback/",
+    "ui": "docs/ui/",
 }
 
 

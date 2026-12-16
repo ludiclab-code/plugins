@@ -31,7 +31,7 @@ Every LD skill and agent follows these rules. Skills point here instead of repea
 }
 ```
 
-- `paths` maps a document kind to a location (relative to the repository root) when it differs from the default below (set by `adopt`). Keys: `overview`, `prd`, `techStack`, `spec`, `decisions`, `plan`, `log`, `checklist`, `reviewGuide`, `status`, `archive`, `feedback`, and two lists:
+- `paths` maps a document kind to a location (relative to the repository root) when it differs from the default below (set by `adopt`). Keys: `overview`, `prd`, `techStack`, `spec`, `decisions`, `plan`, `log`, `checklist`, `reviewGuide`, `status`, `archive`, `feedback`, `ui`, and two lists:
   - `phases`: glob patterns of phase files (default `["docs/plan/phase-*.md"]`). A phase file is numbered (`phase-2`) or named (`phase-track`, a separate track that runs beside the numbered phases). STATUS says which one is current. Its task cards are files in the folder of the same name beside it (`plan/phase-2.md` → `plan/phase-2/T-012.md`, §6); this folder is never configured separately.
   - `records`: files and folders kept as they were before LD (finished-task records, research notes, test reports). They are read like `archive/`: search only, no header or length rules, their task IDs count as defined, their references are not checked.
 - `taskPattern` (optional): a regular expression for a whole task ID when the project's IDs are not `taskPrefix` + three digits, e.g. `(?:P\d+|TRK)-[A-Z]?\d+[a-z0-9]*` for `P3-16a`, `P3-F3a`, `TRK-01`. Without it a task ID is `taskPrefix` + three or more digits + an optional split letter (`T-012a`).
@@ -54,6 +54,7 @@ docs/
 ├── log/YYYY-MM.md
 ├── checklist.md
 ├── review-guide.md
+├── ui/phase-N/          시안 (요청할 때만, /ld:ui)
 └── archive/             끝난 내용 (구조는 docs/를 따름)
 ```
 
@@ -230,3 +231,12 @@ Document stages (`kickoff`, `prd`, `tech-stack`, `spec`, `plan`) gather answers 
 Showing a draft for approval: show a summary, not the whole document: the file link, what changed this time (for a new document, its main points in a few lines), the counts the stage has (REQ/NFR, ADRs, cards), and the open `Q-` items. Show the whole document only when the user asks.
 
 Doc reviewer model: `ld:doc-reviewer` runs on `sonnet` as a trial (agent front matter); if its findings get worse, remove the line to go back to the session's model. `code-reviewer` and `structure-reviewer` keep the session's model.
+
+## 16. UI mockups (on request only)
+
+- Mockups are made only when the user explicitly asks (`/ld:ui`, or words such as "이번 작업은 시안을 먼저 만들어줘", "이전과 이후 시안 비교해줘"). No stage requires them, and no other skill starts or suggests them.
+- Mockups are grouped per phase, not per task: `docs/ui/phase-N/` (`paths.ui`), one self-contained HTML file per screen (the source, readable in git diffs) and its PNG made with `ld.sh shot`. The folder's `README.md` lists screens, files, related tasks and dates (an index: no revision, no history).
+- A card that has a mockup gets the line `- 시안: [<screen>](<link to the PNG>)`; it is optional and not a required field.
+- When a UI spec (`spec/ui.md`, screen IDs `SCR-NNN`) exists, its screen list and design values are the source of truth and mockups are references; when they disagree, ask which is right (§9). Without a UI spec, mockups are only references.
+- A before/after comparison image (`ld.sh shot compare`) can serve as verification evidence of a task when the user asked for it.
+

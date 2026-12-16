@@ -428,5 +428,55 @@ class CardCommand(Base):
         self.assertIn("- 상태: 대기", self.read("docs/plan/phase-1/T-002.md"))  # 아무것도 안 바뀜
 
 
+def has_browser():
+    import sys as _s
+    _s.path.insert(0, os.path.join(os.path.dirname(LD_SH)))
+    from ld_shot import find_browser
+    return find_browser() is not None
+
+
+class Shot(Base):
+    """ld.sh shot: HTML 시안 → PNG, 전후 비교 이미지. 브라우저가 없는 PC에서는 건너뜀."""
+
+    def png_size(self, path):
+        import struct
+        with open(path, "rb") as f:
+            head = f.read(24)
+        self.assertEqual(head[:8], b"\x89PNG\r\n\x1a\n")
+        return struct.unpack(">II", head[16:24])
+
+    @unittest.skipUnless(has_browser(), "Edge·Chrome·Chromium 없음")
+    def test_shot_and_compare(self):
+        a = os.path.join(self.tmp, "ui", "SCR-001.html")
+        os.makedirs(os.path.dirname(a))
+        with open(a, "w", encoding="utf-8") as f:
+            f.write('<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="ld-size" content="200x100">'
+                    '</head><body style="margin:0;background:#036">시안</body></html>')
+        code, out, err = run(["shot", a])
+        self.assertEqual(code, 0, err)
+        png = a[:-5] + ".png"
+        self.assertEqual(self.png_size(png), (200, 100))
+        b = os.path.join(self.tmp, "ui", "b.png")
+        code, _, err = run(["shot", a, b, "--size", "120x80"])
+        self.assertEqual(code, 0, err)
+        self.assertEqual(self.png_size(b), (120, 80))
+        c = os.path.join(self.tmp, "ui", "compare.png")
+        code, out, err = run(["shot", "compare", png, b, c, "--labels", "T-003 전,T-003 후"])
+        self.assertEqual(code, 0, err)
+        self.assertEqual(self.png_size(c), (16 * 2 + 200 + 24 + 120, 16 * 2 + 40 + 100))
+
+    def test_mockup_index_needs_no_header(self):
+        write(self.ld, {"docs/ui/phase-1/README.md": "# 단계 1 시안\n\n| 화면 | 시안 |\n| --- | --- |\n",
+                        "docs/ui/phase-1/SCR-001.html": "<html></html>"})
+        out = run(["precheck", self.ld])[1]
+        self.assertNotIn("docs/ui/", out)  # 시안 목록은 머리말 없는 색인
+
+    def test_errors(self):
+        self.assertEqual(run(["shot"])[0], 2)
+        code, _, err = run(["shot", os.path.join(self.tmp, "x.html")], env={"LD_BROWSER": os.path.join(self.tmp, "no-browser")})
+        self.assertEqual(code, 1)
+        self.assertIn("찾지 못했습니다", err)
+
+
 if __name__ == "__main__":
     unittest.main()

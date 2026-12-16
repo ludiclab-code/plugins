@@ -96,6 +96,9 @@ class Check:
         fb = lay.dir_of("feedback")
         if path.startswith(fb):
             return "index" if path == fb + "README.md" else "feedback"
+        ui = lay.dir_of("ui")
+        if path.startswith(ui) and os.path.basename(path) == "README.md":
+            return "index"  # 시안 목록 (/ld:ui): 머리말 없음
         if lay.is_card(path):
             return "card"
         if lay.is_phase(path):
