@@ -1,7 +1,7 @@
 # Docket 플러그인 아키텍처
 
-- 리비전: 1.1   - 상태: 확정   - 최근 개정: 2026-12-24
-- 근거: [overview.md](../docket/overview.md), [tech-stack.md](../tech-stack.md), 보관한 [제작 계획](../archive/docket/plan.md) 6~8절·11절, `plugins/docket/`의 코드(0.9.2)
+- 리비전: 2.0   - 상태: 확정   - 최근 개정: 2026-12-24
+- 근거: [overview.md](../docket/overview.md), [tech-stack.md](../tech-stack.md), 보관한 [제작 계획](../archive/docket/plan.md) 6~8절·11절, [ADR-0001](../decisions/0001-format-reading-module.md), `plugins/docket/`의 코드(0.9.2)
 - 표기: [가정] 아직 확인 안 됨(확인 방법 적음), [미정] 아직 안 정함
 
 이 문서는 플러그인이 지금 어떻게 짜여 있는지만 적는다. Docket을 쓰는 프로젝트가 따르는 규칙(문서 형식, ID, 작업 카드, 커밋, 리뷰, 상태값)은 [conventions.md](../../plugins/docket/reference/conventions.md)가 원본이며 여기에 되풀이하지 않는다. 사용법은 [플러그인 README](../../plugins/docket/README.md)에 있다.
@@ -55,7 +55,7 @@ flowchart LR
 
 - `doc-reviewer`: `adopt`, `kickoff`, `phase-end`, `plan`, `prd`, `revise`, `spec`, `tech-stack`
 - `code-reviewer`: `next`, `verify`
-- `structure-reviewer`: `phase-end`, `restructure`
+- `structure-reviewer`: `restructure` (`phase-end`는 직접 부르지 않고 `/docket:restructure`를 권한다)
 
 ### 스크립트
 
@@ -70,6 +70,7 @@ flowchart LR
 | `relocate` | `docket_relocate.py` | 단계 문서를 표준 위치로 옮기고 링크를 고침 |
 | `shot` | `docket_shot.py` | 시안 이미지와 비교 이미지 |
 | (직접 부르지 않음) | `docket_paths.py` | `.docket.json` 읽기, 문서 위치와 작업 ID 규칙 |
+| (직접 부르지 않음) | `docket_format.py` (T-025에서 만듦) | 작업·묶음 상태값과 문서 형식 읽기 (카드 필드, 목록 줄, 묶음 줄, 코드 거르기, STATUS의 `고칠 문서`와 `진행 중`). 글을 받아 값을 돌려주며 파일을 읽거나 쓰지 않음 |
 | (직접 부르지 않음) | `docket_time.py` | 카드의 시작·끝 시각과 걸린 시간 |
 
 ## 의존 규칙
@@ -78,11 +79,11 @@ flowchart LR
 - **설치 폴더에 상태를 쓰지 않는다.** 설치 폴더는 업데이트할 때 바뀐다. PC마다 다른 값은 `CLAUDE_PLUGIN_DATA`, 프로젝트의 값은 그 프로젝트의 `docs/`에 둔다.
 - **규칙은 `conventions.md` 한 곳에 적는다.** 스킬은 가리키기만 한다. 둘이 다르면 `conventions.md`가 맞다.
 - **스킬과 훅은 `docket.sh`를 거쳐 스크립트를 부른다.** `docket_*.py`를 직접 부르지 않는다.
-- **스크립트에서 문서 위치와 작업 ID는 `docket_paths.py`로만 푼다.** `docket_card.py`는 `docket_job.py`와 `docket_time.py`도 쓴다. 그 밖의 스크립트끼리는 부르지 않는다.
+- **스크립트에서 문서 위치와 작업 ID는 `docket_paths.py`로만, 작업·묶음 상태값과 위 표에 적은 문서 형식은 `docket_format.py`로만 푼다.** 이 둘은 여러 스크립트가 함께 쓴다. `docket_card.py`는 `docket_time.py`도 쓴다. 그 밖의 스크립트끼리는 부르지 않는다.
 - **에이전트는 고치지 않는다.** 도구는 Read, Grep, Glob뿐이다.
 - **작업 구현을 서브에이전트에 맡기지 않는다.** 서브에이전트는 작업 중에 사용자에게 묻거나 승인을 받을 수 없다.
 - **보드는 프로젝트 파일을 고치지 않는다.** 새로 시작할 때 빈 폴더를 만드는 것만 예외다. 파일은 보드가 연 Claude Code가 고친다.
-- **보드는 스크립트를 쓰지 않고 문서를 직접 읽는다.** 그래서 위치와 형식을 푸는 코드가 `docket_paths.py`와 보드에 하나씩 있다. 문서 형식, 상태값, 절 제목, `.docket.json`의 값을 바꾸면 `conventions.md`, 템플릿, 스크립트, 보드를 같은 작업에서 고친다.
+- **보드는 스크립트를 쓰지 않고 문서를 직접 읽는다.** 그래서 위치와 형식을 푸는 코드가 스크립트(`docket_paths.py`, `docket_format.py`)와 보드에 한 벌씩 있다. 문서 형식, 상태값, 절 제목, `.docket.json`의 값을 바꾸면 `conventions.md`, 템플릿, 스크립트, 보드를 같은 작업에서 고친다.
 
 ## 데이터 흐름
 
@@ -106,6 +107,7 @@ plugins/                     저장소 루트 = 마켓플레이스 ludiclab
 ## 오류, 로깅, 보안 원칙
 
 - **훅은 고장 나도 사용자의 일을 막지 않는다.** Python이 없거나 입력이 잘못되면 넘어간다. 일부러 막는 것은 비밀 정보 파일 편집뿐이다.
+- **`.docket.json`의 잘못된 값은 이유를 알린다.** 훅은 기본값으로 읽고 계속한다. 명령은 JSON을 읽을 수 없거나, `paths`가 객체가 아니거나, `taskPrefix`·`taskPattern`을 쓸 수 없으면 아무것도 바꾸지 않고 멈춘다. 그 밖의 값은 알리고 기본값으로 읽는다.
 - **훅만 믿지 않는다.** 훅이 돌지 않는 환경이 있으므로 스킬도 STATUS를 직접 읽는다.
 - **스크립트는 종료 코드로 결과를 알린다.** 실패하면 이유를 한국어로 적는다.
 - **옮기기는 먼저 보여 준다.** `relocate`는 `--apply`가 있을 때만 바꾸며, 커밋하지 않은 변경이 있으면 멈춘다.
@@ -134,3 +136,4 @@ plugins/                     저장소 루트 = 마켓플레이스 ludiclab
 | --- | --- | --- | --- |
 | 1.0 | 2026-12-24 | 처음 작성. 제작 계획의 구성·설치·미정 내용을 지금 코드에 맞춰 옮김 | D-010 |
 | 1.1 | 2026-12-24 | 테스트 전략: 시험 파일을 대상별로 나눔 | T-023 |
+| 2.0 | 2026-12-24 | 의존 규칙과 스크립트 표에 `docket_format.py` 추가, `structure-reviewer`를 부르는 스킬 바로잡음, 잘못된 설정값 원칙 추가 | ADR-0001, 구조 점검 2026-12-24 R-21, T-017 |
