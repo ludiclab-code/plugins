@@ -29,7 +29,7 @@ Propose one of these, with your recommendation first and one line on the effect 
 - **작업:** the code should change within the current requirements and design (a bug, a missed case, a wording fix). → a task card.
 - **문서 개정:** a requirement, acceptance criterion or spec detail should change. → `revise` first, then a task if code must follow.
 - **ADR:** a decision should change (technology, structure, a principle-level rule). → `decide` first.
-- **보류:** not now. Needs a real reason (e.g. out of the release scope, conflicts with a principle, waits for a measurement). "나중에" alone is not a reason.
+- **보류:** not now. Needs a real reason (e.g. out of the release scope, conflicts with a principle, waits for a measurement). "나중에" alone is not a reason. When it is work to do in a later phase, it also gets a backlog row (step 3).
 
 If it contradicts an absolute principle in the overview or `CLAUDE.md`, say so first; that change needs an ADR and a revised overview, not a task.
 
@@ -37,7 +37,7 @@ If it contradicts an absolute principle in the overview or `CLAUDE.md`, say so f
 
 - **작업:** write a card file in the current phase's card folder `plan/phase-N/<ID>.md` and its list line in `plan/phase-N.md` (or the next phase's if the user wants it later, or the roadmap's 미정 if that phase has no file yet) following the card rules in conventions §6 and the `plan` skill: all fields, 근거 including `FB-NNN`, observable done criterion, 바뀔 파일, 읽을 것. Small fixes may use the short card (목표, 완료 기준, 바뀔 파일). Bump the phase file's revision with a history row (이유 `FB-NNN`). Ask where it goes in the order.
 - **문서 개정 / ADR:** do not edit approved documents here. Tell the user to run `/docket:revise` or `/docket:decide` next (they will cite `FB-NNN`), and leave the feedback `열림` with the planned step in 처리 방법.
-- **보류:** write the reason in 처리 방법; set `상태: 처리됨`.
+- **보류:** write the reason in 처리 방법; set `상태: 처리됨`. If the work is still wanted later, add a row to `plan/backlog.md` (create it from `../../templates/docs/plan/backlog.md` if missing; 출처 `FB-NNN`, revision and history row) and name it in 처리 방법. Feedback that will not be done gets no row.
 
 Fill 처리 방법 (방법, 결과). Set `상태: 처리됨` when the handling is complete (card added, or deferred with a reason).
 

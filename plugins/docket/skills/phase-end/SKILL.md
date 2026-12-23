@@ -27,7 +27,7 @@ Recommend running `/docket:restructure` now (agent `docket:structure-reviewer`) 
 
 ## 3. Retrospective
 
-Ask the user for anything they want to add, then write a short retrospective (a few lines each): 잘된 것, 문제, 다음 단계에서 바꿀 것. Base it on the log of this phase (verification failures, review findings that repeated, blocked tasks, estimates that were off). For each "바꿀 것", propose where it goes (a checklist item, a change to how cards are written, a `Q-`) and apply only what the user accepts.
+Ask the user for anything they want to add, then write a short retrospective (a few lines each): 잘된 것, 문제, 다음 단계에서 바꿀 것. Base it on the log of this phase (verification failures, `확인하지 않음` lines still open, review findings that repeated, blocked tasks, estimates that were off). List the `확인하지 않음` items that still matter and propose for each a card in the next phase or a `plan/backlog.md` row. For each "바꿀 것", propose where it goes (a checklist item, a change to how cards are written, a `Q-`) and apply only what the user accepts.
 
 ## 4. Move lasting constraints
 

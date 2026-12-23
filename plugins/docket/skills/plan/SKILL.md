@@ -56,6 +56,8 @@ Old layout: a phase file that still holds card bodies (`### T-001 …`) is conve
 
 Before writing the cards, Grep the log for `단계 이후:` lines in `다음 작업에 영향` that earlier tasks left for this phase, and use them (as card content or an `앞 작업 메모` line). Say which ones you used.
 
+Read `plan/backlog.md` too, if it exists. Show the rows that fit this phase's goal or whose 다시 볼 때 has come, with a recommendation for each (넣기 / 그대로 두기), and let the user pick. A picked row becomes a card (its 출처 goes into 근거) and is removed from the backlog when the plan is approved. Work the user leaves out of this phase while planning goes into the backlog (create it from `../../templates/docs/plan/backlog.md` if missing), not only into chat. A backlog change bumps its revision with a history row (이유 `계획 — 단계 N`).
+
 Every card has all template fields:
 
 - `근거`: REQ/NFR IDs and spec sections (`spec/storage.md §3`), ADR IDs where they constrain the work.
@@ -65,6 +67,7 @@ Every card has all template fields:
 - `바뀔 파일`: concrete paths that follow the architecture's directory layout. Only these files may change during the task.
 - `읽을 것`: the minimum the implementer needs: spec sections by `§`, ADRs, review-guide only if relevant. Not whole documents when a section suffices. This list is what `next` reads, so it must be enough.
 - `바뀔 것 같은 문서`: documents the task will likely refine in scope (e.g. a spec section). A component marked `[미정] 해당 작업 때 작성` in the architecture gets its spec written in the first task that touches it; list it here.
+- `정할 것` (optional): a choice only the user can make that is better made right before the task, in the form of conventions §6. Ask what can be settled now instead of leaving it. Without one, leave the line out. In the summary (step 3), name the cards that have it.
 
 ## 3. Readiness check and approval
 
@@ -89,5 +92,5 @@ For a single card: change only its card file as asked (or split it into `a`/`b` 
 1. Check that no `{{` placeholder remains (phase file and card files) and that every `읽을 것` and `근거` reference resolves to an existing file and section.
 2. Update `docs/STATUS.md`: 단계 `개발 단계 N`, 진행 중 `없음`, 다음 작업 `<첫 작업 ID> <이름> (/docket:next)`, 미정 사항, 최근 결정.
 3. Add rows for `plan/roadmap.md` and `plan/phase-N.md` to the docs map `docs/README.md` if missing.
-4. List the files changed and propose the commit `DOC: 계획 — 단계 N` (or `DOC: 계획 개정 — <작업 ID>`) with exactly those files (the phase file, its card files, the roadmap, STATUS, the docs map). Commit only after the user says yes. Do not push.
+4. List the files changed and propose the commit `DOC: 계획 — 단계 N` (or `DOC: 계획 개정 — <작업 ID>`) with exactly those files (the phase file, its card files, the roadmap, the backlog if it changed, STATUS, the docs map). Commit only after the user says yes. Do not push.
 5. Tell the user the next step, with the clear hint (conventions §14): `/docket:next` starts the first task.

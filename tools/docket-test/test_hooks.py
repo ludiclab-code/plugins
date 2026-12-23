@@ -4,6 +4,7 @@
 """
 import json
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -374,6 +375,19 @@ class CardFiles(Base):
         self.assertIn("docs/plan/phase-1/T-007.md — 파일 이름과 카드 ID(T-008)가 다름", out)
         self.assertNotIn("T-002 —", out)
         self.assertNotIn("[머리말] docs/plan/phase-1/", out)  # 카드 파일에는 머리말이 없다
+
+    def test_open_choice_and_backlog(self):
+        """카드의 선택 필드 `정할 것`과 템플릿으로 만든 백로그는 문제로 보지 않는다."""
+        template = os.path.join(HERE, "..", "..", "plugins", "docket", "templates", "docs", "plan", "backlog.md")
+        with open(template, encoding="utf-8") as f:
+            backlog = re.sub(r"\{\{[^}]*\}\}", "T-002", f.read())
+        write(self.proj, {
+            "docs/plan/phase-1/T-002.md": card("T-002", "할 일 추가", "진행")
+            + "- 정할 것: (1) 빈 제목 — 권장: 거절 (실수 방지), 다른 안: 허용\n",
+            "docs/plan/backlog.md": backlog,
+        })
+        code, out, _ = run(["precheck", self.proj])
+        self.assertEqual(code, 0, out)
 
     def test_merged_card(self):
         """합친 카드: 없앤 ID는 `합친 작업` 줄이 있으면 정의된 것으로 보고, 카드 파일이 남아 있으면 중복."""

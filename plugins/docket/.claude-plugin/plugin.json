@@ -1,6 +1,6 @@
 {
   "name": "docket",
-  "version": "0.4.1",
+  "version": "0.5.0",
   "description": "문서 주도 개발: 착수 인터뷰 → 문서 → 작업 단위 개발 → 문서 개정. 모든 결정과 경과를 저장소 docs/에 남긴다.",
   "author": {
     "name": "ludiclab-code",
@@ -36,6 +36,12 @@
       "type": "boolean",
       "title": "작업마다 새 세션",
       "description": "/docket:next가 /clear 대신 다음 작업을 새 세션에서 시작하자고 제안할지 (데스크톱 앱)",
+      "default": false
+    },
+    "briefing": {
+      "type": "boolean",
+      "title": "작업 시작 전 브리핑",
+      "description": "/docket:next가 모든 작업에서 코드를 쓰기 전에 할 일을 보이고 답을 기다릴지 (끄면 카드에 '정할 것'이 있을 때만)",
       "default": false
     },
     "docMissingWarning": {

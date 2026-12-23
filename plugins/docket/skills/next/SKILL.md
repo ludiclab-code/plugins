@@ -14,6 +14,7 @@ Settings (user options):
 - Approval strictness: `${user_config.approvalStrictness}`
 - Suggest clearing context after a task: `${user_config.suggestClear}`
 - New session per task: `${user_config.sessionPerTask}`
+- Briefing before every task: `${user_config.briefing}`
 
 One run of this skill = one task = one commit = one log entry. Never start a second task in the same run.
 
@@ -39,7 +40,8 @@ One run of this skill = one task = one commit = one log entry. Never start a sec
    - Look for existing code that already does part of this (Grep names, similar functions). Reuse it.
    - Check that the feature fits the current structure and the architecture's dependency rules. If it only fits with a workaround (special-case branch, temporary adapter, duplicated logic), do not force it: go to "Blocking" and propose a `정리` task before this one.
 3. If the card does not say something the work needs, ask; do not guess.
-4. Replan report: before writing code, show the user a short `재계획 결과`, one line per check, each with what was looked at and what came of it. "바꿀 것 없음" is a valid result but must name what was checked (e.g. `앞 작업에서 받은 것: 메모 0건, 일지에서 T-014 언급 0건 → 바꿀 것 없음`). Checks: 앞 작업에서 받은 것, 보류된 리뷰 지적, 전제 변화 (interfaces, spec sections, ADRs the card relies on), 재사용할 코드, 구조 적합. If a check changed the card or a spec, say what changed. End it with one or two sentences on what you will do. Then continue without waiting, unless a check leads to "Blocking". The same lines go into the log entry's `재계획`.
+4. Replan report: before writing code, show the user a short `재계획 결과`, one line per check, each with what was looked at and what came of it. "바꿀 것 없음" is a valid result but must name what was checked (e.g. `앞 작업에서 받은 것: 메모 0건, 일지에서 T-014 언급 0건 → 바꿀 것 없음`). Checks: 앞 작업에서 받은 것, 보류된 리뷰 지적, 전제 변화 (interfaces, spec sections, ADRs the card relies on), 재사용할 코드, 구조 적합. If a check changed the card or a spec, say what changed. End it with one or two sentences on what you will do. Then continue without waiting, unless a check leads to "Blocking" or step 1.5 applies. The same lines go into the log entry's `재계획`.
+5. Briefing (conventions §6, 정할 것): when the card has `정할 것` with open items, or the briefing option above is `true`, do not write code yet. In the same message as the replan report, show what you will do in a few lines and each open choice with your recommendation first, the alternatives and one line on the effect of each. Drop a choice the replan already settled and say so. Then ask once and wait: with choices, for the choices (AskUserQuestion when available, so the user can answer `권장대로`); with none, "이대로 시작할까요?". An answer that changes the card's goal, done criterion or files is written to the card before coding (a change to an approved document goes to "Blocking"). Replace the card's `정할 것` line with `- 정한 것: (1) <안> …`.
 
 ## 2. Implement
 
@@ -55,7 +57,7 @@ One run of this skill = one task = one commit = one log entry. Never start a sec
 2. Record for each command: the command, exit code, key result (e.g. "12 passed"), verdict `PASS`/`FAIL`.
 3. On `FAIL`, fix and run again; the evidence is from the final run. Never claim `완료` without evidence.
 4. A manual check (screen, device, another OS) that you cannot do: ask the user to do it and give the exact steps; their reported result is the evidence, marked as reported by the user.
-5. Check each item of `완료 기준` against the evidence; name any item not shown. If the card has a mockup and the screen can be captured, look at the result beside it and name the differences (no comparison image unless the user asked). When the slow check is deferred, mark the items only it can show as `묶음 검증에서 확인`; they are not failures.
+5. Check each item of `완료 기준` against the evidence; name any item not shown. List what the change touches but this run did not cover (another OS or version, real data, a screen you could not see) with the reason: it goes into the log entry's `확인하지 않음` (conventions §8) and is named to the user in step 6.2. If the card has a mockup and the screen can be captured, look at the result beside it and name the differences (no comparison image unless the user asked). When the slow check is deferred, mark the items only it can show as `묶음 검증에서 확인`; they are not failures.
 
 ## 4. Code review (fresh context)
 
@@ -78,13 +80,13 @@ One run of this skill = one task = one commit = one log entry. Never start a sec
 3. Spec sync: specs touched in scope already have their revision and history row; check that spec and code agree.
 4. Checklist: if a review finding repeats one recorded before (Grep the log and the checklist for the same meaning), add an item to `docs/checklist.md` (create it from the template if missing) with tags and path pattern, e.g. `- [storage, src/todo/storage.py] 데이터 파일은 원자적 저장 함수로만 쓴다 (출처: T-004 R-1)`.
 5. Candidates: collect at most 3 `D-`/`A-`/`Q-` candidates that came up (a small decision made, an assumption confirmed or new, a question); the user decides on them together with the review findings in step 4.4, never in the same message as the commit question (an answer to one gets lost). Record only those the user accepts, in the documents they belong to (IDs per conventions §3). Skip this when nothing worth recording happened.
-6. Log entry: append to `log/YYYY-MM.md` (create it if missing) from the template: 한 일, 재계획 (the step 1 report lines), 검증 (evidence lines), 결정, 가정·질문, 개정한 문서 (with revision changes), 리뷰 (R-n: fixed, deferred with reasons; mark structure findings `[구조]`), 배운 것, 다음 작업에 영향 (card IDs with what was done and the range checked, `단계 이후:` lines; never a bare "없음"). No commit hash.
+6. Log entry: append to `log/YYYY-MM.md` (create it if missing) from the template: 한 일, 재계획 (the step 1 report lines), 검증 (evidence lines), 확인하지 않음 (from step 3.5, or `없음`), 결정 (with who decided, conventions §8), 가정·질문, 개정한 문서 (with revision changes), 리뷰 (R-n: fixed, deferred with reasons; mark structure findings `[구조]`), 배운 것, 다음 작업에 영향 (card IDs with what was done and the range checked, `단계 이후:` lines; never a bare "없음"). No commit hash.
 7. STATUS: 진행 중 and 다음 작업 were set in step 5.1 (by hand if the command could not run: 진행 중 `없음`, 다음 작업 = the next `대기` card on the phase file's list whose 선행 작업 are done, or `단계 N 작업 끝 → /docket:phase-end`); add this task to 최근 작업 (keep the newest 5 rows; older ones are in the log), update 막힌 것, 미정 사항, 최근 결정.
 
 ## 6. Commit and stop
 
 1. List the files in this commit: code, tests, documents changed by the task, the card file, the phase file (list line, and revision if later cards changed), STATUS, the log.
-2. Propose the message `<ID>: <요약>` (e.g. `T-012: 로그인 화면 기본 틀`), following any commit prefix rule in `CLAUDE.md`. Commit only after the user says yes. Do not push.
+2. Name in one line what was not checked, if anything. Propose the message `<ID>: <요약>` (e.g. `T-012: 로그인 화면 기본 틀`), following any commit prefix rule in `CLAUDE.md`. Commit only after the user says yes. Do not push.
 3. Stop. Do not start the next task. Then, in one or two lines:
    - if suggest-clearing is `true`: give the clear hint (conventions §14) for `/docket:next`, which reads STATUS and the next card only;
    - if new-session-per-task is `true`: instead suggest opening a new session named `<next ID> <이름>` for the next task;

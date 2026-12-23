@@ -50,7 +50,7 @@ docs/
 ├── tech-stack.md
 ├── spec/architecture.md, spec/<name>.md
 ├── decisions/README.md, decisions/NNNN-<title>.md
-├── plan/roadmap.md, plan/phase-N.md, plan/debt.md
+├── plan/roadmap.md, plan/phase-N.md, plan/debt.md, plan/backlog.md
 ├── plan/phase-N/<ID>.md 작업 카드 (카드마다 파일 하나)
 ├── log/YYYY-MM.md
 ├── checklist.md
@@ -126,6 +126,8 @@ Do not read layer 3 or 4 documents whole when a search answers the question.
 - One task = one commit = one log entry. Plan tasks in this unit from the start.
 - A task gives one result that can be checked at once, and fits in one session. Split by result, not by size: small steps that share files and the same check are one card, and an `L` card is fine when it gives one result. If a task grows a second result or no longer fits a session, split it (`a`/`b`) and revise the plan.
 - Card format: `templates/docs/plan/card.md`. Kinds: `기능` (behavior changes) and `정리` (no behavior change).
+- Open choices (정할 것): when a card leaves a choice that only the user can make (visible behavior, a trade-off, a name users see), `plan` writes it in the optional field `정할 것`, one numbered item per choice with the recommendation first: `(1) <질문> — 권장: <안> (<이유>), 다른 안: <안>`. A choice that can be settled while planning is asked then, not left in the card. `next` holds a briefing before writing code when the card has this field, or always when the `briefing` option is on: what will be done, each choice with its recommendation, then it waits for the answer. The answers go into the log entry as `D-` with who decided (§8), and the card's field is replaced by `- 정한 것: (1) <안> …`. A card without the field or with `없음` has no open choice.
+- Backlog (`plan/backlog.md`, template `templates/docs/plan/backlog.md`): features and improvements not taken into a phase yet, one row each with where it came from and when to look again. It holds no cards, and its rows get no task IDs; `plan` reads it when it plans a phase, turns the picked rows into cards and removes those rows. Structure findings go to `plan/debt.md` instead (§13).
 - Every card is its own file. A phase file holds no card bodies:
   - Phase file `plan/phase-N.md` (template `templates/docs/plan/phase.md`): header, goal and done criterion, readiness check, the card list, history. The card list under `## 작업` has one line per card, in working order: `- [T-001](phase-1/T-001.md) <이름> — <상태>`.
   - Card file `plan/phase-N/<ID>.md` in the folder named after the phase file: `# <ID> <이름>`, then the field lines. The file name is the ID. A card file has no document header: it belongs to its phase file, whose revision and history row cover any change to a card's content (a change of only the `상태` line bumps nothing, as before).
@@ -159,6 +161,8 @@ Do not read layer 3 or 4 documents whole when a search answers the question.
 Format: `templates/docs/log/entry.md`. Write it at the end of each task in `log/YYYY-MM.md` (month of the commit).
 
 - Verification evidence is required: the command run this time, exit code, result, verdict (`PASS`/`FAIL`). Without evidence the task is not `완료`. A batched task's entry holds the fast check's evidence and the line `느린 검증: 묶음 B1 대기`; the slow check's evidence goes into the batch's own entry `## 묶음 검증 <단계> B1 — YYYY-MM-DD`, which makes the tasks `완료`.
+- What was not checked is written too, in the entry's `확인하지 않음` line: each environment, input or case the done criterion or the change touches that this run did not cover, with the reason (e.g. "macOS: 기기 없음"), or `없음`. Do not present it as passed. It is for limits of the check, not a way around it: an item of the done criterion that was not shown keeps the task from `완료` (§6, §9), unless the user accepts it, and then the line says so. A deferred slow check has its own line and is not repeated here.
+- `결정` names who decided: `(사용자)` for the user's choice, `(구현 중)` for a small one made while implementing and shown to the user.
 - At the end of a task, propose at most 3 candidates for decisions (`D-`), assumptions (`A-`) or questions (`Q-`). Record only what the user accepts. Do not raise rejected ones again; skip trivial changes.
 - No commit hash. Find commits with `git log --grep T-012`.
 
@@ -261,4 +265,4 @@ Doc reviewer model: `docket:doc-reviewer` runs on `sonnet` as a trial (agent fro
 - These rules limit repetition only. Every check the card and `CLAUDE.md` name still runs at least once on the final code, and evidence (§8) is still required. The slow check of a batched card follows §6.
 - Slow commands: run checks that do not depend on each other at the same time, unless they share a device, a port, a build folder or data. Never skip a check to save time.
 - Updates: before starting, say in a sentence or two what you will do; then one line when a major part starts, the plan changes, or something slow starts (what it is).
-- Other work worth doing that you notice: list it at the end (a new card or `plan/debt.md`), and leave it alone.
+- Other work worth doing that you notice: list it at the end (a new card, `plan/backlog.md` or, for structure, `plan/debt.md`), and leave it alone.
