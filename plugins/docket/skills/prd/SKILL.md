@@ -17,7 +17,8 @@ Before starting, read `../../reference/conventions.md` (relative to this skill's
 3. The overview must be `상태: 확정`. If it is not, follow conventions §10: with the approval strictness setting (now `${user_config.approvalStrictness}`) at `경고`, warn and ask "그래도 진행할까요?"; at `막음`, stop.
 4. If a PRD already exists:
    - `상태: 초안` with `{{...}}` placeholders left: an earlier interview was cut off. Show what is filled and resume at the first unfilled section.
-   - `상태: 확정` or `검토됨`: this is a revision. Ask what to change (or use the argument), change only that, bump the revision (minor for small changes, major when requirements are added or removed), add a change-history row, and skip to step 3. Tell the user that `/docket:revise` is the usual way to change a confirmed document and that this skill will do the same.
+   - `상태: 검토됨`, or a `초안` with nothing left to fill: written but not approved yet. Make the changes the user asks for and go on at step 2.
+   - `상태: 확정`: this is a revision, the same as `/docket:revise`. Read `../revise/SKILL.md` and follow its steps 0-5 with the argument as the request (ask what to change if there is none), instead of steps 1-3 here. From this skill take how requirements are written (step 1: observable acceptance criteria, new IDs) and the interview record: the user's choices go into a new section of `docs/interview/prd.md` (conventions §15), in the same commit. STATUS keeps its 단계 and 다음 작업.
 
 ## 1. Interview
 
@@ -42,7 +43,7 @@ Open questions from the overview that this PRD answers: mark them answered in th
 
 ## 2. Wrap-up and approval
 
-1. Show a summary (conventions §15): the file link, what changed (for a revision), the REQ/NFR count, the scenario→REQ mapping, and open `Q-` items. Show the whole PRD only if the user asks.
+1. Show a summary (conventions §15): the file link, the REQ/NFR count, the scenario→REQ mapping, and open `Q-` items. Show the whole PRD only if the user asks.
 2. Before the doc reviewer, run `sh "${CLAUDE_PLUGIN_ROOT}/scripts/docket.sh" precheck` from the repository root and pass its output to the reviewer (conventions §11). If a Docket doc reviewer agent is available (`docket:doc-reviewer`), run it on the PRD and the overview in a fresh context and show its findings (conventions §11). Let the user choose what to fix; fix only those; record deferred findings with reasons as `Q-`/`D-`. If no reviewer is available, say that the review was skipped.
 3. An important open `Q-` blocks approval (conventions §10): say which one and ask the user to answer it or mark it as not blocking.
 4. Ask: "이 기획으로 확정할까요?" Only an explicit yes given after the user has seen this draft counts. A yes sent earlier is not approval: show the draft and ask again.
@@ -52,5 +53,5 @@ Open questions from the overview that this PRD answers: mark them answered in th
 1. Set `상태: 확정`, revision, today's date, `근거` (overview link and revision). Remove template guidance lines. Check that no `{{` placeholder remains; replace leftovers with content or `[미정]`.
 2. Update `docs/STATUS.md`: 단계 `기획 완료 → 다음은 기술 스택`, 진행 중 `없음`, 다음 작업 `/docket:tech-stack`, 미정 사항 (open `Q-` with links), 최근 결정 (one line with the date).
 3. Add rows for the PRD and `interview/` to the docs map `docs/README.md` if missing.
-4. List the files changed and propose the commit `DOC: 기획 — PRD 확정` (or `DOC: 기획 개정 — <요약>` for a revision) with exactly those files. Commit only after the user says yes. Do not push.
+4. List the files changed and propose the commit `DOC: 기획 — PRD 확정` with exactly those files. Commit only after the user says yes. Do not push.
 5. Tell the user the next step, with the clear hint (conventions §14): `/docket:tech-stack`.

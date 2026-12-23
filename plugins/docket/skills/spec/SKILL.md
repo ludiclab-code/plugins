@@ -16,10 +16,11 @@ Before starting, read `../../reference/conventions.md` (relative to this skill's
 2. Resolve paths from `.docket.json` `paths` (`spec`, `prd`, `techStack`, `decisions`, `reviewGuide`, `overview`), else the defaults (`docs/spec/`, `docs/prd.md`, `docs/tech-stack.md`, `docs/decisions/`, `docs/review-guide.md`, `docs/overview.md`). Read `docs/STATUS.md`, the PRD, `tech-stack.md`, the ADR index and `review-guide.md`. Open the overview and individual ADRs only when needed.
 3. `tech-stack.md` must be `상태: 확정`. If not, follow conventions §10 (approval strictness setting, now `${user_config.approvalStrictness}`; warn and ask "그래도 진행할까요?"; `막음`: stop).
 4. Where to start:
-   - With a component name as argument: architecture must be `확정`; write or revise only that component's spec (steps 3-5).
+   - With a component name as argument: architecture must be `확정`; write only that component's spec (steps 3-5), or revise it as below when it is already `확정`.
    - `spec/architecture.md` missing or an unfinished draft: start or resume at step 1.
+   - Architecture `검토됨`: go on at step 2.
    - Architecture `확정`: show which component specs exist and which are missing, and ask which to write next (recommend the one the first release needs first).
-   - Revising a confirmed document: change only what is asked, bump the revision, add a history row; if a dependency rule or an ADR-backed choice changes, that is a structural change (+1.0) and needs an ADR via the decide procedure.
+   - Revising a `확정` document (architecture or a component spec): the same as `/docket:revise`. Read `../revise/SKILL.md` and follow its steps 0-5 for what is asked, instead of steps 1-5 here. If a dependency rule or an ADR-backed choice changes, that is a structural change (+1.0) and needs an ADR via the decide procedure first; the ADR and its index row are files of this revision: same approval, same `DOC:` commit. The user's choices go into a new section of the interview record (conventions §15). STATUS keeps its 단계 and 다음 작업.
 
 ## 1. Architecture interview
 
