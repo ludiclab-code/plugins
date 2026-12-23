@@ -770,6 +770,49 @@ class CardCommand(Base):
             self.card_cmd(t, "완료")
         self.assertIn("- 다음 작업: phase-1 작업 끝 → /docket:phase-end", self.read("docs/STATUS.md"))
 
+    def test_next_after_archived_phase(self):
+        """보관된 단계의 선행 작업은 끝난 것으로 보고, 열린 단계의 끝나지 않은 선행 작업은 막는다."""
+        shutil.rmtree(os.path.join(self.proj, "docs", "plan"))
+        write(self.proj, {
+            "docs/archive/plan/phase-1.md": PHASE_HEAD + "- [T-001](phase-1/T-001.md) 뼈대 — 완료\n",
+            "docs/archive/plan/phase-1/T-001.md": card("T-001", "뼈대", "완료"),
+            "docs/plan/phase-2.md": PHASE_HEAD + "- [T-002](phase-2/T-002.md) 추가 — 대기\n"
+                                    "- [T-004](phase-2/T-004.md) 목록 — 대기\n"
+                                    "- [T-003](phase-2/T-003.md) 지우기 — 대기\n"
+                                    "- [T-005](phase-2/T-005.md) 찾기 — 대기\n",
+            "docs/plan/phase-2/T-002.md": card("T-002", "추가") + "- 선행 작업: 없음\n",
+            "docs/plan/phase-2/T-003.md": card("T-003", "지우기") + "- 선행 작업: T-001\n",
+            "docs/plan/phase-2/T-004.md": card("T-004", "목록") + "- 선행 작업: T-001, T-005\n",
+            "docs/plan/phase-2/T-005.md": card("T-005", "찾기") + "- 선행 작업: 없음\n",
+        })
+        self.assertEqual(self.card_cmd("T-002", "완료")[0], 0)
+        # T-004는 목록에서 앞이지만 열린 단계의 T-005가 남아 막힌다
+        self.assertIn("- 다음 작업: T-003 지우기 (/docket:next)", self.read("docs/STATUS.md"))
+
+    def test_next_waits_for_unlisted_open_tasks(self):
+        """card가 목록 줄로 읽지 못하는 열린 단계의 작업도 끝나지 않았으면 막는다."""
+        phase, rel = self.read("docs/plan/phase-1.md"), "docs/plan/phase-1/T-003.md"
+        spaceless = "- [T-020](phase-1/T-020.md) 정리— 대기\n"
+        for extra, state, blocked in (("- [ ] **T-020 옛 작업**\n", None, True), ("- [x] **T-020 옛 작업**\n", None, False),
+                                      ("### T-020 옛 작업\n", None, True), ("### T-020 옛 작업\n\n- 상태: 완료\n", None, False),
+                                      (spaceless, None, True), (spaceless, "대기", True), (spaceless, "완료", False)):
+            with self.subTest(extra=extra, state=state):
+                files = {"docs/plan/phase-1.md": phase + extra, rel: card("T-003", "지우기") + "- 선행 작업: T-020\n"}
+                if state:
+                    files["docs/plan/phase-1/T-020.md"] = card("T-020", "정리", state)
+                write(self.proj, files)
+                self.assertEqual(self.card_cmd("T-002", "완료")[0], 0)
+                want = "T-004 목록" if blocked else "T-003 지우기"
+                self.assertIn(f"- 다음 작업: {want} (/docket:next)", self.read("docs/STATUS.md"))
+        # 합쳐서 없어진 T-021은 남은 카드 T-004를 따른다
+        write(self.proj, {rel: card("T-003", "지우기") + "- 선행 작업: T-021\n",
+                          "docs/plan/phase-1/T-004.md": card("T-004", "목록") + "- 선행 작업: T-021\n- 합친 작업: T-021\n"})
+        # 읽을 수 없는 카드가 있어도 멈추지 않는다
+        with open(os.path.join(self.proj, "docs", "plan", "phase-1", "T-030.md"), "wb") as f:
+            f.write(b"# T-030 \xb0\xa1\n")
+        self.assertEqual(self.card_cmd("T-002", "완료")[0], 0)
+        self.assertIn("- 다음 작업: T-004 목록 (/docket:next)", self.read("docs/STATUS.md"))
+
     def test_must_revise_locks_start(self):
         status = self.read("docs/STATUS.md")
         def put(title, *lines):
@@ -814,6 +857,7 @@ def has_browser():
 class JobCommand(CardCommand):
     """docket.sh job: 특수 작업을 STATUS 진행 중 줄에 적고 지운다."""
     test_start_block_finish = test_time_spent = test_next_skips_unmet_and_phase_end = None
+    test_next_after_archived_phase = test_next_waits_for_unlisted_open_tasks = None
     test_must_revise_locks_start = test_errors = None
 
     def job(self, *args):

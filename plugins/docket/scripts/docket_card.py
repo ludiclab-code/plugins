@@ -9,8 +9,8 @@
   STATUS         `- 진행 중:` (진행·막힘이면 `<ID> (<상태>)`, 아니면 `없음`. 함께 적힌 특수 작업은 남긴다, docket_job.py),
                  `## 막힌 것` (막힘이면 `- <ID>: <이유>`, 풀리면 그 줄을 빼고 비면 `- 없음`),
                  `- 검증대기:` (검증대기 카드 목록, 묶음 표시),
-                 검증대기·완료이면 `- 다음 작업:`을 목록 순서에서 선행 작업이 끝난(완료 또는
-                 검증대기) 첫 `대기` 카드로 (없으면 묶음 검증이나 단계 끝 안내).
+                 검증대기·완료이면 `- 다음 작업:`을 목록 순서에서 선행 작업이 끝난(완료,
+                 검증대기 또는 보관된 단계의 작업) 첫 `대기` 카드로 (없으면 묶음 검증이나 단계 끝 안내).
                  최근 작업 표와 그 밖의 줄은 스킬이 쓴다.
   묶음 줄        `- 묶음 B1 (T-012, T-013): <느린 검증> — 대기`: 묶음의 카드가 모두 완료이면 완료,
                  아니면 대기 (conventions §6 묶음 검증).
@@ -102,20 +102,61 @@ def card_state(root, lay, phase, tid):
     return re.split(r"[\s(]", st, 1)[0]
 
 
+def open_tasks(root, lay, phases):
+    """열린 단계의 작업: {작업 ID: 끝났는지(완료·검증대기)}.
+
+    단계 파일의 목록 줄과 옛 형식(conventions §6: 체크박스 줄, `### ID` 절)을 먼저 모으고, 카드 파일이 있으면
+    그 상태가 이긴다. 합쳐서 없어진 ID는 남은 카드의 상태를 따른다. 상태를 알 수 없으면 끝나지 않은 것으로 본다.
+    """
+    out = {}
+    box = re.compile(r"^\s*- \[([ xX])\]\s+\**(" + lay.task_pattern + r")(?![A-Za-z0-9])")
+    head = re.compile(r"^#{2,4}\s+(" + lay.task_pattern + r")(?![A-Za-z0-9])")
+    item = re.compile(r"^- \[(" + lay.task_pattern + r")\]\(")
+    for ph in phases:
+        lines, sec = read(os.path.join(root, ph)).splitlines(), None
+        for line, code in zip(lines, in_code(lines)):
+            if code:
+                continue
+            b, h, i = box.match(line), head.match(line), item.match(line)
+            if line.startswith("#"):
+                sec = h.group(1) if h else None
+            if b:
+                out[b.group(2)] = b.group(1) != " "
+            elif h or i:
+                out.setdefault((h or i).group(1), False)
+            elif sec and re.match(r"^- 상태:\s*(완료|검증대기)", line):
+                out[sec] = True
+    for ph in phases:
+        for path in glob.glob(os.path.join(glob.escape(os.path.join(root, lay.card_dir(ph))), "*.md")):
+            tid = os.path.basename(path)[:-3]
+            if not re.fullmatch(lay.task_pattern, tid):
+                continue
+            try:
+                text = read(path)
+            except (OSError, UnicodeDecodeError):
+                out[tid] = False
+                continue
+            done = bool(re.match(r"(완료|검증대기)", card_field(text, "상태") or ""))
+            for i in [tid] + lay.task_re.findall(card_field(text, "합친 작업") or ""):
+                out[i] = done
+    return out
+
+
 def next_task(root, lay, phases):
-    """목록 순서에서 선행 작업이 모두 완료(또는 검증대기)인 첫 대기 카드. 없으면 (None, 남은 대기 수)."""
-    done, waiting = set(), []
+    """목록 순서에서 선행 작업이 모두 완료(또는 검증대기)인 첫 대기 카드. 없으면 (None, 남은 대기 수).
+
+    열린 단계 어디에도 없는 선행 작업은 보관된 단계의 것이라 끝난 것으로 본다.
+    """
+    known, waiting = open_tasks(root, lay, phases), []
     for ph in phases:
         for _, tid, name, _, _ in list_lines(root, lay, ph):
-            st = card_state(root, lay, ph, tid)
-            if st in ("완료", "검증대기"):
-                done.add(tid)
-            elif st == "대기":
+            if card_state(root, lay, ph, tid) == "대기":
                 waiting.append((ph, tid, name))
     for ph, tid, name in waiting:
-        pre = card_field(read(os.path.join(root, lay.card_dir(ph) + tid + ".md")), "선행 작업") or ""
-        need = [i for i in lay.task_re.findall(pre) if i != tid]
-        if all(i in done for i in need):
+        text = read(os.path.join(root, lay.card_dir(ph) + tid + ".md"))
+        own = [tid] + lay.task_re.findall(card_field(text, "합친 작업") or "")
+        need = [i for i in lay.task_re.findall(card_field(text, "선행 작업") or "") if i not in own]
+        if all(known.get(i, True) for i in need):
             return f"{tid} {name} (/docket:next)", len(waiting)
     return None, len(waiting)
 
