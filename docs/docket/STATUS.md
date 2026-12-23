@@ -23,6 +23,7 @@
 
 ## 고칠 문서
 
+- spec/architecture.md §스크립트·§의존 규칙: `docket_format.py`를 표에 더하고, 형식 읽기와 상태값은 이 모듈로만 하며 `docket_card.py`가 `docket_job.py`를 부르지 않는다고 적기 — ADR-0001, T-025 전에: 지금 의존 규칙은 새 모듈을 함께 쓰는 것을 허락하지 않음
 - overview.md §절대 원칙: `단계 이어서`에서는 맞는 지적을 묻지 않고 고친다는 예외를 적기 (D-011) — 구조 점검 2026-12-24 R-3, 다음 개정 때
 - spec/architecture.md §스킬·§의존 규칙: `phase-end`는 `structure-reviewer`를 부르지 않고 `/docket:restructure`를 권함, 형식을 읽는 코드가 Python 안에도 여러 벌임 — 구조 점검 2026-12-24 R-21, 다음 개정 때
 - spec/architecture.md §오류, 로깅, 보안 원칙, plan/debt.md R-5: 잘못된 설정값이면 훅은 기본값으로 읽고 알리며 명령은 위치·ID를 알 수 없을 때 멈춘다는 원칙을 더하고, 부채 R-5에서 깨진 JSON을 빼고 위치를 고치기 — T-017 R-8, 다음 개정 때
@@ -38,6 +39,7 @@
 
 ## 최근 결정
 
+- 2026-12-24: 문서 형식을 읽는 Python 코드와 상태값은 새 모듈 `docket_format.py`에만 두고, `card`와 `precheck`의 읽기 차이는 T-026에서 맞춘다 (사용자 결정, [ADR-0001](../decisions/0001-format-reading-module.md)).
 - 2026-12-24: 첫 구조 점검. 지적 21건을 단계 2의 카드 12개, 부채 5건([debt.md](../plan/debt.md)), 문서 개정 2건으로 나눔. D-011 `단계 이어서`에서 맞는 지적을 바로 고치는 지금 동작을 유지한다 (사용자 결정).
 - 2026-12-24: D-010 플러그인의 구조는 [architecture.md](../spec/architecture.md), 규칙은 `conventions.md`를 원본으로 하고 제작 계획(`plan.md`)은 보관한다 (사용자 결정).
 - 2026-12-24: Docket 도입. 저장소 전체를 프로젝트 하나로 다루고, 여러 프로젝트 저장소 지원은 두 번째 플러그인을 넣을 때 정한다 (사용자 결정).

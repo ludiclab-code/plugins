@@ -2,7 +2,8 @@
 
 채택된 결정만 한 줄씩 적는다. 대체된 ADR은 `archive/decisions/`로 옮긴다. 리비전과 이력을 두지 않는다.
 
-아직 ADR이 없다. Docket 도입 전의 결정은 [제작 계획](../archive/docket/plan.md) 2절과 11절, [STATUS.md](../docket/STATUS.md)의 최근 결정에 있다.
+Docket 도입 전의 결정은 [제작 계획](../archive/docket/plan.md) 2절과 11절, [STATUS.md](../docket/STATUS.md)의 최근 결정에 있다.
 
 | ADR | 제목 | 날짜 | 한 줄 요약 |
 | --- | --- | --- | --- |
+| [ADR-0001](0001-format-reading-module.md) | 문서 형식을 읽는 코드를 `docket_format.py` 하나에 모으기 | 2026-12-24 | 형식 읽기와 상태값은 새 모듈, 위치와 작업 ID는 `docket_paths.py`. 읽기 차이는 T-026에서 맞춤 |
