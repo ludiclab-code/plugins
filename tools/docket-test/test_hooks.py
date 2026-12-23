@@ -106,6 +106,48 @@ class BoardNext(unittest.TestCase):
         self.assertEqual(json.loads(r.stdout.decode("utf-8")), [c[2] for c in self.CASES])
 
 
+@unittest.skipUnless(shutil.which("node"), "node가 없음")
+class BoardRevise(unittest.TestCase):
+    """보드가 작업 전에 고칠 문서와 권한 명령에서 모든 형식의 작업 ID를 알아본다."""
+    P, T = "P[0-9]{3,}[a-z]?", "T-[0-9]{3,}[a-z]?"
+    LOCKS = [  # (작업 ID 정규식, 카드 ID, 고칠 문서 줄, 막는지)
+        (P, "P001", "a.md §2: 빈 값 — D-001, P001 전에: 틀어짐", True),
+        (P, "P001", "a.md §2: 빈 값 — D-001, P0012 전에: 틀어짐", False),
+        (P, "P001", "a.md §2: 빈 값 — D-001, XP001 전에: 틀어짐", False),
+        (P, "P001", "a.md §2: 빈 값 — D-001, 다음 개정 때 (P001에서 내림: 무관)", False),
+        (T, "T-014", "a.md §2: 빈 값 — D-001, T-014 전에: 틀어짐", True),
+        (T, "T-014", "a.md §2: 빈 값 — D-001, T-0141 전에: 틀어짐", False),
+        (T, "T-014", "a.md §2: 빈 값 — D-001, T-014a 전에: 틀어짐", False),
+    ]
+    ADVISED = [  # (작업 ID 정규식, 답, 추천 명령)
+        (P, "다음은 `/docket:next P001`입니다.", ["/docket:next P001"]),
+        (P, "`/docket:verify B1` 뒤에 `/docket:revise 고칠 문서`", ["/docket:verify B1", "/docket:revise 고칠 문서"]),
+        (T, "`/docket:next T-014`로 이어 가세요.", ["/docket:next T-014"]),
+        ("", "`/docket:next T-014`로 이어 가세요.", ["/docket:next T-014"]),
+        (T, "`/docket:next`로 시작하세요.", ["/docket:next"]),
+        (".*", "/docket:next P001; rm x", []),  # 느슨한 정규식이 답의 글을 명령에 붙이지 못하게
+    ]
+
+    def test_ids(self):
+        with open(os.path.join(HERE, "..", "..", "plugins", "docket", "board", "index.html"), encoding="utf-8") as f:
+            page = f.read()
+
+        def cut(a, b):
+            i = page.index(a)
+            return page[i:page.index(b, i)] + "\n"
+        code = "let P;\n" + cut("const field =", "const kind =") + cut("const live =", "\n") + cut("function nextOf(p)", "\n")
+        code += cut("function redo(p)", "const locks =") + cut("const ADV =", "const RUNS =")
+        code += """const locked = ([id, tid, line]) => { const cards = [{id: tid, state: "대기", fields: []}];
+              const r = redo({status: {next: tid + " 가", sec: {"고칠 문서": ["- " + line]}}, L: {id}, cur: {cards}, phases: [{cards}]}); return [r.must(tid).length > 0, r.at?.id === tid]; };
+            console.log(JSON.stringify([%s.map(locked), %s.map(([id, text]) => advised(text, id).map(x => x[1]))]));""" % (
+            json.dumps([c[:3] for c in self.LOCKS]), json.dumps([c[:2] for c in self.ADVISED]))
+        r = subprocess.run(["node", "-"], input=code.encode("utf-8"), capture_output=True, timeout=30)
+        self.assertEqual(r.returncode, 0, r.stderr.decode("utf-8", "replace"))
+        locks, advised = json.loads(r.stdout.decode("utf-8"))
+        self.assertEqual(locks, [[c[3], c[3]] for c in self.LOCKS])
+        self.assertEqual(advised, [c[2] for c in self.ADVISED])
+
+
 class BoardSteps(unittest.TestCase):
     """작업 현황 카드의 단계와 최근 한 일. 대화 기록의 확실한 신호로만 넘어간다."""
 
