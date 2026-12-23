@@ -1,0 +1,11 @@
+{
+  "docket": "1",
+  "paths": {
+    "overview": "docs/docket/overview.md",
+    "status": "docs/docket/STATUS.md",
+    "log": "docs/docket/log/",
+    "records": ["docs/docket/README.md", "docs/docket/mac-check.md"]
+  },
+  "taskPrefix": "T-",
+  "limits": { "docLines": 300, "changelogRows": 5, "structureReviewEvery": 8, "pendingVerify": 5 }
+}
