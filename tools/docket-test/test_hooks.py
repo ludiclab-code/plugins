@@ -204,6 +204,13 @@ class Launcher(Base):
         self.assertEqual(r.stdout.strip(), b"3")
 
 
+def roadmap(*rows):
+    """단계 목록 (conventions §6). rows: (단계, 파일 링크 또는 '없음', 상태)"""
+    return ("# 로드맵\n\n- 리비전: 1.0   - 상태: 확정\n\n## 단계\n\n| 단계 | 목표 | 완료 기준 | 계획 | 상태 |\n| --- | --- | --- | --- | --- |\n"
+            + "".join(f"| {n} | 이름 {n}: 목표 | 된다 | {link if link == '없음' else f'[{link}]({link})'} | {st} |\n" for n, link, st in rows)
+            + "\n## 변경 이력 (최근 5줄)\n")
+
+
 class Precheck(Base):
     def test_clean_and_broken(self):
         with open(os.path.join(self.proj, "docs", "STATUS.md"), "w", encoding="utf-8") as f:
@@ -252,6 +259,7 @@ class Adopted(Base):
                 "- [P2-08](phase2/P2-08.md) 새 카드 — 대기\n\n"
                 "다음: P2-07a, TRK-01, REQ-001, ADR-0001\n"
             ),
+            "docs/tasks/roadmap.md": roadmap(("2", "phase2.md", "진행"), ("현장", "phase-track.md", "보류 (차가 있을 때)")),
             "docs/tasks/phase2/P2-08.md": "# P2-08 새 카드\n\n- 상태: 대기\n- 목표: 한다\n- 완료 기준: 된다\n- 바뀔 파일: `a.c`\n",
             "docs/tasks/phase-track.md": "# 현장\n\n- 리비전: 1.0   - 상태: 초안\n\n- [ ] **TRK-01 현장 확인**\n",
             "docs/tasks/phase2-done.md": "끝난 일 기록 (머리말 없음)\n" + "줄\n" * 400 + "P2-01 옛 작업\n",
@@ -317,6 +325,72 @@ def card(tid, name, state="대기"):
 PHASE_HEAD = "# 단계 1\n\n- 리비전: 1.0   - 상태: 확정\n\n## 작업\n\n"
 
 
+class Relocate(Adopted):
+    """단계 문서를 표준 위치(docs/plan/)로 옮기기 (conventions §2, adopt)."""
+
+    def setUp(self):
+        super().setUp()
+        write(self.proj, {
+            "docs/archive/tasks/phase1.md": PHASE_HEAD + "- [P1-01](phase1/P1-01.md) 준비 — 완료, [일지](../../log/2026-12.md)\n",
+            "docs/archive/tasks/phase1/P1-01.md": card("P1-01", "준비", "완료") + "- 근거: [요구](../../../prd/prd.md)\n",
+            "docs/tasks/debt.md": "# 구조 부채\n\n- 리비전: 1.0   - 상태: 확정\n\n[단계 2](phase2.md#작업)\n",
+            "docs/tasks/checklist.md": "# 점검표\n\n- 리비전: 1.0   - 상태: 확정\n\n[부채](debt.md)\n",
+            "docs/log/2026-12.md": "# 2026-12\n\n`docs/tasks/phase2.md` [단계](../tasks/phase2.md)\n",
+            "docs/README.md": "# 문서 지도\n\n- 리비전: 1.1   - 상태: 확정\n\n[단계](tasks/) `tasks/phase2.md` `phase2/P2-08.md` 옛 `tasks/phase1.md` `src/phase2.md` `docs/tasks/checklist.md` `[x](tasks/phase2.md)`\n\n| 1.1 | 2026-12-02 | `phase2.md` 추가 |\n",
+            "CLAUDE.md": "단계 `docs/tasks/phase2.md`, [카드](docs/tasks/phase2/P2-08.md)\n",
+            "tool.sh": "cat docs/tasks/phase2.md\n",
+        })
+        git(self.proj, "init", "-q")
+        git(self.proj, "add", "-A")
+        git(self.proj, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "x")
+
+    # 물려받은 시험은 Adopted에서 이미 돈다
+    test_precheck_clean = test_precheck_finds_undefined_and_duplicate = test_doc_missing_with_pattern = None
+
+    def text(self, rel):
+        with open(os.path.join(self.proj, *rel.split("/")), encoding="utf-8") as f:
+            return f.read()
+
+    def test_dry_run_changes_nothing(self):
+        code, out, err = run(["relocate", self.proj])
+        self.assertEqual(code, 0, out + err)
+        self.assertIn("docs/tasks/phase2.md → docs/plan/phase-2.md", out)
+        self.assertIn("docs/tasks/checklist.md", out)
+        self.assertIn("tool.sh:1", out)
+        st = subprocess.run(["git", "-C", self.proj, "status", "--porcelain"], capture_output=True).stdout
+        self.assertEqual(st, b"")
+
+    def test_apply(self):
+        code, out, err = run(["relocate", self.proj, "--apply"])
+        self.assertEqual(code, 0, out + err)
+        self.assertIn("[P2-08](phase-2/P2-08.md)", self.text("docs/plan/phase-2.md"))
+        self.assertIn("(../../../prd/prd.md)", self.text("docs/archive/plan/phase-1/P1-01.md"))
+        self.assertIn("(phase-2.md#작업)", self.text("docs/plan/debt.md"))
+        self.assertIn("(../plan/debt.md)", self.text("docs/tasks/checklist.md"))
+        self.assertIn("`docs/tasks/phase2.md` [단계](../plan/phase-2.md)", self.text("docs/log/2026-12.md"))  # 일지의 글은 그대로
+        doc = self.text("docs/README.md")
+        self.assertIn("[단계](plan/) `plan/phase-2.md` `phase-2/P2-08.md` 옛 `archive/plan/phase-1.md` `src/phase2.md` `docs/tasks/checklist.md`", doc)
+        self.assertIn("| `phase2.md` 추가 |", doc)  # 변경 이력 줄은 그대로
+        self.assertEqual(self.text("CLAUDE.md"), "단계 `docs/plan/phase-2.md`, [카드](docs/plan/phase-2/P2-08.md)\n")
+        self.assertEqual(self.text("tool.sh"), "cat docs/tasks/phase2.md\n")
+        paths = json.loads(self.text("docs/.docket.json"))["paths"]
+        self.assertNotIn("plan", paths)
+        self.assertNotIn("phases", paths)
+        self.assertEqual(paths["records"], ["docs/archive/plan/phase-2-done.md", "docs/research/"])
+        self.assertTrue(os.path.isfile(os.path.join(self.proj, "docs", "archive", "plan", "phase-2-done.md")))
+        self.assertNotIn("깨진 링크", run(["precheck", self.proj])[1])
+        code, out, _ = run(["relocate", self.proj])
+        self.assertEqual((code, "옮길 것이 없습니다" in out), (0, True), out)
+
+    def test_blocked(self):
+        write(self.proj, {"docs/tasks/phase2/P2-08.md": card("P2-08", "새 카드", "진행")})
+        code, out, _ = run(["relocate", self.proj, "--apply"])
+        self.assertEqual(code, 1)
+        self.assertIn("커밋하지 않은 변경 1개", out)
+        self.assertIn("진행 중인 작업 P2-08", out)
+        self.assertTrue(os.path.isfile(os.path.join(self.proj, "docs", "tasks", "phase2.md")))
+
+
 class DefaultPattern(Base):
     def test_split_task_id(self):
         write(self.proj, {
@@ -344,6 +418,7 @@ class CardFiles(Base):
             "docs/plan/phase-1/T-001.md": card("T-001", "뼈대", "완료"),
             "docs/plan/phase-1/T-002.md": card("T-002", "할 일 추가", "진행") + "- 다시 볼 것: 스펙 바뀜 (DOC 2026-12-14)\n",
             "docs/plan/phase-1/T-003.md": card("T-003", "지우기", "막힘(스펙 미정)"),
+            "docs/plan/roadmap.md": roadmap(("0", "../archive/plan/phase-0.md", "완료"), ("1", "phase-1.md", "진행"), ("2", "없음", "대기")),
             # 보관된 단계 0: 카드 파일 제목이 정의, 목록 줄은 참조
             "docs/archive/plan/phase-0.md": PHASE_HEAD + "- [T-000](phase-0/T-000.md) 준비 — 완료, [일지](../../log/2026-12.md)\n",
             "docs/archive/plan/phase-0/T-000.md": card("T-000", "준비", "완료"),
@@ -354,6 +429,28 @@ class CardFiles(Base):
     def test_clean(self):
         code, out, _ = run(["precheck", self.proj])
         self.assertEqual(code, 0, out)
+
+    def test_phase_list(self):
+        def lines():
+            return [x for x in run(["precheck", self.proj])[1].splitlines() if x.startswith("- [단계 목록]")]
+        self.assertEqual(lines(), [])
+        write(self.proj, {  # 줄이 없는 단계 두 개(보관한 것 하나)
+            "docs/plan/phase-boot.md": PHASE_HEAD,
+            "docs/plan/roadmap.md": roadmap(("1", "phase-1.md", "진행 중"), ("3", "없음", "보류 (결정 뒤)")),
+        })
+        out = "\n".join(lines())
+        self.assertEqual(len(lines()), 2, out)
+        self.assertIn("docs/archive/plan/phase-0.md의 줄이 없음", out)
+        self.assertIn("docs/plan/phase-boot.md의 줄이 없음", out)
+        write(self.proj, {  # 시작을 정하지 않은 단계 파일은 백로그에서 연결하면 된다
+            "docs/plan/roadmap.md": roadmap(("0", "../archive/plan/phase-0.md", "완료"), ("1", "phase-1.md", "시작")),
+            "docs/plan/backlog.md": "# 백로그\n\n- 리비전: 1.0   - 상태: 확정\n\n| [부팅](phase-boot.md) | 화면 |\n",
+        })
+        self.assertEqual(len(lines()), 1)
+        self.assertIn("단계 1의 상태 값 '시작'", lines()[0])
+        os.remove(os.path.join(self.proj, "docs", "plan", "roadmap.md"))
+        self.assertEqual(len(lines()), 1)
+        self.assertIn("/docket:adopt", lines()[0])
 
     def test_mismatches(self):
         write(self.proj, {
@@ -449,6 +546,7 @@ class CardCommand(Base):
     def setUp(self):
         super().setUp()
         write(self.proj, {
+            "docs/plan/roadmap.md": roadmap(("1", "phase-1.md", "진행")),
             "docs/plan/phase-1.md": PHASE_HEAD + "- [T-001](phase-1/T-001.md) 뼈대 — 완료\n"
                                     "- [T-002](phase-1/T-002.md) 할 일 — 추가 — 대기\n"
                                     "- [T-003](phase-1/T-003.md) 지우기 — 대기\n"
@@ -565,6 +663,7 @@ class Batches(Base):
     def setUp(self):
         super().setUp()
         write(self.proj, {
+            "docs/plan/roadmap.md": roadmap(("1", "phase-1.md", "진행")),
             "docs/plan/phase-1.md": PHASE_HEAD + "- [T-001](phase-1/T-001.md) 뼈대 — 완료\n"
                                     "- [T-002](phase-1/T-002.md) 표시 — 대기\n"
                                     "- [T-003](phase-1/T-003.md) 단위 — 대기\n"

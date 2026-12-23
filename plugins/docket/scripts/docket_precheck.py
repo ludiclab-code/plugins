@@ -7,9 +7,11 @@
 중복 ID와 정의가 없는 ID 참조(REQ/NFR, 작업 카드, ADR 번호, FB 번호. Q/D/A는 쓰인
 문서 안에 적는 형식이라 보지 않음), 작업 카드(카드 파일의 필드, 단계 파일 목록과
 카드 파일이 한 장씩 맞는지, 목록과 카드의 상태가 같은지, 단계 파일 안에 남은 옛 카드 본문,
+단계 목록(roadmap.md가 있는지, 단계 파일마다 줄이 있는지, 상태 값),
 묶음 검증 줄 `- 묶음 B1 (T-012, T-013): <느린 검증> — 대기`의 형식·카드·위치·상태).
 종료 코드 0 = 문제 없음, 1 = 문제 있음, 2 = Docket 저장소가 아님. 표준 라이브러리만 쓴다.
 """
+import fnmatch
 import os
 import re
 import sys
@@ -26,6 +28,7 @@ SHORT_CARD_FIELDS = ["상태", "목표", "완료 기준", "바뀔 파일"]
 CARD_STATES = {"대기", "진행", "검증대기", "완료"}
 LIST_STATES = {"대기", "진행", "검증대기", "완료", "막힘"}
 BATCH_STATES = {"대기", "완료"}
+PHASE_STATES = {"대기", "진행", "보류", "완료"}
 
 LINK = re.compile(r"\[[^\]]*\]\(([^)\s]+)\)")
 
@@ -236,6 +239,39 @@ class Check:
             self.add("작업 카드", where, "; ".join(probs))
         return st
 
+    def phase_list(self):
+        """단계 목록 (conventions §6): 계획 폴더의 roadmap.md 표 하나에 모든 단계를 적는다."""
+        plan, arc = self.lay.dir_of("plan"), self.lay.dir_of("archive")
+        road = plan + "roadmap.md"
+        names = [os.path.basename(g) for g in self.lay.phases]
+        phases = [p for p in self.docs if self.kind_of(p) == "phase" or (
+            p.startswith(arc) and not self.lay.is_record(p) and any(fnmatch.fnmatchcase(os.path.basename(p), n) for n in names))]
+        if road not in self.docs:
+            if phases:
+                self.add("단계 목록", road, "단계 목록이 없음 (/docket:adopt로 만들 것)")
+            return
+        linked = set()
+        for path in (road, plan + "backlog.md"):  # 시작을 정하지 않은 단계 파일은 백로그에서 연결한다
+            for t in LINK.findall(strip_code(self.docs.get(path, ""))):
+                linked.add(os.path.normpath(os.path.join(os.path.dirname(path), t.split("#")[0])).replace("\\", "/"))
+        for p in sorted(phases):
+            if p not in linked:
+                self.add("단계 목록", road, f"{p}의 줄이 없음")
+        part = re.search(r"^## 단계[ \t]*$(.*?)(?=^## |\Z)", strip_code(self.docs[road]), flags=re.S | re.M)
+        rows = [r for r in (part.group(1).splitlines() if part else []) if r.startswith("|")]
+        if len(rows) < 3:
+            self.add("단계 목록", road, "'## 단계' 표가 없거나 비어 있음")
+            return
+        cells = [[c.strip() for c in re.split(r"(?<!\\)\|", r)[1:-1]] for r in rows]
+        if "상태" not in cells[0]:
+            self.add("단계 목록", road, "'상태' 칸이 없음")
+            return
+        at = cells[0].index("상태")
+        for c in cells[2:]:
+            st = re.split(r"[\s(]", c[at], maxsplit=1)[0] if len(c) > at else ""
+            if st not in PHASE_STATES:
+                self.add("단계 목록", road, f"단계 {c[0] if c else ''}의 상태 값 '{st}' (대기/진행/보류/완료)")
+
     def cards(self):
         """카드 파일 배치 (conventions §6): 단계 파일에는 목록만, 카드 본문은 phase-N/<ID>.md."""
         tp = self.lay.task_pattern
@@ -334,10 +370,11 @@ class Check:
         self.lines()
         self.links()
         self.ids()
+        self.phase_list()
         self.cards()
         total = sum(len(v) for v in self.problems.values())
         print(f"Docket 문서 사전 점검: 문서 {len(self.docs)}개, 링크 {self.links_checked}개 검사, 문제 {total}개")
-        order = ["머리말", "자리표시", "링크", "길이", "중복 ID", "정의 없는 ID", "작업 카드"]
+        order = ["머리말", "자리표시", "링크", "길이", "중복 ID", "정의 없는 ID", "단계 목록", "작업 카드"]
         for k in order:
             for line in self.problems.get(k, []):
                 print(f"- [{k}] {line}")

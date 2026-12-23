@@ -18,7 +18,7 @@ Before starting, read `../../reference/conventions.md` (relative to this skill's
 4. Consistency check before planning: if a confirmed document cites an ADR whose status is `대체됨`, or the ADR index lists an ADR that a confirmed spec contradicts, the documents are out of date. List them and recommend `/docket:revise` first; treat it like an unapproved stage (conventions §10). Planning on stale specs produces wrong cards.
 5. If a task is `진행` in STATUS, say so; planning does not touch that card unless the user asks.
 6. What to do:
-   - No `plan/roadmap.md`: write the roadmap, then phase 1 (steps 1-3).
+   - No `plan/roadmap.md`: write the roadmap, then phase 1 (steps 1-3). If phase files already exist (an adopted project), recommend `/docket:adopt` first: it builds the phase list from them (conventions §6, Phase list).
    - Roadmap exists and the current phase has no phase file, or only a `상태: 초안` file that `phase-end` or `restructure` started (sections `## 넘겨받은 작업 (단계 N)`, `## 구조 점검 작업 (YYYY-MM-DD)`), or the user names a phase: plan that phase (steps 2-3).
    - A task ID as argument: revise that card only (step 4).
    - The current phase still has open cards and no argument: show its progress and ask what to change; do not plan the next phase before `phase-end`.
@@ -28,7 +28,7 @@ Before starting, read `../../reference/conventions.md` (relative to this skill's
 
 Propose phases from the PRD's release scope and the architecture. Each phase has one goal and an observable done criterion (what a user or program can see when the phase is done). Phase 1 is the smallest end-to-end slice that runs; first-release REQs are covered by the end of the planned phases. Usually 2-4 phases; do not detail later phases now, only goal and done criterion.
 
-Show the proposed phases as one draft and ask what to change (conventions §15), with your recommendation and one line on the effect of each alternative split. Save `plan/roadmap.md` from the template, `상태: 초안`.
+Show the proposed phases as one draft and ask what to change (conventions §15), with your recommendation and one line on the effect of each alternative split. Save `plan/roadmap.md` from the template, `상태: 초안`, every phase row `대기` (conventions §6, Phase list). A phase the user adds later gets its row here before its phase file is written.
 
 ## 2. Phase cards
 
@@ -79,7 +79,7 @@ Every card has all template fields:
    Untrue items are shown to the user with a proposed fix, not ticked.
 2. Show a summary (conventions §15): the file links, the phases in one line each (if the roadmap is new), the cards as a compact list (ID, 이름, 크기, 선행 작업) with the batch lines in place, readiness items that are not true, and open `Q-` items. Show full cards only if the user asks.
 3. Before the doc reviewer, run `sh "${CLAUDE_PLUGIN_ROOT}/scripts/docket.sh" precheck` from the repository root and pass its output to the reviewer (conventions §11). If a Docket doc reviewer agent is available (`docket:doc-reviewer`), run it on the plan files with the PRD and architecture in a fresh context and show its findings (conventions §11). The user chooses what to fix; record deferred findings with reasons. If none is available, say that the review was skipped.
-4. Ask: "이 계획으로 확정할까요?" Only an explicit yes given after the user has seen this draft counts. Then set roadmap and phase file to `상태: 확정` with revision, date and `근거`.
+4. Ask: "이 계획으로 확정할까요?" Only an explicit yes given after the user has seen this draft counts. Then set roadmap and phase file to `상태: 확정` with revision, date and `근거`, and in the roadmap's row of this phase set 계획 to the link and 상태 to `진행`.
 
 ## 4. Revising a card
 
