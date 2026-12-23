@@ -57,6 +57,34 @@ class BoardVersion(unittest.TestCase):
         self.assertEqual(shown, [version], "보드에 표시하는 버전도 plugin.json과 함께 올려야 함")
 
 
+@unittest.skipUnless(shutil.which("node"), "node가 없음")
+class BoardPicks(unittest.TestCase):
+    """글로 묻는 질문에서 보드가 만드는 답 버튼. index.html의 함수를 그대로 돌린다."""
+    TABLE = ("## 흐름\n\n1. 만든다\n2. 저장한다\n3. 보낸다\n\n## 정해 주세요\n\n| 안 | 방식 | 영향 |\n| --- | --- | --- |\n"
+             "| **가 (권장)** | **앱에서** 받음 | 하나라 쉬움 |\n| **나** | 통째로 받음 | 덜 만듦 |\n\n")
+    CASES = [
+        (TABLE + "백업은 어느 안으로 할까요?", ["가안으로 해 주세요.", "나안으로 해 주세요."]),
+        (TABLE + "가안으로 할까요? 고칠 곳이 있으면 알려 주세요.", ["가안으로 해 주세요.", "나안으로 해 주세요."]),
+        ("- **A. 크게**: 쉬움\n- **B. 작게** (추천): 빠름\n\n어느 쪽으로 할까요?", ["A안으로 해 주세요.", "B안으로 해 주세요."]),
+        ("1. 지금 고침\n2. 나중에\n\n어느 쪽으로 할까요?", ["1번으로 해 주세요.", "2번으로 해 주세요."]),
+        ("## 흐름\n\n1. 만든다\n2. 저장한다\n\n## 질문\n\n어디에 둘까요?", []),
+        ("| # | 정도 |\n| --- | --- |\n| 1 | 높음 |\n| 2 | 낮음 |\n\n어떤 항목을 고칠까요?", []),
+        ("고칠 곳이 있나요, 아니면 이대로 할까요?", []),
+        ("이대로 커밋할까요?", ["네, 그렇게 해 주세요.", "아니요, 하지 마세요."]),
+    ]
+
+    def test_answers(self):
+        with open(os.path.join(HERE, "..", "..", "plugins", "docket", "board", "index.html"), encoding="utf-8") as f:
+            page = f.read()
+        code = page[page.index("const asked1 ="):page.index("function form(v)")]
+        code += "\nconsole.log(JSON.stringify(%s.map(t => picks(t, '').map(x => x[1]))));" % json.dumps([c[0] for c in self.CASES])
+        r = subprocess.run(["node", "-"], input=code.encode("utf-8"), capture_output=True, timeout=30)
+        self.assertEqual(r.returncode, 0, r.stderr.decode("utf-8", "replace"))
+        for (text, want), got in zip(self.CASES, json.loads(r.stdout.decode("utf-8"))):
+            with self.subTest(text[-40:]):
+                self.assertEqual(got, want)
+
+
 class NotDocket(Base):
     def test_all_hooks_silent(self):
         for name, data in [("session-start", {}),

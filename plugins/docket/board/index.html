@@ -182,7 +182,7 @@ dl div{padding:11px 16px;border-top:1px solid var(--line)}dl div:first-child{bor
 <script>
 {
 const $ = i => document.getElementById(i);
-const VERSION = "0.8.0"; // plugin.json의 version과 같아야 한다 (test_hooks.py가 확인)
+const VERSION = "0.8.1"; // plugin.json의 version과 같아야 한다 (test_hooks.py가 확인)
 document.title = `Docket 보드 ${VERSION}`;
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";");
 const store = {get(k, d) { try { return JSON.parse(localStorage.getItem("docket." + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem("docket." + k, JSON.stringify(v)); } catch {} }};
@@ -683,12 +683,20 @@ function advised(text) { // 답의 끝부분에서 권한 다음 명령. 뒤에 
   for (const x of tail.matchAll(/\/docket:([a-z-]+)(?:\s+(고칠 문서|[A-Z][A-Z0-9]*-[A-Za-z0-9]+(?![A-Za-z0-9-])|B\d+(?!\w)))?/g)) if (ADV[x[1]]) { const c = `/docket:${x[1]}${x[2] ? " " + x[2] : ""}`; m.set(c, `${ADV[x[1]]}${x[2] && x[2] !== "고칠 문서" ? ` (${x[2]})` : ""}`); }
   return [...m].map(([c, n]) => [n, c]).slice(0, 4);
 }
+const RUNS = ["가나다라마바사", "ABCDEFG", "①②③④⑤⑥⑦", "1234567"];
+function options(text) { // 질문이 든 마지막 절에서 고를 것을 찾는다. 표나 목록의 가·나, A·B, ①·②가 먼저고 숫자 목록은 그다음. 다른 절의 번호 목록은 설명이고 표의 숫자는 지적 번호라 선택지가 아니다
+  const ls = text.replace(/```[\s\S]*?```/g, "").split(/^#{1,6}\s.*$/m).at(-1).split("\n").map(plain).filter(Boolean);
+  for (const run of RUNS) { const o = []; for (const x of ls) { const m = x.match(/^(?:[-•]\s+|\|\s*)?(.)안?(\s*\((?:권장|추천)\))?\s*(?:[.):|]|(?<=[①-⑦])\s)\s*(\S.*)$/), i = m ? run.indexOf(m[1]) : -1; if (i < 0 || i && i !== o.length || /^\|\s*\d/.test(x)) continue; if (!i) o.length = 0;
+      o.push({k: m[1], t: m[3].split(/\s*\|/)[0].replace(/[:：]\s*$/, "").trim() + (m[2] && !/권장|추천/.test(m[3].split("|")[0]) ? " (권장)" : ""), say: `${m[1]}${/[가-힣A-Z]/.test(m[1]) ? "안" : "번"}으로 해 주세요.`}); }
+    if (o.length > 1) return o; }
+  return [];
+}
 function picks(text, hint) { // 글로 묻는 질문의 답. 뜻이 하나로 정해지는 것만 단추로 만들고, 나머지는 직접 쓰게 둔다
-  const ls = text.split("\n").map(plain).filter(Boolean), l = asked1(text), qs = l.split(/(?<=[.!?？])\s+/).filter(x => /[?？]["'”’)]*$/.test(x)), q = (qs.pop() || "").replace(/["'”’)]*$/, ""), out = [];
+  const l = asked1(text), qs = l.split(/(?<=[.!?？])\s+/).filter(x => /[?？]["'”’)]*$/.test(x)), q = (qs.pop() || "").replace(/["'”’)]*$/, ""), out = [];
   const two = q.replace(/[?？]$/, "").split(/(?<=까요),?\s*(?:아니면\s+)?/).filter(Boolean), wh = /어느|어떤|어떻게|무엇|무슨|뭐|뭘|언제|누가|누구|어디|왜 |몇 /.test(q), pick = wh || /아니면|또는|[가-힣\d] ?중(에| |$)/.test(q);
   if (two.length === 2 && !qs.length && !wh && two.every(c => /까요$/.test(c))) for (const c of two) out.push(/할까요$/.test(c) ? c.replace(/할까요$/, "해 주세요.") : `"${c}" 쪽으로 해 주세요.`);
-  else if (pick) { const o = []; for (const x of ls.slice(-24)) { const m = x.match(/^(?:- )?(\d)[.)]\s+(\S.*)$/); if (m && +m[1] === 1) o.length = 0; if (m && +m[1] === o.length + 1) o.push(m[2]); } if (o.length > 1) o.forEach((x, i) => out.push([`${i + 1}. ${x.length > 60 ? x.slice(0, 60) + "…" : x}`, `${i + 1}번으로 해 주세요.`])); }
-  else if (q && !qs.length && two.length === 1) { if (/맞(나요|을까요|습니까|죠)[?？]$/.test(q)) out.push("네, 맞습니다.", "아니요, 다릅니다."); else if (/(까요|래요|(되|괜찮)나요)[?？]$/.test(q)) out.push(/권장/.test(q) ? "네, 권장대로 해 주세요." : "네, 그렇게 해 주세요.", "아니요, 하지 마세요."); }
+  else if (!qs.length && (wh || / ?중(에| |$)/.test(q)) || /^(?:그럼\s+|그러면\s+)?([가-사A-G①-⑦])안?으?로 할까요[?？]?$/.test(q) && !qs.length && options(text).some(x => q.includes(x.k))) for (const x of options(text)) out.push([`${x.k}. ${x.t.length > 60 ? x.t.slice(0, 60) + "…" : x.t}`, x.say]);
+  else if (q && !pick && !qs.length && two.length === 1) { if (/맞(나요|을까요|습니까|죠)[?？]$/.test(q)) out.push("네, 맞습니다.", "아니요, 다릅니다."); else if (/(까요|래요|(되|괜찮)나요)[?？]$/.test(q)) out.push(/권장/.test(q) ? "네, 권장대로 해 주세요." : "네, 그렇게 해 주세요.", "아니요, 하지 마세요."); }
   const all = out.map(x => Array.isArray(x) ? x : [x, x]); if (hint && hint.length < 200 && !/^(Try|Press|Use) /.test(hint) && !hint.startsWith("/") && !all.some(x => x[1] === hint)) all.push([`추천: ${hint}`, hint]); return all;
 }
 function form(v) { // Claude Code의 질문 창(질문 1~4개, 여러 개 고르기, 직접 쓰기)을 읽는다. 아는 모양이 아니면 null이고, 그때는 화면을 그대로 보인다
