@@ -1,6 +1,0 @@
-# adopt: 이미 진행 중인 프로젝트(make_adopt_fixture.py)에 LD를 적용한다.
-/ld:adopt
-@until 적용할까요 @send 추천대로 해 줘. 개요도 만들어 줘. ADR 상태 '승인됨'은 '채택'으로 바꿔 줘.
-@until 확정할까요 @send 추천대로 해 줘. 프로젝트 스킬 prd, implement와 에이전트 code-reviewer는 규칙을 옮긴 뒤 지워 줘. build 스킬, researcher, 훅은 유지해 줘. 리뷰 지적은 추천대로 고쳐 줘.
-@until 커밋할까요 @send 좋아, 확정해. CLAUDE.md에 LD 안내도 넣어 줘.
-좋아, 커밋해 줘.

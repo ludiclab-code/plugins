@@ -1,6 +1,0 @@
-{
-  "ld": "1",
-  "paths": {},
-  "taskPrefix": "T-",
-  "limits": { "docLines": 300, "changelogRows": 5, "structureReviewEvery": 8, "pendingVerify": 5 }
-}

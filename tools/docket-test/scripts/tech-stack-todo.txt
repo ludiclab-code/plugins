@@ -1,0 +1,6 @@
+# tech-stack 시험: prd 다음에 이어서
+/docket:tech-stack
+Python으로 하자. 내 PC에 이미 설치되어 있어.
+@until 확정할까요 @send 추천대로 좋아.
+네, 이 기술 스택으로 확정해.
+네, 커밋해.

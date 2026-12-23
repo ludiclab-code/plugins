@@ -1,0 +1,63 @@
+#!/bin/sh
+# Docket 실행기: Python 3을 찾아 이 폴더의 스크립트를 돌린다 (표준 라이브러리만 씀).
+#   sh docket.sh hook <session-start|guard-secrets|doc-missing>   훅 (docs/.docket.json이 없는 폴더에서는 아무것도 안 함)
+#   sh docket.sh precheck [저장소 폴더]                            문서 사전 점검
+#   sh docket.sh card <작업 ID> <상태> [막힘 이유] [--root 폴더]    카드·목록·묶음 줄·STATUS 상태를 함께 바꿈 (대기|진행|검증대기|완료|막힘)
+#   sh docket.sh shot <시안.html> [출력.png] [--size WxH]           시안 이미지 (compare로 전후 비교 이미지)
+# 실행기는 python3 → python → py -3 순서로 찾고, 실제로 Python 3이 도는지 확인한다
+# (Windows의 Microsoft Store 안내용 가짜 python3/python은 여기서 걸러진다).
+here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+mode=$1
+[ $# -gt 0 ] && shift
+
+if [ "$mode" = hook ]; then
+  root=${CLAUDE_PROJECT_DIR:-$PWD}
+  # .ld.json은 옛 이름(ld)의 표시 파일
+  [ -f "$root/docs/.docket.json" ] || [ -f "$root/docs/.ld.json" ] || exit 0
+fi
+
+works() {
+  # shellcheck disable=SC2086
+  $1 -c 'import sys; sys.exit(0 if sys.version_info >= (3, 8) else 1)' >/dev/null 2>&1
+}
+
+find_python() {
+  cache=${CLAUDE_PLUGIN_DATA:+$CLAUDE_PLUGIN_DATA/python}
+  if [ -n "$cache" ] && [ -f "$cache" ]; then
+    c=$(cat "$cache")
+    first=${c%% *}
+    if command -v "$first" >/dev/null 2>&1; then echo "$c"; return 0; fi
+  fi
+  for c in python3 python "py -3"; do
+    first=${c%% *}
+    command -v "$first" >/dev/null 2>&1 || continue
+    if works "$c"; then
+      if [ -n "$cache" ]; then mkdir -p "$CLAUDE_PLUGIN_DATA" 2>/dev/null && echo "$c" > "$cache"; fi
+      echo "$c"
+      return 0
+    fi
+  done
+  return 1
+}
+
+py=$(find_python)
+if [ -z "$py" ]; then
+  case "$mode" in
+    hook)
+      # 세션 시작 때만 한 줄 알리고, 나머지 훅은 조용히 넘어간다.
+      [ "$1" = session-start ] && echo "Docket: Python 3을 찾지 못해 Docket 훅이 동작하지 않습니다. 현황은 docs/STATUS.md를 직접 읽으세요."
+      exit 0 ;;
+    *)
+      echo "Docket: Python 3을 찾지 못했습니다 (python3, python, py -3)." >&2
+      exit 3 ;;
+  esac
+fi
+
+export PYTHONIOENCODING=utf-8
+case "$mode" in
+  hook) exec $py "$here/docket_hooks.py" "$@" ;;
+  precheck) exec $py "$here/docket_precheck.py" "$@" ;;
+  card) exec $py "$here/docket_card.py" "$@" ;;
+  shot) exec $py "$here/docket_shot.py" "$@" ;;
+  *) echo "사용법: sh docket.sh hook <이름> | precheck [폴더] | card <작업 ID> <상태> [이유] | shot <시안.html> [출력.png]" >&2; exit 2 ;;
+esac

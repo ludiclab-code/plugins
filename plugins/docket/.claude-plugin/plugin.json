@@ -1,0 +1,47 @@
+{
+  "name": "docket",
+  "version": "0.4.0",
+  "description": "문서 주도 개발: 착수 인터뷰 → 문서 → 작업 단위 개발 → 문서 개정. 모든 결정과 경과를 저장소 docs/에 남긴다.",
+  "author": {
+    "name": "ludiclab-code",
+    "email": "ludiclab.code@gmail.com"
+  },
+  "homepage": "https://github.com/ludiclab-code/plugins/tree/main/plugins/docket",
+  "repository": "https://github.com/ludiclab-code/plugins",
+  "keywords": [
+    "documentation",
+    "workflow",
+    "planning",
+    "korean"
+  ],
+  "userConfig": {
+    "approvalStrictness": {
+      "type": "string",
+      "title": "승인 지점 엄격함",
+      "description": "이전 단계 문서가 확정되지 않았을 때 경고만 하고 물을지(경고), 진행하지 않을지(막음)",
+      "options": [
+        "경고",
+        "막음"
+      ],
+      "default": "경고"
+    },
+    "suggestClear": {
+      "type": "boolean",
+      "title": "작업 후 컨텍스트 비우기 권하기",
+      "description": "/docket:next가 작업을 커밋한 뒤 /clear로 비우고 다음 작업을 시작하라고 권할지",
+      "default": true
+    },
+    "sessionPerTask": {
+      "type": "boolean",
+      "title": "작업마다 새 세션",
+      "description": "/docket:next가 /clear 대신 다음 작업을 새 세션에서 시작하자고 제안할지 (데스크톱 앱)",
+      "default": false
+    },
+    "docMissingWarning": {
+      "type": "boolean",
+      "title": "문서 누락 알림",
+      "description": "작업 커밋(T-012 등)에 코드만 있고 문서나 일지가 없을 때 경고할지 (경고만 하고 막지는 않음)",
+      "default": true
+    }
+  }
+}
