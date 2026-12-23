@@ -342,8 +342,11 @@ class Launcher(Base):
         self.assertIn("paths.status", out)
         code, out, err = run(["hook", "guard-secrets"], {"tool_input": {"file_path": ".env"}}, env)
         self.assertEqual((code, out), (0, ""))
-        code, _, err = run(["precheck", self.proj], {}, env)
-        self.assertEqual(code, 3)
+        # 3은 card·job이 "시작하면 안 됨"으로 쓰므로 실행하지 못한 것과 나눈다
+        for args in (["precheck", self.proj], ["card", "T-002", "진행"], ["job", "구조점검", "시작"], ["relocate"], ["shot"]):
+            code, _, err = run(args, {}, env)
+            self.assertEqual(code, 127, args)
+            self.assertIn("Python 3을 찾지 못했습니다", err)
 
     def test_cache_skips_store_stub(self):
         data = os.path.join(self.tmp, "data")
