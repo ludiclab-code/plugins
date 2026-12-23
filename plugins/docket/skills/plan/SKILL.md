@@ -8,7 +8,7 @@ argument-hint: "[단계 번호 또는 고칠 작업 ID (선택)]"
 
 Language rule: write everything the user sees in Korean, every sentence of every reply included (the first line too, also after long tool work). Keep IDs, paths, code and commands in English.
 
-Before starting, read `../../reference/conventions.md` (relative to this skill's folder), especially §5 (read layers) and §6 (tasks). Templates: `../../templates/docs/plan/roadmap.md`, `../../templates/docs/plan/phase.md` (phase file), `../../templates/docs/plan/card.md` (one card file per task, conventions §6).
+Before starting, read `../../reference/conventions.md` (relative to this skill's folder), especially §5 (read layers), §6 (tasks) and §18 (pace of a phase). Templates: `../../templates/docs/plan/roadmap.md`, `../../templates/docs/plan/phase.md` (phase file), `../../templates/docs/plan/card.md` (one card file per task, conventions §6).
 
 ## 0. Readiness check
 
@@ -79,7 +79,12 @@ Every card has all template fields:
    Untrue items are shown to the user with a proposed fix, not ticked.
 2. Show a summary (conventions §15): the file links, the phases in one line each (if the roadmap is new), the cards as a compact list (ID, 이름, 크기, 선행 작업) with the batch lines in place, readiness items that are not true, and open `Q-` items. Show full cards only if the user asks.
 3. Before the doc reviewer, run `sh "${CLAUDE_PLUGIN_ROOT}/scripts/docket.sh" precheck` from the repository root and pass its output to the reviewer (conventions §11). If a Docket doc reviewer agent is available (`docket:doc-reviewer`), run it on the plan files with the PRD and architecture in a fresh context and show its findings (conventions §11). The user chooses what to fix; record deferred findings with reasons. If none is available, say that the review was skipped.
-4. Ask: "이 계획으로 확정할까요?" Only an explicit yes given after the user has seen this draft counts. Then set roadmap and phase file to `상태: 확정` with revision, date and `근거`, and in the roadmap's row of this phase set 계획 to the link and 상태 to `진행`.
+4. Pace (conventions §18). Ask for it together with the approval in step 5, never as a separate stop. Give the two choices with a recommendation for this phase and its reason in one line:
+   - `카드마다`: stops after every card for the findings and the commit. Recommend it when many cards need the user's eye or choices, or when the user has given no sign of wanting fewer stops.
+   - `단계 이어서`: goes through the cards without asking, local commits included, no push. Recommend it when the cards can be checked by commands and the open choices are settled, or when the user asked for fewer interruptions. Say that it uses more tokens in one conversation and that a mistake in an early card shows later.
+   - With `단계 이어서`, propose `멈출 곳` too: after the risky cards (they come first, step 2) and before actions the user may want to see. Show the open `정할 것` of all cards and ask for them now, so the run does not stop for them. If the project's `CLAUDE.md` says every commit needs approval, show the line and the change it needs (the wording of `../../templates/CLAUDE.md`).
+   An earlier phase's pace is only the recommendation for the next one; ask again for each phase.
+5. Ask: "이 계획으로 확정할까요?" With a question tool (AskUserQuestion), put the approval and the pace in one call as two questions. Without one, show the pace as a numbered choice above this closing question and say that `카드마다` holds if the answer does not name it. Only an explicit yes given after the user has seen this draft counts. Write `진행 방식` (with today's date and `사용자`) and `멈출 곳` into the phase file as answered; a yes that does not name a pace means `카드마다`. Then set roadmap and phase file to `상태: 확정` with revision, date and `근거`, and in the roadmap's row of this phase set 계획 to the link and 상태 to `진행`.
 
 ## 4. Revising a card
 
@@ -93,4 +98,4 @@ For a single card: change only its card file as asked (or split it into `a`/`b` 
 2. Update `docs/STATUS.md`: 단계 `개발 단계 N`, 진행 중 `없음`, 다음 작업 `<첫 작업 ID> <이름> (/docket:next)`, 미정 사항, 최근 결정.
 3. Add rows for `plan/roadmap.md` and `plan/phase-N.md` to the docs map `docs/README.md` if missing.
 4. List the files changed and propose the commit `DOC: 계획 — 단계 N` (or `DOC: 계획 개정 — <작업 ID>`) with exactly those files (the phase file, its card files, the roadmap, the backlog if it changed, STATUS, the docs map). Commit only after the user says yes. Do not push.
-5. Tell the user the next step, with the clear hint (conventions §14): `/docket:next` starts the first task.
+5. Tell the user the next step, with the clear hint (conventions §14): `/docket:next` starts the first task, and in a `단계 이어서` phase goes on through the cards.

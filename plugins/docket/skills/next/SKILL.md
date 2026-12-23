@@ -1,14 +1,14 @@
 ---
 name: next
-description: Do one development task of a Docket project from start to commit - read the card and only what it lists, replan, implement within the card's files, verify with evidence, get a fresh-context code review, update documents and the log, then commit after approval and stop. Use when the user says "다음 작업", "작업 진행", "T-012 진행해줘", "/docket:next".
-argument-hint: "[작업 ID (선택, 없으면 STATUS의 다음 작업)]"
+description: Do one development task of a Docket project from start to commit - read the card and only what it lists, replan, implement within the card's files, verify with evidence, get a fresh-context code review, update documents and the log, then commit after approval and stop, or go on through the phase's cards when the user chose that pace (단계 이어서). Use when the user says "다음 작업", "작업 진행", "T-012 진행해줘", "단계 끝까지 진행해줘", "/docket:next".
+argument-hint: "[작업 ID (선택, 없으면 STATUS의 다음 작업)] [하나만 | 단계 끝까지 (선택)]"
 ---
 
 # Docket next
 
 Language rule: write everything the user sees in Korean, every sentence of every reply included (the first line too, also after long tool work). Keep IDs, paths, code and commands in English.
 
-Before starting, read `../../reference/conventions.md` (relative to this skill's folder), especially §5-§11, §14 and §17. The log entry format is `../../templates/docs/log/entry.md`; the checklist template is `../../templates/docs/checklist.md`.
+Before starting, read `../../reference/conventions.md` (relative to this skill's folder), especially §5-§11, §14, §17 and §18. The log entry format is `../../templates/docs/log/entry.md`; the checklist template is `../../templates/docs/checklist.md`.
 
 Settings (user options):
 - Approval strictness: `${user_config.approvalStrictness}`
@@ -16,7 +16,11 @@ Settings (user options):
 - New session per task: `${user_config.sessionPerTask}`
 - Briefing before every task: `${user_config.briefing}`
 
-One run of this skill = one task = one commit = one log entry. Never start a second task in the same run.
+One task = one commit = one log entry, always, and only one task is `진행` at a time.
+
+Pace (conventions §18), settled in step 0.5 from the phase file's `진행 방식` and the argument:
+- `카드마다` (default): one task per run. Never start a second one.
+- `단계 이어서`: steps 0-6 for one card, then the next card, with the changes named in "Going on through the phase" below. Where a step says to ask about findings, candidates or the commit, that section says what to do instead.
 
 ## 0. Readiness and lock
 
@@ -28,7 +32,9 @@ One run of this skill = one task = one commit = one log entry. Never start a sec
    - the card's phase file is `상태: 확정` (else conventions §10 with the approval strictness above: `경고` → warn and ask "그래도 진행할까요?", `막음` → stop);
    - the card is `대기` and every `선행 작업` is `완료` or `검증대기` (for `검증대기`, say that this card builds on work whose slow verification is still pending);
    - the card has 근거, 완료 기준, 검증 방법, 바뀔 파일, 읽을 것. A small-change card (fast path) needs only 목표, 완료 기준, 바뀔 파일.
+   - `고칠 문서` in STATUS (conventions §9; an older STATUS may hold such lines under a heading that names `/docket:revise`) has no line due `<this ID> 전에`. If it has one, show it, recommend `/docket:revise 고칠 문서` first, and go on only if the user says so.
    If a check fails, say what is missing and stop (offer `/docket:plan <ID>` to fix the card).
+   Then settle the pace: read `진행 방식` and `멈출 곳` in the phase file (missing: `카드마다`). The argument, or the user's words, wins: `하나만` means this one card with the questions of `카드마다`; `단계 끝까지` is the user's choice of `단계 이어서`, so write the line with today's date and `사용자` into the phase file (it goes into this task's commit). If the project's `CLAUDE.md` contradicts it, conventions §18 says what to do. For `단계 이어서`, say in one or two lines which cards this run covers, that local commits are made without asking and nothing is pushed, and where it will stop.
 6. Take the lock: run `sh "${CLAUDE_PLUGIN_ROOT}/scripts/docket.sh" card <ID> 진행` from the repository root. It sets `상태: 진행` in the card file, `— 진행` on its list line and STATUS `진행 중: <ID> (진행)` together (conventions §6). If it cannot run (no `sh` or Python 3) or reports a problem, make the same three edits by hand. These edits are part of this task's commit.
 
 ## 1. Read (layer 2) and replan
@@ -64,7 +70,7 @@ One run of this skill = one task = one commit = one log entry. Never start a sec
 1. Confirm with `git status --short` that only this task's files changed (plus the card and STATUS edits).
 2. Call the Docket code reviewer agent (`docket:code-reviewer`) in a fresh context. Give it: the card (ID and card file path), the changed files and the diff (`git diff` plus new untracked files), the verification evidence (say that the full suite runs after the review if it has not run yet), the side files added, the spec sections and ADRs from 근거/읽을 것, and earlier deferred findings for these files with their reasons. If no reviewer agent is available, say that the review was skipped and why.
 3. While it runs: start the reviewer in the background when the agent tool allows it, and meanwhile do the parts of step 5 that do not depend on the review: forward impact (5.2), spec sync (5.3), the log entry draft with 리뷰 left open (5.6), and the `D-`/`A-`/`Q-` and backlog candidates (5.5, collect only). Do not touch code or tests while the reviewer runs. If it cannot run in the background, run it first and do these afterwards.
-4. Check, then one decision: when the review is back, first look at each finding's `file:line` yourself and mark it `맞음`, `틀림` or `불확실` with what you saw (conventions §11). Show all of them; recommend no fix for a `틀림` one, with the reason. Then ask the user once for both the findings to fix and the candidates to record (conventions §11). Prefill a recommendation for each: fix, or defer with a proposed reason; record or not. With a question tool (AskUserQuestion), put the findings in one question (options such as `권장대로`, `모두 수정`, `직접 고름`, with the recommendation spelled out in the first option) and the candidates in another (multi-select); without one, send one message with numbered items and a recommendation each, so the user can answer `권장대로` or by number. Never fix findings on your own. If there are no findings and no candidates, skip this step and say so.
+4. Check, then one decision: when the review is back, first look at each finding's `file:line` yourself and mark it `맞음`, `틀림` or `불확실` with what you saw (conventions §11). Show all of them; recommend no fix for a `틀림` one, with the reason. Then ask the user once for both the findings to fix and the candidates to record (conventions §11). Prefill a recommendation for each: fix, or defer with a proposed reason; record or not. With a question tool (AskUserQuestion), put the findings in one question (options such as `권장대로`, `모두 수정`, `직접 고름`, with the recommendation spelled out in the first option) and the candidates in another (multi-select); without one, send one message with numbered items and a recommendation each, so the user can answer `권장대로` or by number. Never fix findings on your own (in `카드마다`). If there are no findings and no candidates, skip this step and say so.
 5. Fix the chosen ones, then run the card's fast check and the tests of what the fixes changed (new evidence). Re-review only if the fixes were large, at most 2 times (conventions §11); say which you did. If the fixes change what later cards need, update the forward impact from step 4.3.
 6. A deferred finding needs a reason; the recommended option proposes one. If the user defers without a reason, ask for it. An empty or token reason ("나중에") is not a deferral; say so and ask again. Record finding and reason in the log entry. A `틀림` finding needs no deferral reason: log it as `틀림: <본 것>`.
 7. Final check: run the project's full test suite once on the final code, before step 5.1. Skip it only if it already passed and no code or test changed since. On `FAIL`, fix, run the affected tests, then the full suite again; a large fix goes back to step 4.2 within the review limit. This is the evidence for the log.
@@ -81,23 +87,43 @@ One run of this skill = one task = one commit = one log entry. Never start a sec
 4. Checklist: if a review finding repeats one recorded before (Grep the log and the checklist for the same meaning), add an item to `docs/checklist.md` (create it from the template if missing) with tags and path pattern, e.g. `- [storage, src/todo/storage.py] 데이터 파일은 원자적 저장 함수로만 쓴다 (출처: T-004 R-1)`.
 5. Candidates: collect at most 3 `D-`/`A-`/`Q-` candidates that came up (a small decision made, an assumption confirmed or new, a question); the user decides on them together with the review findings in step 4.4, never in the same message as the commit question (an answer to one gets lost). Record only those the user accepts, in the documents they belong to (IDs per conventions §3). Also collect work worth doing later that you noticed and did not do (not structure findings, not what an existing card covers): propose each as a backlog row (항목, 출처 `<this ID> 일지`, 미룬 이유, 다시 볼 때) in the same question, and write the accepted rows now (conventions §6, Backlog). Skip this when nothing worth recording happened.
 6. Log entry: append to `log/YYYY-MM.md` (create it if missing) from the template: 한 일, 재계획 (the step 1 report lines), 검증 (evidence lines), 확인하지 않음 (from step 3.5, or `없음`), 결정 (with who decided, conventions §8), 가정·질문, 개정한 문서 (with revision changes), 리뷰 (R-n: fixed, deferred with reasons; mark structure findings `[구조]`), 배운 것, 다음 작업에 영향 (card IDs with what was done and the range checked, `단계 이후:` lines; never a bare "없음"). No commit hash.
-7. STATUS: 진행 중 and 다음 작업 were set in step 5.1 (by hand if the command could not run: 진행 중 `없음`, 다음 작업 = the next `대기` card on the phase file's list whose 선행 작업 are done, or `단계 N 작업 끝 → /docket:phase-end`); add this task to 최근 작업 (keep the newest 5 rows; older ones are in the log), update 막힌 것, 미정 사항, 최근 결정.
+7. STATUS: 진행 중 and 다음 작업 were set in step 5.1 (by hand if the command could not run: 진행 중 `없음`, 다음 작업 = the next `대기` card on the phase file's list whose 선행 작업 are done, or `단계 N 작업 끝 → /docket:phase-end`); add this task to 최근 작업 (keep the newest 5 rows; older ones are in the log), update 막힌 것, 미정 사항, 최근 결정, and `고칠 문서` when an approved document outside this card needs a change later (conventions §9).
 
 ## 6. Commit and stop
 
 1. List the files in this commit: code, tests, documents changed by the task, the card file, the phase file (list line, and revision if later cards changed), the backlog and docs map if a row was added, STATUS, the log.
-2. Name in one line what was not checked, if anything. Propose the message `<ID>: <요약>` (e.g. `T-012: 로그인 화면 기본 틀`), following any commit prefix rule in `CLAUDE.md`. Commit only after the user says yes. Do not push.
-3. Stop. Do not start the next task. Then, in one or two lines:
+2. Name in one line what was not checked, if anything. Propose the message `<ID>: <요약>` (e.g. `T-012: 로그인 화면 기본 틀`), following any commit prefix rule in `CLAUDE.md`. Commit only after the user says yes (`단계 이어서`: the choice of that pace is the yes). Do not push.
+3. `단계 이어서`: go to "Going on through the phase". Otherwise stop. Do not start the next task. Then, in one or two lines:
    - if suggest-clearing is `true`: give the clear hint (conventions §14) for `/docket:next`, which reads STATUS and the next card only;
    - if new-session-per-task is `true`: instead suggest opening a new session named `<next ID> <이름>` for the next task;
    - structure check: count the tasks completed since the last structure review (Grep the log for `구조 점검`); if it reaches `limits.structureReviewEvery` (default 8), or the reviewer reported a second `[구조]` finding in the same area, recommend `/docket:restructure`;
    - verification batch: if the card command said this was the last card of a batch, or that `검증대기` tasks reached the limit, recommend `/docket:verify <B1>` before the next card;
    - if every card of the phase is `완료`, recommend `/docket:phase-end`; if some are still `검증대기`, recommend `/docket:verify` first.
 
+## Going on through the phase
+
+Only when the pace is `단계 이어서`. The stops and what needs no question are listed in conventions §18; this is how the steps change.
+
+- Step 1.5: the briefing is shown without waiting. An open `정할 것` is a stop.
+- Step 4.4: no question. Check each finding as always, show the table, fix the `맞음` ones (a fix outside the card's files is "Blocking"), log the rest with reasons. Look further into an `불확실` one until it is `맞음` or `틀림`; if it stays open and is `차단` or `높음`, stop.
+- Step 5.5: do not ask; write the candidates into the log entry's `확인 받을 후보:` line.
+- Step 6: commit exactly this task's files without asking, then report the card in two or three lines: result, evidence, commit, anything not checked. No clear hint, no new-session hint.
+
+Before each next card:
+
+1. Take a new message from the user into account first.
+2. Check the stops, `<ID> 뒤` and `<ID> 전` in `멈출 곳` included. For a finished batch or a full `검증대기`, follow stop 7.
+3. `git status --short` is clean and STATUS shows 진행 중 `없음`.
+4. Start again at step 0.3 with the 다음 작업 of STATUS, as if in a new session: read the phase file's pace lines, the card and its 읽을 것 from the files, not from memory of this conversation. After the conversation was compacted, read this skill's rules and `docs/STATUS.md` again too.
+
+The structure check of step 6.3 does not stop the run; name it in the final report.
+
+When the run stops: say why in the first sentence, then the finished cards (one line each), what was not checked, the candidates to confirm (one question, recommendation first; write the accepted ones where they belong), and the one thing you need from the user or the next command. Give the clear hint when the next step does not need this conversation.
+
 ## Blocking
 
 When the work cannot continue inside the card (a file outside 바뀔 파일 that is not a side file, a change to an approved document or decision, a structure that only fits with a workaround, missing information the user cannot answer now):
 
 1. Run `sh "${CLAUDE_PLUGIN_ROOT}/scripts/docket.sh" card <ID> 막힘 <한 문장 이유>` (or edit by hand): the card file gets `상태: 막힘(<이유>)`, its list line `— 막힘`, STATUS 진행 중 `<ID> (막힘)` and the reason under 막힌 것.
-2. Stop and explain what needs to change and why, and the options (revise the card with `/docket:plan <ID>`, revise a document with `/docket:revise`, record a decision with `/docket:decide`, add a `정리` task first).
+2. If an approved document has to change, add its line to `고칠 문서` in STATUS (`… — <ID> 막힘, <ID> 전에`). Stop and explain what needs to change and why, and the options (revise the card with `/docket:plan <ID>`, revise a document with `/docket:revise <ID>`, record a decision with `/docket:decide`, add a `정리` task first).
 3. Leave the uncommitted work as it is; tell the user what is uncommitted. Do not commit a half-done task.

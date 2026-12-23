@@ -144,7 +144,7 @@ Do not read layer 3 or 4 documents whole when a search answers the question.
   - Merging cards keeps the first ID; its card file gets `- 합친 작업: T-013, T-014` and the other card files and list lines are removed (`/docket:plan`).
   - A card body inside a phase file (`### T-001 …` with field lines) is the old layout and is not supported: `/docket:plan` moves each such card into its card file; the pre-check reports it.
 - An adopted project may keep tasks in its older form (a checklist line such as `- [ ] **P3-31 제목**`, or a `### P3-31` section in a phase file, with its own fields). Such a task is converted to a Docket card file (`/docket:plan <ID>`), its line or section replaced by a list line, before `next` starts it; finished ones stay as they are.
-- Only one task may be `진행`. STATUS shows it and it works as a lock: `next` refuses to start another.
+- Only one task may be `진행`. STATUS shows it and it works as a lock: `next` refuses to start another. This holds in both paces (§18).
 - A task's state lives in three places that change together: the card file's `상태`, its list line in the phase file, STATUS (진행 중, 막힌 것, 검증대기, and 다음 작업 on 검증대기/완료). `sh "${CLAUDE_PLUGIN_ROOT}/scripts/docket.sh" card <ID> <대기|진행|검증대기|완료|막힘> [이유]` changes all three at once (and the batch line when the last card of a batch becomes `완료`); edit by hand only when it cannot run.
 - Verification batches (묶음 검증), for projects whose full check is slow (a long build, flashing a device, a check on hardware):
   - A card's `검증 방법` is the fast check run every time (host tests, lint, a quick compile). Its optional `느린 검증` field names the slow check (full build, flash, device check), or `없음`.
@@ -160,7 +160,7 @@ Do not read layer 3 or 4 documents whole when a search answers the question.
 
 - Task commit: `T-012: 요약` (prefix from `taskPrefix`). It holds the code, the documents the task changed and the log entry together.
 - Documents only: `DOC: 요약` (document stages, feedback, requirement changes, measured results).
-- Commit only after the user approves. Never push unless asked.
+- Commit only after the user approves. In a phase the user set to `단계 이어서` (§18) that choice is the approval for its task commits. Never push unless asked.
 - A repository may add its own prefix rule in `CLAUDE.md` (for example `docket: T-001 ...`); follow it.
 
 ## 8. Log entry
@@ -190,6 +190,11 @@ Changing documents during development:
 
 - In the task's scope (a document listed in the card's `바뀔 것 같은 문서`, details only): edit the document first, then the code, in the same task commit; the history row names the task.
 - Out of scope, or changing an approved decision (PRD scope, architecture dependency rules, against an ADR): set the task to `막힘`, stop, explain what and why, and after approval revise with a separate `DOC:` commit via `revise`. Replace ADRs, never edit them. Mark affected tasks `다시 볼 것`.
+- Documents to revise (고칠 문서): an approved document that is known to need a change, but is not being changed now, gets one line under `## 고칠 문서` in STATUS, whichever skill found it (`next`, `restructure`, `decide`, `feedback`, `adopt`, `phase-end`, `verify`). Put it in that skill's own commit. The Docket board shows this list as a card with a button.
+  - Format: `- <문서와 절>: <고칠 내용> — <출처>, <때>`, e.g. `- spec/architecture.md §9: 드라이버 허용 목록에 공조 6종 — 구조 점검 2026-12-23 R-2, T-014 전에`.
+  - `<때>` is `<ID> 전에` when that card relies on the corrected text, otherwise `다음 개정 때`.
+  - `/docket:revise` takes the lines, and removes each one in the commit that settles it (also when the user decides to leave the document as it is). An empty list keeps the heading with `- 없음`.
+  - `next` checks it before a card starts: a line due `<that ID> 전에` is revised first.
 - When code and documents disagree: ask which is right. Wrong document → `DOC:` commit; wrong code → new task card.
 - When unsure, treat it as out of scope.
 - Changing the content of a `확정` document always needs user approval. A +1.0 change gets a doc review again.
@@ -211,7 +216,7 @@ Changing documents during development:
 - Review only what is new or changed; read around it for contradictions and duplicates.
 - A reviewer's finding is a claim to check, not an order. Before showing the findings, the calling session looks at each cited place and marks it `맞음`, `틀림` (with what it saw there) or `불확실` (with what is missing). It judges only whether the finding is true. It still shows every finding, `틀림` ones included, with the reviewer's severity; the user decides.
 - Review again only when the fixes were large, and at most 2 times per task or document. If findings remain after that, show them and let the user decide.
-- Show the result to the user as a compact table, one row per finding: ID, 심각도, 확인 (`맞음`/`틀림`/`불확실`), 내용 (one line, with `file:line` for code), 수정안 (one line). Give the why and the details only when the user asks. Let the user choose what to fix. Never fix findings on your own.
+- Show the result to the user as a compact table, one row per finding: ID, 심각도, 확인 (`맞음`/`틀림`/`불확실`), 내용 (one line, with `file:line` for code), 수정안 (one line). Give the why and the details only when the user asks. Let the user choose what to fix. Never fix findings on your own, except in a `단계 이어서` run (§18).
 - One decision per review: ask about all findings at once (and, in `next`, the `D-`/`A-`/`Q-` and backlog candidates too), each with a prefilled recommendation (fix, or defer with a proposed reason), so the user can accept it in one answer or change only some.
 - A finding the user defers is recorded with its reason (log for tasks, the document's `Q-`/`D-` for doc reviews). Next time the same finding is shown as `보류됨`, not as a blocker. An empty or token reason is not a valid deferral.
 - A finding that repeats goes into `checklist.md` with tags, for example `[auth, src/auth/*]`.
@@ -235,7 +240,7 @@ Changing documents during development:
 
 - State lives in documents, not in chat. A session can be cleared at any time.
 - Main session: document stages, planning, revisions, decisions, reviews, phase end. No implementation.
-- Work session: one task with `next` up to the commit, then suggest `/clear` before the next task.
+- Work session: one task with `next` up to the commit, then suggest `/clear` before the next task. In a `단계 이어서` phase (§18) one session runs the cards in order; the clear hint comes when it stops.
 - Clear hint: after a stage's or task's commit, tell the user in one line: "상태는 문서에 남아 있으니 `/clear`로 대화를 비운 뒤 `<다음 명령>`으로 새로 시작하세요." Continuing several stages in one conversation makes every reply re-read the whole chat. Document stages (`kickoff`, `prd`, `tech-stack`, `spec`, `plan`, `phase-end`) always give it; `next` gives it as its options say.
 - If the card does not say something the work needs, ask instead of guessing.
 
@@ -273,3 +278,34 @@ Doc reviewer model: `docket:doc-reviewer` runs on `sonnet` as a trial (agent fro
 - Slow commands: run checks that do not depend on each other at the same time, unless they share a device, a port, a build folder or data. Never skip a check to save time.
 - Updates: before starting, say in a sentence or two what you will do; then one line when a major part starts, the plan changes, or something slow starts (what it is).
 - Other work worth doing that you notice: propose where it goes (a new card, `plan/backlog.md` as in §6 or, for structure, `plan/debt.md`), and leave the work itself alone.
+
+## 18. Pace of a phase (진행 방식)
+
+The user chooses per phase how far one `next` run goes. The choice lives in the phase file, under `## 목표와 완료 기준`, and nowhere else:
+
+```
+- 진행 방식: 단계 이어서 (YYYY-MM-DD 사용자)
+- 멈출 곳: 기기에 올리기 전, T-003 뒤
+```
+
+- `카드마다` (default, also when the line is missing): one card per run. `next` asks about the review findings and the commit, commits, and stops.
+- `단계 이어서`: `next` goes on to the next card without asking until the phase's cards are done or a stop below applies. Everything else stays per card: replan, verification evidence, fresh-context review, one commit, one log entry. The choice approves the local commits of this phase's cards and nothing more: no push, no other phase, no `DOC:` commit other than a `/docket:verify` record inside the run.
+- `멈출 곳` (optional): places the user named for this phase, as `<ID> 전`, `<ID> 뒤` or a kind of action (`기기에 올리기 전`).
+- Only the user's own answer sets `단계 이어서`; the date and `사용자` record it. A line without them, or one Claude would add on its own, is not approval: ask. `plan` asks when the phase's cards are approved. Later the user changes it in words or with an argument of `next`: `단계 끝까지` writes `단계 이어서` to the phase file, `하나만` limits only that run, "카드마다로 바꿔줘" writes `카드마다`. Changing these two lines bumps no revision; they go into the next commit.
+- A message from the user during a run comes first ("T-001 끝나면 멈춰줘"). A request that holds for the rest of the phase is offered as a `멈출 곳` line.
+
+Stops in `단계 이어서`. Finish what is safe, leave the documents in a true state, and ask one clear question:
+
+1. Before anything that cannot be undone: burning eFuses, deleting or overwriting data that has no backup, deploying, sending something out, spending money. Being named in a card does not lift this. Flashing a development board as an approved card or batch line says is not such an act, unless `멈출 곳` or the project's `CLAUDE.md` says to ask.
+2. A place in `멈출 곳`.
+3. A card with an open `정할 것`, or missing information (`정할 것` of later cards can be asked in the same question).
+4. A `고칠 문서` line due before the next card (§9), or Blocking (`next`): a file outside the card, a change to an approved document or decision, a structure that only fits with a workaround.
+5. The same check still fails after three different fixes, or a `차단`/`높음` finding remains after the second review, or stays `불확실`.
+6. A check only a person can do that the card cannot wait for. One that can wait is the card's `느린 검증`: the card becomes `검증대기` and the run goes on.
+7. A batch is fully committed, or `검증대기` cards reach `limits.pendingVerify`: run `/docket:verify` inside the run when commands alone can judge it, and go on when every card passes; otherwise show the checklist for the user and stop.
+8. Uncommitted changes that are not this task's.
+9. The phase's cards are done. Report and recommend `/docket:phase-end`; do not start it or the next phase.
+
+Without asking in this pace: findings marked `맞음` are fixed; `틀림` ones are logged with what was seen; a finding that is not fixed gets a real reason in the log. `D-`/`A-`/`Q-` and backlog candidates are not written into approved documents or the backlog: they go into the log entry's line `확인 받을 후보:` and are asked about together at the next stop.
+
+If a project's `CLAUDE.md` says commits always need approval, that rule and `단계 이어서` contradict each other: show both and ask which holds before the first commit, and fix the losing one with the user's yes.

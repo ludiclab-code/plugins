@@ -17,6 +17,8 @@ Before starting, read `../../reference/conventions.md` (relative to this skill's
 3. `git status --short` must be clean. If not, stop and say what is uncommitted.
 4. Scope: the argument (a batch ID such as `B1` in the current phase, or task IDs), else every `검증대기` task. Grep the phase files for the batch line (`- 묶음 B1 (…): <느린 검증> — 대기`) and the list lines; read only the card files in scope (their 완료 기준, 검증 방법, 느린 검증, 바뀔 파일). A task in scope that is not `검증대기` is left out with a note. If nothing is `검증대기`, say so and stop.
 
+5. Inside a `단계 이어서` run of `next` (conventions §18): when every card passes on commands alone, record and commit steps 4.1-4.4 without asking and return to `next`. A failure, an item only a person can check, or a stop place ends the run: go on below and ask as written. Run on its own, this skill always asks.
+
 ## 1. One slow run
 
 1. Build one plan: the slow verification of the batch line, or each card's `느린 검증`; when cards name the same procedure, run it once. Map each card's done-criterion items to what the run will show.

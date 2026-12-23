@@ -1,7 +1,7 @@
 ---
 name: revise
 description: Revise an approved document of a Docket project (PRD, tech stack, architecture, spec, plan, review guide, overview) with user approval - bump the revision, add a history row with the reason ID, archive old history rows, find the task cards and documents the change affects and mark them, and commit as DOC. Use when a confirmed document must change, after /docket:decide replaced an ADR, when /docket:next stopped as blocked, or when the user says "문서 고쳐줘", "스펙 개정", "/docket:revise".
-argument-hint: "[문서와 바꿀 내용 (선택)]"
+argument-hint: "[문서와 바꿀 내용, 막힌 작업 ID, 또는 고칠 문서 (선택)]"
 ---
 
 # Docket revise
@@ -18,7 +18,10 @@ Before starting, read `../../reference/conventions.md` (relative to this skill's
 
 ## 1. What changes and why
 
-1. Take the request from the argument, the user, the list `decide` left ("`/docket:revise`로 고칠 문서"), or the reason a task is `막힘`. Ask if unclear: which document, what change, why.
+1. Take the request from the argument, the user, the list `## 고칠 문서` in STATUS (conventions §9), or the reason a task is `막힘`. Ask if unclear: which document, what change, why.
+   - Argument `고칠 문서`, or no argument while that list has lines: show the lines, propose to do now those due before the next card and those that touch the same documents, and let the user pick in one answer. The rest stay on the list.
+   - A task ID: that card's `막힘` reason (or its `다시 볼 것`) is the request.
+   - An older STATUS may keep such lines under another heading that names `/docket:revise` (e.g. `## 후속 작업 (…)`). Use them the same way, and in this commit move the document lines under `## 고칠 문서` in the standard form. Lines that are not document changes stay where they are.
 2. Every revision has a reason ID: a task (`T-`), decision (`ADR-`, `D-`), feedback (`FB-`), assumption checked (`A-`) or question answered (`Q-`). If there is none yet, record a `D-NNN` (small decision) with the user's reason, numbered per conventions §3.
 3. Classify:
    - typo or wording only: fix it, no revision, no history row; still show the change;
@@ -50,6 +53,6 @@ Before starting, read `../../reference/conventions.md` (relative to this skill's
 ## 5. Finish
 
 1. Run `sh "${CLAUDE_PLUGIN_ROOT}/scripts/docket.sh" precheck` and fix what it reports in the changed documents (placeholders, links including the new archive/changelog link, headers). If it cannot run, check those by hand.
-2. Update `docs/STATUS.md`: 최근 결정 (one line with the reason ID), 미정 사항 (questions answered or opened). If a `막힘` task is now unblocked, say so and set its STATUS line back to `<ID> (진행)` only if the user wants to resume now; otherwise leave it for `/docket:next`.
+2. Update `docs/STATUS.md`: remove the settled lines from `고칠 문서`, 최근 결정 (one line with the reason ID), 미정 사항 (questions answered or opened). If a `막힘` task is now unblocked, say so and set its STATUS line back to `<ID> (진행)` only if the user wants to resume now; otherwise leave it for `/docket:next`.
 3. List the files and propose the commit `DOC: <요약> (<이유 ID>)` with exactly the revision's files. Commit only after the user says yes. Do not push.
 4. Tell the user what comes next: resume the blocked task with `/docket:next`, re-check marked cards with `/docket:plan <ID>`, or nothing.

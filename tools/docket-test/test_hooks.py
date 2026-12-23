@@ -46,6 +46,16 @@ class Base(unittest.TestCase):
         return run(["hook", name], data, {"CLAUDE_PROJECT_DIR": root, **env})
 
 
+class BoardVersion(unittest.TestCase):
+    def test_same_as_plugin(self):
+        root = os.path.join(HERE, "..", "..", "plugins", "docket")
+        with open(os.path.join(root, ".claude-plugin", "plugin.json"), encoding="utf-8") as f:
+            version = json.load(f)["version"]
+        with open(os.path.join(root, "board", "index.html"), encoding="utf-8") as f:
+            shown = re.findall(r'^const VERSION = "([^"]+)"', f.read(), re.M)
+        self.assertEqual(shown, [version], "보드에 표시하는 버전도 plugin.json과 함께 올려야 함")
+
+
 class NotDocket(Base):
     def test_all_hooks_silent(self):
         for name, data in [("session-start", {}),
@@ -228,6 +238,26 @@ class Precheck(Base):
 
     def test_not_docket(self):
         self.assertEqual(run(["precheck", self.plain])[0], 2)
+
+    def test_pace_line(self):
+        """진행 방식 (conventions §18): 값은 둘 중 하나, 단계 이어서에는 정한 날짜와 사용자가 있어야 한다."""
+        plan = os.path.join(self.proj, "docs", "plan")
+        os.makedirs(plan, exist_ok=True)
+        with open(os.path.join(self.proj, "docs", "STATUS.md"), "w", encoding="utf-8") as f:
+            f.write("# 현황\n")
+        with open(os.path.join(plan, "roadmap.md"), "w", encoding="utf-8") as f:
+            f.write(roadmap(("1", "phase-1.md", "진행")))
+        def check(line):
+            with open(os.path.join(plan, "phase-1.md"), "w", encoding="utf-8") as f:
+                f.write(f"# 단계 1\n\n- 리비전: 1.0   - 상태: 확정\n\n{line}\n")
+            return run(["precheck", self.proj])
+        for ok in ("", "- 진행 방식: 카드마다", "- 진행 방식: 카드마다 (2026-12-23 사용자)",
+                   "- 진행 방식: 단계 이어서 (2026-12-23 사용자)\n- 멈출 곳: 기기에 올리기 전"):
+            code, out, _ = check(ok)
+            self.assertEqual(code, 0, ok + out)
+        self.assertIn("진행 방식 값 '알아서'", check("- 진행 방식: 알아서")[1])
+        self.assertIn("정한 날짜와 사용자가 없음", check("- 진행 방식: 단계 이어서")[1])
+        self.assertIn("두 번 있음", check("- 진행 방식: 카드마다\n- 진행 방식: 카드마다")[1])
 
 
 class Adopted(Base):

@@ -35,7 +35,7 @@ a{color:var(--run)}
 .av{display:inline-grid;place-items:center;width:28px;height:28px;flex:none;border-radius:7px;background:var(--c);color:var(--on);font-style:normal;font-weight:700;font-size:15px}
 /* 프로젝트 목록 */
 .projs{background:var(--side);border-inline-end:1px solid var(--line);padding:18px 12px;display:flex;flex-direction:column;gap:4px;position:sticky;top:0;height:100vh;overflow-y:auto}
-.projs::before{content:"Docket 보드";font-weight:700;padding:0 10px 12px}
+.projs .ttl{display:flex;align-items:baseline;gap:8px;font-weight:700;padding:0 10px 12px}.projs .ttl span{font-weight:400}
 .projs button{display:flex;align-items:center;gap:10px;text-align:start;background:none;border-color:transparent;padding:6px 10px}
 .projs button:hover{background:light-dark(#0000000a,#ffffff0f)}
 .projs [aria-current]{background:var(--card);border-color:var(--line);font-weight:700}
@@ -92,13 +92,13 @@ input[type=checkbox]{min-height:0;width:18px;height:18px;accent-color:var(--run)
 .todo>.going{margin:0 0 10px}.card:has(>.going){border-color:var(--c)}
 #more{width:100%}
 .todo{background:var(--c);color:var(--on);border-radius:9px;padding:12px;margin-bottom:10px;box-shadow:0 2px 8px color-mix(in srgb,var(--c) 45%,transparent)}
-.todo b{font-size:16px}.todo p{font-size:14px;margin:2px 0 10px}.todo .go{width:100%;background:var(--on);color:var(--c);border:0;font-weight:700;padding:4px 10px}.todo code{background:#0003}.todo .card{color:var(--ink)}.todo .in{margin-top:10px}.todo .in .card:last-child{margin:0}
+.todo b{font-size:16px}.todo p{font-size:14px;margin:2px 0 10px}.todo .go{width:100%;background:var(--on);color:var(--c);border:0;font-weight:700;padding:4px 10px}.todo code{background:#0003}.todo .card{color:var(--ink)}.todo .in{margin-top:10px}.todo details{margin-top:8px;font-size:14px}.todo summary{cursor:pointer;font-weight:600;min-height:28px}.todo details ul{margin:4px 0 0;padding-inline-start:18px}.todo details li{margin-bottom:6px;overflow-wrap:anywhere}.todo details :is(a,button,code){color:inherit;background:none}.todo .in .card:last-child{margin:0}
 .todo.cool{background:color-mix(in srgb,var(--c) 14%,var(--card));color:var(--ink);box-shadow:none}.todo.cool b{color:var(--c)}.todo.cool p{margin:0}
 /* 아래 입력창 */
 body.cmd .page{padding-bottom:calc(var(--bh,150px) + 28px)}
 #cmd{position:fixed;inset:auto 0 0 236px;background:var(--side);border-top:1px solid var(--line);box-shadow:0 -4px 20px #0000001f;padding:10px max(2vw,16px) 14px;display:grid;gap:8px}
 #ans,#ask{background:var(--card);border:1px solid var(--line);border-radius:12px;max-height:42vh;overflow-y:auto;padding:12px 16px}
-#ask{border-color:var(--check)}#opts button{min-height:38px;padding:4px 13px;font-size:14px;max-width:100%;text-align:start;overflow-wrap:anywhere}#opts [data-say]{border-color:var(--check)}#ask pre{margin:0 0 12px}#ask.busy{opacity:.6;pointer-events:none}#ask .qq{margin:0 0 10px;font-weight:600}
+#ask{border-color:var(--check)}#opts button{min-height:38px;padding:4px 13px;font-size:14px;max-width:100%;text-align:start;overflow-wrap:anywhere}#opts [data-say]{border-color:var(--check)}#ask pre{margin:0 0 12px}#ask .pl{line-height:1.6;margin-bottom:12px}#ask .pl>*{margin-block:8px}#ask .pl h4{font-size:15px;margin-top:14px}#ask .pl :is(ul,ol){padding-inline-start:22px}#ask .pin{position:sticky;bottom:-12px;background:var(--card);padding-block:10px 12px;margin-bottom:-12px;border-top:1px solid var(--line)}#ask.busy{opacity:.6;pointer-events:none}#ask .qq{margin:0 0 10px;font-weight:600}
 .qt{display:flex;flex-wrap:wrap;gap:6px;list-style:none;margin:0 0 10px;padding:0;font-size:13px}.qt li{padding:2px 10px;border-radius:99px;background:var(--side);color:var(--dim)}.qt .now{background:var(--check);color:var(--card);font-weight:600}
 .ops{display:grid;gap:6px}#ask .ops button{display:flex;gap:10px;align-items:baseline;width:100%;text-align:start;padding:8px 12px;font-size:15px}.ops i{font-style:normal;flex:none;width:1.3em}#ask .go{background:var(--run);border-color:var(--run);color:var(--on);font-weight:600}.ops span{min-width:0;overflow-wrap:anywhere}.ops small{display:block;font-size:13px;font-weight:400;color:var(--dim);line-height:1.5}#ask .ops [aria-pressed=true]{border-color:var(--check);background:color-mix(in srgb,var(--check) 12%,var(--card))}
 .own{display:flex;gap:8px;margin:8px 0 12px}.own input{flex:1;min-width:0}
@@ -128,6 +128,11 @@ th{font-size:13px;color:var(--dim);font-weight:500}td:not(:nth-child(2)){white-s
 .dtx .tb{overflow-x:auto;border:1px solid var(--line);border-radius:8px}.dtx :is(td,th):nth-child(n){white-space:normal;padding:8px 12px;vertical-align:top;font-size:14px;min-width:5.5em}.dtx td .lnk,.dtx li .lnk,.dtx p .lnk{all:unset;cursor:pointer;color:var(--run);text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1px}.dtx .lnk:focus-visible{outline:3px solid var(--run)}
 @media(max-width:1100px){#rail.dl{max-height:38vh;overflow-y:auto}#rail.dl section{display:block}#rail.dl button{width:100%}#rail.dl h3{margin:10px 8px 4px;white-space:nowrap}.dbar{padding-inline-start:16px}.dtx{padding-inline:16px}}
 @media(max-width:600px){#toc{position:static}#toc>div{left:12px;right:12px;top:54px;width:auto}.dtx table{min-width:520px}}
+/* 카드가 생기기 전의 단계 */
+.road{list-style:none;padding:0;margin:20px 0 0}.road li{display:grid;grid-template-columns:34px minmax(0,1fr);gap:0 14px;position:relative;padding-bottom:22px}.road li:not(:last-child)::before{content:"";position:absolute;left:16px;top:36px;bottom:2px;width:2px;background:var(--line)}
+.road li>i{font-style:normal;font-weight:700;font-size:15px;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;border:2px solid var(--line);color:var(--dim)}.road .done>i{background:var(--done);border-color:var(--done);color:var(--on)}.road .here>i{background:var(--run);border-color:var(--run);color:var(--on)}
+.road li>div>b{font-size:17px;margin-inline-end:10px}.road li>div>p{margin:3px 0 0;color:var(--dim)}.road .here>div>p{color:inherit}.road .go,.lead .go{background:var(--run);border-color:var(--run);color:var(--on);font-weight:600}.road div>.go{margin-top:12px}.road .going,.lead .going{--c:var(--run);grid-column:2;max-width:420px}.road .going.s-check,.lead .going.s-check{--c:var(--check)}
+#kick{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}#kick input{flex:1 1 300px}.lead{padding:18px;margin-block:16px 28px}.lead h2{margin-top:0}
 /* 현황 */
 .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:16px;align-items:start}
 .flow{columns:360px;column-gap:16px}.flow .sec{break-inside:avoid;margin-bottom:16px}.sec{padding:0;overflow:hidden}.sec h2{padding:12px 18px;color:var(--c);background:color-mix(in srgb,var(--c) 11%,var(--card))}.sec h2 .tag{margin-inline-start:auto}
@@ -148,7 +153,7 @@ dl div{padding:11px 16px;border-top:1px solid var(--line)}dl div:first-child{bor
 #dirs{list-style:none;padding:0;margin-top:14px;border:1px solid var(--line);border-radius:12px;overflow:hidden}
 #dirs button{width:100%;border:0;border-radius:0;border-bottom:1px solid var(--line);text-align:start;display:flex;justify-content:space-between;gap:12px;align-items:center}#dirs li{margin:0}
 .path{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}.path input{flex:1 1 260px}
-@media(max-width:860px){body.has{display:block}#cmd{left:0}.projs{position:static;height:auto;flex-direction:row;flex-wrap:nowrap;overflow-x:auto;border:0;border-bottom:1px solid var(--line);padding:10px 16px}.projs::before{display:none}.projs button{flex:none}.projs #pick{margin:0}.projs .nm{white-space:nowrap}.page{padding-top:16px}}
+@media(max-width:860px){body.has{display:block}#cmd{left:0}.projs{position:static;height:auto;flex-direction:row;flex-wrap:nowrap;overflow-x:auto;border:0;border-bottom:1px solid var(--line);padding:10px 16px}.projs .ttl{display:none}.projs button{flex:none}.projs #pick{margin:0}.projs .nm{white-space:nowrap}.page{padding-top:16px}}
 @media(max-width:600px){.board{grid-auto-flow:row;grid-template-columns:minmax(0,1fr)}.x{display:none}#tabs{width:100%}#tabs button{flex:1;padding:0 6px}td,th{padding-inline-start:14px}}
 </style>
 </head>
@@ -175,6 +180,8 @@ dl div{padding:11px 16px;border-top:1px solid var(--line)}dl div:first-child{bor
 <script>
 {
 const $ = i => document.getElementById(i);
+const VERSION = "0.7.0"; // plugin.json의 version과 같아야 한다 (test_hooks.py가 확인)
+document.title = `Docket 보드 ${VERSION}`;
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";");
 const store = {get(k, d) { try { return JSON.parse(localStorage.getItem("docket." + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem("docket." + k, JSON.stringify(v)); } catch {} }};
 const STATES = ["대기", "진행", "막힘", "검증대기", "완료"], SC = {대기: "s-wait", 진행: "s-run", 막힘: "s-stop", 검증대기: "s-check", 완료: "s-done"};
@@ -242,7 +249,7 @@ function table(text, name) { // "## 이름" 아래 첫 표를 {머리글: 값}�
   return rows.slice(2).filter(r => r.some(Boolean) && !r.some(x => x.startsWith("{{"))).map(r => Object.fromEntries(rows[0].map((h, i) => [h, r[i] || ""])));
 }
 async function readPhase(d, L, path, archived) {
-  const text = await d.read(path), lines = text.split(/\r?\n/), ph = {path, archived, title: (lines[0] || path).replace(/^#\s*/, ""), cards: [], batches: []};
+  const text = await d.read(path), lines = text.split(/\r?\n/), ph = {path, archived, title: (lines[0] || path).replace(/^#\s*/, ""), cards: [], batches: [], flow: "카드마다", stops: ""};
   const listRe = new RegExp("^- \\[(" + L.id + ")\\]\\(([^)\\s]+)\\)\\s*(.*)$"), oldRe = new RegExp("^- \\[([ xX])\\] \\*\\*(" + L.id + ")\\s*(.*?)\\*\\*"), idRe = new RegExp("(?<![A-Za-z0-9-])(?:" + L.id + ")(?![A-Za-z0-9])", "g");
   let code = false;
   lines.forEach((l, n) => {
@@ -250,6 +257,7 @@ async function readPhase(d, L, path, archived) {
     let m = l.match(listRe);
     if (m) { const parts = m[3].split(" — "), at = parts.findIndex((s, i) => i && STATES.includes(word(s))); // 이름에 —가 있어도 됨
       ph.cards.push({id: m[1], file: join(dirOf(path), m[2].split("#")[0]), name: at > 0 ? parts.slice(0, at).join(" — ") : m[3], listed: at > 0 ? word(parts[at]) : ""}); return; }
+    if ((m = l.match(/^- 진행 방식:\s*(카드마다|단계 이어서)(?=\s*(\(|$))/))) { ph.flow = m[1]; return; } if ((m = l.match(/^- 멈출 곳:\s*(\S.*)$/))) { ph.stops = /^(없음|\{\{)/.test(m[1]) ? "" : m[1]; return; }
     if ((m = l.match(/^- 묶음 (B\d+) \(([^)]*)\):\s*(.*)$/))) { ph.batches.push({id: m[1], ids: m[2].match(idRe) || [], text: m[3]}); return; }
     if ((m = l.match(oldRe))) { const body = []; for (let k = n + 1; k < lines.length && /^\s+\S/.test(lines[k]); k++) body.push(lines[k].replace(/^ {2}/, ""));
       ph.cards.push({id: m[2], name: m[3], state: m[1] === " " ? "대기" : "완료", old: true, file: path, fields: body.length ? [["내용", body.join("\n")]] : []}); }
@@ -266,6 +274,16 @@ async function readPhase(d, L, path, archived) {
 }
 function sections(text) { const out = {}; let k = ""; for (const l of text.split(/\r?\n/)) { const m = l.match(/^## (.+)$/); if (m) out[k = m[1].trim()] = []; else if (k) out[k].push(l); } return out; }
 
+/* 카드가 생기기 전의 단계. 순서와 끝난 표시는 각 스킬이 문서에 남기는 것을 따른다 */
+const STEPS = [["kickoff", "개요", "overview", "무엇을, 누구를 위해 만드는지 묻고 답하며 정합니다."], ["prd", "기획", "prd", "쓰는 장면에서 시작해 필요한 기능과 확인 기준을 정합니다."], ["tech-stack", "기술 스택", "tech", "언어와 도구를 비교해 고릅니다."], ["spec", "설계", "spec", "전체 구조와 부분별 동작을 정합니다."], ["plan", "개발 계획", "plan", "단계로 나누고 작업 카드를 만듭니다. 그다음부터 보드에 카드가 나옵니다."]];
+async function probe(d) { // Docket을 아직 시작하지 않은 폴더면 그 모습을, 시작했으면 null을 준다. 폴더가 없으면 오류
+  const l = await d.list(""); for (const f of [".docket.json", ".ld.json"]) if (await d.has("docs/" + f)) return null;
+  return {draft: await d.has("docs/overview.md"), code: l.some(e => e.dir ? !/^(\.|docs?$|node_modules$)/i.test(e.name) : /\.(c|cc|cpp|h|cs|dart|go|html|java|js|jsx|kt|lua|mjs|php|ps1|py|rb|rs|sh|sln|sql|svelte|swift|ts|tsx|vue)$|^(package\.json|Cargo\.toml|go\.mod|pyproject\.toml|CMakeLists\.txt|Makefile)$/i.test(e.name))};
+}
+async function stages(d, L, next) {
+  const at = {overview: L.overview, prd: L.prd, tech: L.tech, spec: L.spec + "/architecture.md", plan: L.plan + "/roadmap.md"}, l = await each(STEPS, async ([cmd, name, k, d1]) => { const t = await soft(d.read(at[k]), null); return {cmd, name, text: d1, path: at[k], state: t === null ? "" : /^-.*상태[:：]\s*초안/m.test(t.split(/\r?\n/).slice(0, 15).join("\n")) ? "초안" : "끝"}; });
+  const n = next.match(/\/docket:(prd|tech-stack|spec|plan)(?![\w-])/)?.[1], x = l.find(x => x.cmd === n) || l.find((x, i) => i && x.state !== "끝") || l[4]; x.now = true; return l;
+}
 async function readProject(d, archived) {
   let mark = null, name = "";
   for (const f of [".docket.json", ".ld.json"]) if (!mark && await d.has("docs/" + f)) { try { mark = JSON.parse(await d.read("docs/" + f)); } catch { throw new Error(`docs/${f} 파일의 형식이 잘못되어 읽을 수 없습니다.`); } }
@@ -281,6 +299,7 @@ async function readProject(d, archived) {
   await uncommitted(d, phases.filter(h => !h.archived).flatMap(h => h.cards).filter(c => !c.old && c.file && (c.state === "완료" || c.state === "검증대기")));
   const line = k => (status.match(new RegExp("^- " + k + ":\\s*(.*)$", "m")) || [])[1] || "", stage = line("단계");
   name = (status.match(/^# (.+?)(?: 현황)?\s*$/m) || [])[1] || d.root.split("/").pop();
+  const steps = phases.some(h => h.cards.length) ? [] : await stages(d, L, line("다음 작업"));
   const at = p => stage.indexOf(p.path.split("/").pop()); // 여러 단계가 적혀 있으면 먼저 나온 것
   const cur = phases.filter(p => !p.archived && at(p) >= 0).sort((a, b) => at(a) - at(b))[0] || phases.find(p => !p.archived && p.cards.some(c => c.state !== "완료")) || phases[0];
   const fb = []; for (const e of await soft(d.list(L.feedback), [])) if (/^FB-.*\.md$/.test(e.name)) { const p = L.feedback + "/" + e.name, t = await soft(d.read(p), ""); fb.push({path: p, title: t.split(/\r?\n/)[0].replace(/^#\s*/, "") || e.name, state: (t.match(/상태:\s*([^\s-]+)/) || [])[1] || ""}); }
@@ -292,9 +311,9 @@ async function readProject(d, archived) {
   }
   for (const x of recs) x.prev = order.slice(0, x.at).reverse(); // 이 기록 앞에 끝난 작업. 가까운 것부터
   const open = new Set(phases.flatMap(p => p.cards).filter(c => c.state !== "완료" && c.state !== "검증대기").map(c => c.id)), n = [...since].filter(i => !open.has(i)).length;
-  return {d, L, name, phases, old, road, later, cur, review: {n, last: review}, recs, status: {stage, run: line("진행 중"), next: line("다음 작업"), sec: sections(status)}, fb, at: new Date(), watch: [L.status, L.plan + "/roadmap.md", L.plan + "/backlog.md", ...found, ...phases.filter(h => !h.archived).flatMap(h => h.cards).filter(c => !c.old && c.file && c.state !== "완료").map(c => c.file), ...logs.slice(-1)]};
+  return {d, L, name, phases, old, road, later, cur, review: {n, last: review}, recs, status: {stage, run: line("진행 중"), next: line("다음 작업"), sec: sections(status)}, fb, at: new Date(), stages: steps, watch: [...steps.map(x => x.path), L.status, L.plan + "/roadmap.md", L.plan + "/backlog.md", ...found, ...phases.filter(h => !h.archived).flatMap(h => h.cards).filter(c => !c.old && c.file && c.state !== "완료").map(c => c.file), ...logs.slice(-1)]};
 }
-const stamp = async p => (await each(p.watch, f => soft(p.d.time(f), 0))).join() + (p.phases.some(h => h.cards.some(c => c.commit)) ? await soft(p.d.git(["rev-parse", "HEAD"]), "") : ""); // 커밋은 문서의 시각을 바꾸지 않는다
+const stamp = async p => (await each(p.watch, f => soft(p.d.time(f), 0))).join() + (p.phases.some(h => h.cards.some(c => c.commit)) ? "|" + await soft(p.d.git(["rev-parse", "HEAD"]), "") : ""); // 커밋은 문서의 시각을 바꾸지 않는다
 
 /* ---------- 글 표시: 모두 이스케이프한 뒤 코드·굵게·링크만 살림 ---------- */
 function md(s, base = "") {
@@ -334,7 +353,7 @@ function openRec(i) {
   if (!$("dlg").open) $("dlg").showModal(); $("dlg").scrollTop = 0;
 }
 const cardBtn = c => { const w = waits(c);
-  return `<button class="card ${SC[c.state]}" data-card="${esc(c.id)}" data-phase="${esc(c.phase.path)}"><span class="id">${ico(c.state)}${esc(c.id)}</span><em>${md(c.name).replace(/<\/?(button|a)\b[^>]*>/g, "")}</em><span class="tags">${c.commit ? tag("커밋 대기", "s-done") : ""}${c.reason ? tag(c.reason, "s-stop") : ""}${c.warn ? tag(c.warn, "s-stop") : ""}${kind(c)}${size(c)}${batch(c)}${w.length ? tag(`${w[0]}${w.length > 1 ? ` 외 ${w.length - 1}개` : ""} 먼저`) : ""}${c.old ? tag("옛 형식") : ""}</span></button>`; };
+  return `<button class="card ${SC[c.state]}" data-card="${esc(c.id)}" data-phase="${esc(c.phase.path)}"><span class="id">${ico(c.state)}${esc(c.id)}</span><em>${md(c.name).replace(/<\/?(button|a)\b[^>]*>/g, "")}</em><span class="tags">${c.commit ? tag("커밋 대기", "s-done") : ""}${c.reason ? tag(c.reason, "s-stop") : ""}${c.warn ? tag(c.warn, "s-stop") : ""}${c.state === "대기" && field(c, "다시 볼 것") ? tag("다시 볼 것", "s-check") : ""}${kind(c)}${size(c)}${batch(c)}${w.length ? tag(`${w[0]}${w.length > 1 ? ` 외 ${w.length - 1}개` : ""} 먼저`) : ""}${c.old ? tag("옛 형식") : ""}</span></button>`; };
 /* 지금 해야 할 검증과 구조 점검: Docket이 권하는 때와 같은 기준 (conventions §6, §11) */
 const live = p => p.phases.filter(h => !h.archived).flatMap(h => h.cards), safe = l => l.every(c => /^[A-Za-z0-9-]+$/.test(c.id)), ids = l => l.map(c => c.id).join(" ");
 const holds = p => { const r = live(p).find(c => c.state === "진행"); return r ? `진행 중인 ${r.id}을(를) 먼저 마쳐야 합니다.` : ""; };
@@ -355,7 +374,17 @@ const act = x => x.commit ? `<button class="go" data-commit="${esc(x.commit)}">�
 const box = (x, inner = "") => `<div class="todo ${x.hot || "cool " + x.c}"${x.job ? ` data-job="${esc(x.job)}"` : ""}><b>${esc(x.t)}</b><p>${esc(x.why)}${x.hot && x.hold ? " " + esc(x.hold) : ""}</p>${x.hot ? act(x) : ""}${inner}</div>`;
 function review(p) { const go = inspecting(cur), r = !go && live(p).find(c => c.state === "진행");
   return p.review.n < p.L.every ? "" : box({job: "restructure", hot: "h4", t: "구조 점검", why: go ? "구조 점검을 하고 있습니다. 결과를 처리하고 기록하면 이 카드는 사라집니다." : `${p.review.last ? `지난 점검(${p.review.last}) 뒤` : "아직 점검한 적 없이"} 작업 ${p.review.n}개를 마쳤습니다.${r ? ` ${r.id}이(가) 진행 중이라 마친 뒤에 하는 편이 좋습니다.` : ""}`, cmd: "/docket:restructure"}); }
+const PACE = {"카드마다": "카드 하나를 끝낼 때마다 멈추고, 고칠 것과 커밋을 묻습니다.", "단계 이어서": "묻지 않고 단계의 카드를 이어서 진행하며 카드마다 로컬 커밋까지 합니다. 푸시는 하지 않습니다."};
 const DOTS = `<i class="dots" aria-hidden="true"></i>`;
+function redo(p) { // STATUS의 고칠 문서 (conventions §9). 예전 형식은 제목에 /docket:revise가 있는 목록이다
+  const s = p.status.sec, k = Object.keys(s).find(k => /^고칠 문서/.test(k)) || Object.keys(s).find(k => k.includes("/docket:revise")), l = (k ? s[k] : []).filter(x => /^- /.test(x)).map(x => x.slice(2).trim()).filter(x => x && !/^(없음|\{\{)/.test(x)); if (!l.length) return null;
+  const open = live(p).filter(c => c.state !== "완료"), top = nextOf(p), due = l.filter(x => { const id = x.match(/([A-Za-z0-9]+-[A-Za-z0-9-]+)\s*전에/)?.[1]; return id && (id === top?.id || open.some(c => c.id === id && c.state === "막힘") || !open.some(c => c.id === id)); });
+  return {l, due, top};
+}
+function revising(p) {
+  const r = redo(p), go = inspecting(cur, "revise"); if (!r) return ""; const run = !go && live(p).find(c => c.state === "진행"), base = dirOf(p.L.status), late = r.l.filter(x => !r.due.includes(x));
+  return box({job: "revise", hot: r.due.length ? "s-check" : "h0", t: "문서 개정", why: go ? "문서를 고치고 있습니다. 고친 것은 이 목록에서 사라집니다." : `확정된 문서 중 고칠 것이 ${r.l.length}건 있습니다.${r.due.length ? ` ${r.due.length}건은 ${r.top ? r.top.id + "을(를) 시작하기 전에 " : "지금 "}고쳐야 합니다.` : ""}${run ? ` ${run.id}이(가) 진행 중이라 마친 뒤에 하는 편이 좋습니다.` : ""}`, cmd: "/docket:revise 고칠 문서"}, `<details><summary>고칠 것 보기</summary><ul>${[...r.due, ...late].map(x => `<li>${md(x, base)}</li>`).join("")}</ul></details>`);
+}
 const waiting = o => !!o?.ans?.wait && o.ans.askAt > (o.t?.sent || 0); // 답을 보낸 뒤에는 새 질문만 센다
 function mood(o) { // Claude가 지금 무엇을 하는가: ask 답을 기다림, run 일하는 중, back 뒤에서 도는 리뷰나 명령을 기다림
   const t = o?.t, a = o?.ans; if (!t?.live && !t?.busy) return null;
@@ -364,15 +393,17 @@ function mood(o) { // Claude가 지금 무엇을 하는가: ask 답을 기다림
   return a?.back ? {k: "back", at: a.back.at, act: a.back.t} : null;
 }
 const told = o => ((o.t?.cmdAt || 0) > (o.ans?.cmdAt || 0) ? o.t.cmd : o.ans?.cmd || "").match(/^\/docket:([\w-]+)\s*(.*)$/) || []; // 마지막으로 시킨 Docket 명령
-const inspecting = o => !!o?.t?.live && told(o)[1] === "restructure"; // 구조 점검을 시켰다. 끝나면 일지에 기록되어 카드가 사라진다
+const inspecting = (o, n = "restructure") => !!o?.t?.live && told(o)[1] === n && (n !== "revise" || !!mood(o) && !live(o.p).some(c => told(o)[2].split(/\s+/).includes(c.id))); // 개정은 목록이 남을 수 있어 일하는 동안만 센다. 구조 점검을 시켰다. 끝나면 일지에 기록되어 카드가 사라진다
 function spot(o) { // 지금 하는 일이 어느 카드의 것인가. 카드와 상관없는 명령이면 없음
-  const [, n, a] = told(o), ws = (a || "").split(/\s+/).filter(Boolean), el = $("view");
-  if (n === "verify" || n === "restructure") { const l = [...el.querySelectorAll(`[data-job^="${n}"]`)]; return l.find(e => ws.some(w => e.dataset.job.split(" ").includes(w))) || l[0]; }
+  const [, n, a] = told(o), ws = (a || "").split(/\s+/).filter(Boolean), el = $("view"), step = n && !(P && all().length) && el.querySelector(`[data-stage="${n}"]`); if (step || !P) return step;
+  const when = c => (c.commit ? 0 : 1e15) + (P.when.get(c.file) || 0), on = live(P).filter(c => c.state === "진행").sort((a, b) => when(b) - when(a))[0], face = c => [...el.querySelectorAll("[data-card]")].find(e => e.dataset.card === c.id);
+  if (on && P.when.get(on.file) > Math.max(o.t?.cmdAt || 0, o.ans?.cmdAt || 0)) return face(on); // 마지막 명령 뒤에 시작한 카드. 한 번 시켜 여러 작업을 잇달아 할 때도 따라간다
+  if (n === "verify" || n === "restructure" || n === "revise") { const l = [...el.querySelectorAll(`[data-job^="${n}"]`)]; const e = l.find(e => ws.some(w => e.dataset.job.split(" ").includes(w))) || (n === "revise" && live(P).some(c => ws.includes(c.id)) ? null : l[0]); if (e || n !== "revise") return e; }
   if (n && !["next", "plan", "revise"].includes(n)) return null;
-  const c = live(P).find(c => ws.includes(c.id)) || (n && n !== "next" ? null : live(P).find(c => c.state === "진행")); return c && [...el.querySelectorAll("[data-card]")].find(e => e.dataset.card === c.id);
+  const c = live(P).find(c => ws.includes(c.id)) || (n && n !== "next" ? null : on); return c && face(c);
 }
 function going() { // 카드에 진행 표시를 붙인다. 글자만 바꿔 화면을 다시 그리지 않는다
-  const m = P && cur && (tab === "board" || tab === "list") ? mood(cur) : null, at = m && spot(cur); let e = $("view").querySelector(".going");
+  const m = cur && (P || cur.fresh) && (tab === "board" || tab === "list") ? mood(cur) : null, at = m && spot(cur); let e = $("view").querySelector(".going");
   if (e && e.parentNode !== at) { e.remove(); e = null; } if (!at) return;
   if (!e) { e = document.createElement("span"); e.innerHTML = `<span class="tm"></span><b></b><span class="ac"></span>`; at.classList.contains("todo") ? at.querySelector("p").after(e) : at.append(e); }
   const c = "going " + (m.k === "ask" ? "s-check" : "s-run"), h = {ask: "응답 대기 중", run: "진행 중", back: "뒤에서 진행 중"}[m.k], n = Math.max(0, Math.floor((Date.now() - (m.at || Date.now())) / 1000)), tm = n < 60 ? n + "초" : n < 3600 ? `${Math.floor(n / 60)}분 ${n % 60}초` : `${Math.floor(n / 3600)}시간 ${Math.floor(n % 3600 / 60)}분`;
@@ -380,12 +411,13 @@ function going() { // 카드에 진행 표시를 붙인다. 글자만 바꿔 화
   if (e.children[0].textContent !== tm) e.children[0].textContent = tm; if (e.children[2].textContent !== m.act) e.children[2].textContent = m.act;
 }
 setInterval(() => { if (document.hidden) return; // 구조 점검을 시작하거나 멈추면 카드를 다른 열로 옮긴다
-  const b = P && tab === "board" && $("view").querySelector('.col [data-job="restructure"]'); if (b && !!b.closest(".col.s-run") !== inspecting(cur)) draw(); else going(); }, 500);
+  const off = P && tab === "board" && ["restructure", "revise"].some(n => { const b = $("view").querySelector(`.col [data-job="${n}"]`); return b && !!b.closest(".col.s-run") !== inspecting(cur, n); }); if (off) draw(); else going(); }, 500);
 const held = o => mood(o)?.k === "back" && o.ans.back.at > (o.ans.said || 0); // 마지막에 시킨 일이 뒤에서 도는 동안. 그 뒤에 말을 했다면(켜 둔 서버 등) 막지 않는다
 const idle = () => { const t = cur?.t; return able() && !(t?.live && (t.ask || t.work)) && !t?.q && !t?.busy && !held(cur); }; // 새 일을 보내도 되는가
 function commits() { // 바로 보내는 단추는 Claude의 상태에 따라 켜고 끈다
   const t = cur?.t, no = !idle(); for (const b of document.querySelectorAll("[data-commit]")) { b.disabled = no; b.textContent = t?.ask ? "아래 질문에 먼저 답하세요" : t?.work || held(cur) ? "Claude가 마무리하는 중" : t?.q || t?.busy ? "보내는 중" : "커밋하기"; }
-  for (const b of document.querySelectorAll("[data-run]")) { b.disabled = no || "hold" in b.dataset; b.title = no ? "Claude가 지금 일을 마치면 누를 수 있습니다." : b.dataset.run; } going(); }
+  for (const b of document.querySelectorAll("[data-run]")) { b.disabled = no || "hold" in b.dataset; b.title = no ? "Claude가 지금 일을 마치면 누를 수 있습니다." : b.dataset.run; }
+  const k = document.querySelector("[data-hot]"); if (k) k.disabled = no; going(); }
 /* 단계 목록 (conventions §6): 계획 폴더의 roadmap.md 표가 원본이고, 백로그는 backlog.md에서 읽는다. 로드맵에 줄이 없는 단계 파일은 카드를 놓치지 않게 "목록에 없음"으로 보인다 */
 const GROUPS = [["진행 중", "s-run"], ["대기", "s-wait"], ["보류", "s-check"], ["백로그", "h4"], ["목록에 없음", "s-stop"], ["완료", "s-done"]];
 const parts = t => { const m = t.match(/^(?:개발\s*)?(?:단계|Phase)\s*(\d+)\s*[:：—–-]\s*(.+)$/i); return m ? {no: m[1], name: m[2]} : {no: "", name: t}; };
@@ -407,7 +439,7 @@ function rail() {
   if (P && cur && tab === "docs") return docRail(); $("rail").setAttribute("aria-label", "단계"); $("rail").classList.remove("dl");
   const el = $("rail"), on = !!P && !!cur && (tab === "board" || tab === "list") && P.track.length > 0; $("work").classList.toggle("two", on); el.hidden = !on; if (!on) return;
   const sel = chosen(), m = mood(cur), at = el.contains(document.activeElement) ? document.activeElement.dataset.ph : undefined, w = (x, s) => x.h.cards.filter(c => c.state === s).length;
-  put("rail", `<h2>단계</h2><button data-ph="*"${sel === "*" ? ` aria-current="true"` : ""}>모든 단계</button>` + GROUPS.map(([g, c]) => { const l = P.track.filter(x => x.g === g); return !l.length ? "" : `<section class="${c}"><h3>${g}<span>${l.length}</span></h3>${l.map(x => `<button data-ph="${esc(x.key)}" title="${esc(plain([x.no && (/^\d/.test(x.no) ? "단계 " : "") + x.no, x.name, x.sub].filter(Boolean).join(" — ")))}"${sel === x.key ? ` aria-current="true"` : ""}><span class="r">${x.no ? `<span class="no">${esc(x.no)}</span>` : ""}<span class="nm">${esc(plain(x.name))}</span>${x.n ? `<span class="ct">${x.done}/${x.n}</span>` : ""}</span>${g === "진행 중" && x.n ? `<span class="bar" aria-hidden="true">${["완료", "검증대기", "진행", "막힘"].filter(s => w(x, s)).map(s => `<i class="${SC[s]}" style="width:${w(x, s) / x.n * 100}%"></i>`).join("")}</span>` : ""}${x.h === P.cur && m && g === "진행 중" ? `<span class="su">${m.k === "ask" ? "응답 대기 중" : "진행 중"}${DOTS}</span>` : x.sub ? `<span class="su">${esc(plain(x.sub))}</span>` : ""}</button>`).join("")}</section>`; }).join("") + (P.road.length && !P.track.some(x => x.g === "목록에 없음") ? "" : `<div class="fix"><p>${P.road.length ? "단계 목록에 빠진 단계가 있습니다." : "단계 목록(roadmap.md)이 없어 완료된 단계와 대기 중인 단계를 나누어 보일 수 없습니다."}</p>${able() ? `<button data-run="/docket:adopt">단계 목록 맞추기</button>` : ""}</div>`));
+  put("rail", `<h2>단계</h2><button data-ph="*"${sel === "*" ? ` aria-current="true"` : ""}>모든 단계</button>` + GROUPS.map(([g, c]) => { const l = P.track.filter(x => x.g === g); return !l.length ? "" : `<section class="${c}"><h3>${g}<span>${l.length}</span></h3>${l.map(x => `<button data-ph="${esc(x.key)}" title="${esc(plain([x.no && (/^\d/.test(x.no) ? "단계 " : "") + x.no, x.name, x.sub].filter(Boolean).join(" — ")))}"${sel === x.key ? ` aria-current="true"` : ""}><span class="r">${x.no ? `<span class="no">${esc(x.no)}</span>` : ""}<span class="nm">${esc(plain(x.name))}</span>${x.n ? `<span class="ct">${x.done}/${x.n}</span>` : ""}</span>${g === "진행 중" && x.n ? `<span class="bar" aria-hidden="true">${["완료", "검증대기", "진행", "막힘"].filter(s => w(x, s)).map(s => `<i class="${SC[s]}" style="width:${w(x, s) / x.n * 100}%"></i>`).join("")}</span>` : ""}${x.h === P.cur && m && g === "진행 중" ? `<span class="su">${m.k === "ask" ? "응답 대기 중" : "진행 중"}${DOTS}</span>` : x.sub ? `<span class="su">${esc(plain(x.sub))}</span>` : ""}${x.h?.flow === "단계 이어서" && g !== "완료" ? `<span class="su">단계 이어서 진행</span>` : ""}</button>`).join("")}</section>`; }).join("") + (P.road.length && !P.track.some(x => x.g === "목록에 없음") ? "" : `<div class="fix"><p>${P.road.length ? "단계 목록에 빠진 단계가 있습니다." : "단계 목록(roadmap.md)이 없어 완료된 단계와 대기 중인 단계를 나누어 보일 수 없습니다."}</p>${able() ? `<button data-run="/docket:adopt">단계 목록 맞추기</button>` : ""}</div>`));
   if (at !== undefined && !el.contains(document.activeElement)) [...el.querySelectorAll("[data-ph]")].find(b => b.dataset.ph === at)?.focus();
 }
 function planned() { // 아직 카드가 없는 단계나 백로그를 골랐을 때
@@ -415,17 +447,22 @@ function planned() { // 아직 카드가 없는 단계나 백로그를 골랐을
   if (x.r) return `<section class="sec panel h0"><h2>${esc(/^\d/.test(x.no) ? `단계 ${x.no}` : x.no)}${tag(x.g, GROUPS.find(g => g[0] === x.g)[1])}</h2><h3>목표</h3><p>${md(x.r.goal || "적힌 내용 없음", base)}</p><h3>완료 기준</h3><p>${md(x.r.done || "적힌 내용 없음", base)}</p>${x.g === "완료" ? "" : `<p class="dim">아직 작업 카드가 없습니다. ${open ? "지금 단계를 마친 뒤 계획하면 여기에 카드가 나옵니다." : "계획을 세우면 카드가 나옵니다."}</p>${open || !able() || !/^\d+$/.test(x.no) ? "" : `<div class="acts"><button class="main" data-run="/docket:plan ${x.no}">이 단계 계획하기</button></div>`}`}</section>`;
   return `<section class="sec panel h4"><h2>백로그${tag(P.later.length + "개")}</h2><p class="dim">아직 단계에 넣지 않은 일입니다. 단계를 계획할 때 골라 작업 카드로 만듭니다.</p>${P.later.map((b, i) => `<div class="later${"back:" + i === k ? " on" : ""}"><h3>${md(Object.values(b)[0], base)}</h3>${Object.entries(b).slice(1).filter(e => e[1]).map(([n, v]) => `<p><b>${esc(n)}</b> ${md(v, base)}</p>`).join("")}</div>`).join("")}</section>`;
 }
+const road = l => `<ol class="road">${l.map((x, i) => `<li data-stage="${x.cmd}" class="${x.now ? "here" : x.state === "끝" ? "done" : ""}"${x.now ? ` aria-current="step"` : ""}><i aria-hidden="true">${x.state === "끝" && !x.now ? "✓" : i + 1}</i><div><b>${x.name}</b>${x.state === "초안" ? tag("초안", "s-check") : x.state && !x.now ? `<button class="lnk" data-open="${esc(x.path)}">문서 보기</button>` : ""}<p>${x.text}</p>${!x.now ? "" : x.form || (able() ? `<button class="go" data-run="/docket:${x.cmd}">${x.name} ${x.state ? "이어서 하기" : "시작하기"}</button>` : `<p><code>/docket:${x.cmd}</code></p>`)}</div></li>`).join("")}</ol>`;
+function newborn(f) { // 아직 Docket을 시작하지 않은 폴더. 코드가 있으면 adopt를 먼저 권한다
+  const kick = `<form id="kick"><input id="idea" autocomplete="off" aria-label="무엇을 만드나요" placeholder="무엇을 만들고 싶은지 한 줄로 (비워도 됩니다)" value="${esc(cur.ui.idea || "")}"><button class="go" data-hot>${f.draft ? "개요 이어서 쓰기" : "킥오프 시작하기"}</button></form>`;
+  return `<div class="box"><p class="dim">${esc(cur.root)}</p>${f.code ? `<section class="panel lead" data-stage="adopt"><h2>이미 있는 프로젝트에 도입하기</h2><p>이 폴더에는 코드가 있습니다. 있는 문서와 코드를 살펴 Docket에 맞추고, 그다음부터 작업 카드로 진행합니다.</p><button class="go" data-run="/docket:adopt">Docket 도입하기</button></section><h2>또는 처음부터 시작하기</h2>` : `<h2>새 프로젝트 시작하기</h2>`}<p class="dim">버튼을 누르면 Claude가 아래에서 질문합니다. 처음 여는 폴더라면 이 폴더를 믿는지 먼저 물을 수 있습니다.</p>${road(STEPS.map(([cmd, name, , text], i) => ({cmd, name, text, now: !i, form: kick})))}</div>`;
+}
 const body = () => (tab === "board" || tab === "list") && planned() || (views[tab]?.() ?? "");
 const views = {
   board() {
     const cs = shown(), cols = STATES.filter(s => s !== "막힘" || cs.some(c => c.state === s));
-    if (!all().length) return `<div class="box"><h2>아직 작업 카드가 없습니다</h2><p>개발 계획을 세우면 여기에 나타납니다. Claude Code에서 <code>/docket:plan</code>을 실행하세요. 지금까지의 진행은 현황 탭에서 볼 수 있습니다.</p></div>`;
+    if (!all().length) return `<div class="box"><h2>작업 카드를 만들기까지</h2><p class="dim">한 단계를 마치고 확정하면 다음 단계의 버튼이 켜집니다. 질문은 아래에 나옵니다.</p>${road(P.stages)}</div>`;
     return `<div class="board">` + cols.map(s => {
       let list = cs.filter(c => c.state === s), n = list.length, more = "", note = "", rec = s === "완료" ? records(list) : new Map(), row = c => (rec.get(c.id) || []).map(recBtn).join("") + cardBtn(c);
       if (s === "완료") { list = list.reverse(); if (n > cur.ui.done) { more = `<button id="more">${n - cur.ui.done}개 더 보기</button>`; list = list.slice(0, cur.ui.done); } else more = (rec.get("") || []).map(recBtn).join(""); }
       if (s === "검증대기") { const has = new Set(list); for (const g of groups(P)) { const l = g.cards.filter(c => has.has(c)); if (l.length) note += box(g, `<div class="in">${l.map(cardBtn).join("")}</div>`); l.forEach(c => has.delete(c)); } list = [...has]; }
       if (s === "진행") { for (const c of list.filter(c => c.commit)) note += box({hot: "s-run", t: "커밋만 남음", why: `커밋하면 ${c.commit}로 넘어갑니다.`, commit: safe([c]) ? c.id : ""}, `<div class="in">${cardBtn(c)}</div>`); list = list.filter(c => !c.commit); }
-      return `<section class="col ${SC[s]}"><h2>${ico(s)}${s}<span>${n}</span></h2>${s === (inspecting(cur) ? "진행" : "대기") ? review(P) : ""}${note}${list.map(row).join("") || (note || more ? "" : `<p class="dim small">없음</p>`)}${more}</section>`; }).join("") + `</div>`;
+      return `<section class="col ${SC[s]}"><h2>${ico(s)}${s}<span>${n}</span></h2>${s === (inspecting(cur) ? "진행" : "대기") ? review(P) : ""}${s === (inspecting(cur, "revise") ? "진행" : "대기") ? revising(P) : ""}${note}${list.map(row).join("") || (note || more ? "" : `<p class="dim small">없음</p>`)}${more}</section>`; }).join("") + `</div>`;
   },
   list() {
     const cs = shown(); if (!cs.length) return `<div class="box"><p>조건에 맞는 작업이 없습니다.</p></div>`;
@@ -436,50 +473,53 @@ const views = {
     const row = l => l.split(/(?<!\\)\|/).slice(1, -1).map(x => x.trim()), rec = (s["최근 작업"] || []).filter(l => /^\|/.test(l)).slice(2).map(row);
     const sec = (k, c, html) => `<section class="sec panel ${c}"><h2>${k}${tag((html.match(/<li>/g) || []).length, "")}</h2>${html}</section>`;
     const memo = P.status.stage.length > 60 ? `<section class="sec panel h0"><h2>단계 메모</h2><p>${md(P.status.stage, base)}</p></section>` : "";
-    return `<div class="flow">` + memo + [["막힌 것", "s-stop"], ["미정 사항", "h3"], ["위험", "h1"], ["최근 결정", "h0"], ["후속 작업", "h2"]].filter(([k]) => key(k)).map(([k, c]) => sec(k, c, items(s[key(k)], base))).join("")
+    return `<div class="flow">` + memo + [["막힌 것", "s-stop"], ["고칠 문서", "s-check"], ["미정 사항", "h3"], ["위험", "h1"], ["최근 결정", "h0"], ["후속 작업", "h2"]].filter(([k]) => key(k)).map(([k, c]) => sec(k, c, items(s[key(k)], base))).join("")
       + (rec.length ? sec("최근 작업", "s-done", `<ul>${rec.map(r => `<li><b>${md(r[0] || "", base)}</b> ${md(r[1] || "", base)}</li>`).join("")}</ul>`) : "") + `</div>`;
   },
   feedback() { return `<section class="sec panel h0"><h2>피드백${tag(P.fb.length, "")}</h2>${P.fb.length ? `<ul>${P.fb.map(f => `<li>${tag(f.state || "상태 없음", f.state === "처리됨" ? "s-done" : f.state === "열림" ? "s-run" : "n")} ${P.d.live ? `<button class="lnk" data-open="${esc(f.path)}">${esc(f.title)}</button>` : esc(f.title)}</li>`).join("")}</ul>` : `<p class="dim">기록된 피드백이 없습니다.</p>`}</section>`; },
 };
 const TABS = [["board", "보드"], ["list", "목록"], ["status", "현황"], ["docs", "문서"], ["feedback", "피드백"], ["term", "터미널"]];
+function nextOf(p) { const n = p.status.next, wait = (p.cur?.cards || []).filter(c => c.state === "대기"); return wait.find(c => n.startsWith(c.id) && !/[\w-]/.test(n[c.id.length] || "")) || wait.find(c => !waits(c, p).length) || wait[0]; }
 function digest(p) { // 전체 화면과 프로젝트 화면이 함께 쓰는 요약. 카드에서 바로 읽고, 카드로 알 수 없을 때만 STATUS의 글을 쓴다
   const s = p.status, base = dirOf(p.L.status), h = p.cur, cs = h ? h.cards : [], n = x => cs.filter(c => c.state === x).length, live = p === P;
   const line = c => { const t = `<span class="no">${esc(c.id)}</span> ${md(c.name)}`; return `<p>${live ? `<button class="lnk" data-card="${esc(c.id)}" data-phase="${esc(c.phase.path)}">${t}</button>` : t}</p>`; }, text = v => `<p>${md(v || "없음", base)}</p>`;
   const open = p.phases.filter(h => !h.archived).flatMap(h => h.cards), run = open.filter(c => c.state === "진행");
-  const wait = cs.filter(c => c.state === "대기"), next = wait.find(c => s.next.startsWith(c.id) && !/[\w-]/.test(s.next[c.id.length] || "")) || wait.find(c => !waits(c, p).length) || wait[0];
+  const next = nextOf(p);
   const row = h && p.road.find(r => (r["계획"] || "").includes(h.path.split("/").pop())), t = h ? parts(h.title) : {}, goal = bare(row?.["목표"] || "").replace(/^[^:：]*[:：]\s*/, "");
-  const now = !cs.length ? text(s.stage) : `<p class="big">${t.no ? `<span class="no">단계 ${esc(t.no)}</span> ` : ""}${esc(plain(t.name))}</p>${goal && goal !== plain(t.name) ? `<small title="${esc(goal)}">${esc(goal)}</small>` : ""}`;
+  const now = !cs.length ? text(s.stage) : `<p class="big">${t.no ? `<span class="no">단계 ${esc(t.no)}</span> ` : ""}${esc(plain(t.name))}</p>${goal && goal !== plain(t.name) ? `<small title="${esc(goal)}">${esc(goal)}</small>` : ""}${cs.some(c => c.state !== "완료") ? `<small title="${esc(PACE[h.flow])}">진행 방식: ${h.flow}${h.stops ? ` · 멈출 곳: ${esc(plain(h.stops))}` : ""}</small>` : ""}`;
   return {now: [["지금 단계", now], ["진행 중", run.length ? run.map(line).join("") : text("")], ["다음 작업", next ? line(next) : text(open.some(c => s.next.startsWith(c.id)) ? n("검증대기") ? "검증대기 작업의 묶음 검증" : "" : s.next)]].map(([k, v]) => `<div><b>${k}</b>${v}</div>`).join(""),
     bar: cs.length ? `<div class="bar" aria-hidden="true">${["완료", "검증대기", "진행", "막힘"].filter(n).map(x => `<i class="${SC[x]}" style="width:${n(x) / cs.length * 100}%"></i>`).join("")}</div><div class="sums">${["완료", "검증대기", "진행", "막힘", "대기"].map(x => `<span${n(x) ? "" : ` class="nil"`}>${ico(x)}${x} <b>${n(x)}</b></span>`).join("")}<span class="all">전체 <b>${cs.length}</b></span></div>` : ""};
 }
 const count = (p, x) => p.phases.filter(h => !h.archived).flatMap(h => h.cards).filter(c => c.state === x).length;
 const label = o => [...projs.values()].some(x => x !== o && x.name === o.name) ? `${o.name} (${o.root.split("/").pop()})` : o.name; // 이름이 같으면 폴더 이름을 붙임
-const badge = o => (o.t?.live ? mood(o)?.k === "ask" ? tag("답 필요", "s-check") : mood(o) ? tag("진행 중", "s-run", DOTS) : `<span class="tag h2" title="Claude Code 실행 중">&gt;_</span>` : "") + (o.err ? tag("읽지 못함", "s-stop") : !o.p ? "" : ["막힘", "진행"].filter(x => count(o.p, x) && !(x === "진행" && mood(o))).map(x => tag(`${x} ${count(o.p, x)}`, SC[x])).join(""));
+const badge = o => (o.t?.live ? mood(o)?.k === "ask" ? tag("답 필요", "s-check") : mood(o) ? tag("진행 중", "s-run", DOTS) : `<span class="tag h2" title="Claude Code 실행 중">&gt;_</span>` : "") + (o.fresh && !mood(o) ? tag("시작 전") : "") + (o.err ? tag("읽지 못함", "s-stop") : !o.p ? "" : ["막힘", "진행"].filter(x => count(o.p, x) && !(x === "진행" && mood(o))).map(x => tag(`${x} ${count(o.p, x)}`, SC[x])).join(""));
 const face = o => `<i class="av h${[...projs.values()].indexOf(o) % 6}" aria-hidden="true">${esc([...o.name][0] || "?")}</i>`;
 function strip() {
   const el = $("projs"), at = el.contains(document.activeElement) ? document.activeElement.dataset.proj : undefined;
   el.hidden = !projs.size; document.body.classList.toggle("has", !el.hidden);
-  const h = (projs.size > 1 ? `<button data-proj="*"${cur ? "" : ` aria-current="page"`}><i class="av s-wait" aria-hidden="true">전</i><span class="nm">전체</span></button>` : "") + [...projs.values()].map(o => `<button data-proj="${esc(o.root)}" title="${esc(o.d.live ? o.root : "이 창에서만 보는 폴더")}"${o === cur ? ` aria-current="page"` : ""}>${face(o)}<span class="nm">${esc(label(o))}</span>${badge(o)}</button>`).join("") + `<button id="pick">프로젝트 추가</button>`;
+  const h = `<div class="ttl">Docket 보드 <span class="dim small">${VERSION}</span></div>` + (projs.size > 1 ? `<button data-proj="*"${cur ? "" : ` aria-current="page"`}><i class="av s-wait" aria-hidden="true">전</i><span class="nm">전체</span></button>` : "") + [...projs.values()].map(o => `<button data-proj="${esc(o.root)}" title="${esc(o.d.live ? o.root : "이 창에서만 보는 폴더")}"${o === cur ? ` aria-current="page"` : ""}>${face(o)}<span class="nm">${esc(label(o))}</span>${badge(o)}</button>`).join("") + `<button id="pick">프로젝트 추가</button>`;
   if (el.dataset.h === h) return; el.innerHTML = el.dataset.h = h;
   if (at) [...el.children].find(b => b.dataset.proj === at)?.focus();
 }
 const overview = () => `<div class="cols">` + [...projs.values()].map(o => { const g = o.p && digest(o.p);
   return `<section class="ov panel"><h2>${face(o)}<button class="lnk" data-proj="${esc(o.root)}">${esc(label(o))}</button>${badge(o)}</h2>${o.err ? `<p class="msg">${esc(o.err)}</p>` : ""}`
-    + (g ? `${g.bar}<div class="now">${g.now}</div>` : o.err ? "" : `<p class="dim">읽는 중입니다.</p>`) + `</section>`; }).join("") + `</div>`;
+    + (g ? `${g.bar}<div class="now">${g.now}</div>` : o.err ? "" : `<p class="dim">${o.fresh ? "아직 Docket을 시작하지 않은 폴더입니다. 열어서 시작할 수 있습니다." : "읽는 중입니다."}</p>`) + `</section>`; }).join("") + `</div>`;
+const tabBtn = ([k, t]) => `<button role="tab" id="tab-${k}" aria-selected="${tab === k}" data-tab="${k}">${t}</button>`;
 let drawn = "";
 function draw() {
   bar();
   P = cur?.p || null; say(P ? cur.err : ""); $("acts").hidden = false; $("close").hidden = !cur; $("reload").hidden = !desktop?.fs; $("inst").hidden = !canInstall;
   $("name").textContent = cur ? label(cur) : "전체 프로젝트"; $("head").hidden = !P;
-  $("ctl").hidden = !P; $("tools").hidden = !P || !(tab === "board" || tab === "list") || !P.phases.length; $("view").style.marginTop = P ? "" : "18px";
+  $("ctl").hidden = !P && !cur?.fresh; $("tools").hidden = !P || !(tab === "board" || tab === "list") || !P.phases.length; $("view").style.marginTop = P ? "" : "18px";
   const key = (cur ? cur.root : "*") + "|" + tab, x = drawn === key && $("view").querySelector(".board")?.scrollLeft; drawn = key;
   if (!cur || !P) rail();
   if (!cur) { $("view").innerHTML = overview(); return; }
+  if (!P && cur.fresh) { if (tab !== "term" || !able()) tab = "board"; $("tabs").innerHTML = [["board", "시작"], ["term", "터미널"]].filter(([k]) => k !== "term" || able()).map(tabBtn).join(""); const f = document.activeElement?.id === "idea"; $("view").innerHTML = tab === "board" ? newborn(cur.fresh) : ""; if (f) $("idea")?.focus(); bar(); return; }
   if (!P) { $("view").innerHTML = `<div class="box">${cur.err ? `<p class="msg" role="alert">${esc(cur.err)}</p><p class="dim">${esc(cur.d.live ? cur.root : "")}</p>` : `<p>읽는 중입니다.</p>`}</div>`; return; }
   const g = digest(P); $("now").innerHTML = g.now; $("bar").hidden = !g.bar; $("bar").innerHTML = g.bar;
   $("prog").textContent = [`${P.at.toLocaleTimeString("ko-KR")}에 읽음${P.d.live ? "" : " (한 번 읽은 내용이라 저절로 갱신되지 않음. 새로 읽으려면 프로젝트 추가에서 같은 폴더를 다시 고르세요)"}`].filter(Boolean).join(" · ");
   const tabs = TABS.filter(([k]) => k !== "term" || able()); if (!tabs.some(([k]) => k === tab)) tab = "board";
-  $("tabs").innerHTML = tabs.map(([k, t]) => `<button role="tab" id="tab-${k}" aria-selected="${tab === k}" data-tab="${k}">${t}</button>`).join("");
+  $("tabs").innerHTML = tabs.map(tabBtn).join("");
   P.track = track(P); filters(); rail(); if (tab === "docs") docs(); else $("view").innerHTML = body(); commits(); if (x) $("view").querySelector(".board").scrollLeft = x;
 }
 function filters() { // 고른 값은 프로젝트마다 cur.ui에 둔다. 단계를 고르지 않았으면 지금 단계를 따라간다
@@ -494,7 +534,7 @@ const save = () => desktop?.fs && store.set("projects", [...projs.values()].filt
 function refresh(o) {
   return o.job ||= (async () => {
     let arc;
-    do { arc = o.arc; const t0 = Date.now(); try { const p = await readProject(o.d, arc); p.mark = o.d.live ? await stamp(p) : "";
+    do { arc = o.arc; const t0 = Date.now(); try { o.fresh = o.d.live ? await probe(o.d) : null; if (o.fresh) { o.p = null; o.err = ""; continue; } const p = await readProject(o.d, arc); p.mark = o.d.live ? await stamp(p) : ""; const tm = p.mark.split(","); p.when = new Map(p.watch.map((f, i) => [f, parseFloat(tm[i]) || 0]));
       if (p.mark && p.mark.split(",").some(m => parseFloat(m) >= t0 - 100)) { p.mark = ""; setTimeout(poll, 700, o !== cur); } // 읽는 동안 바뀐 파일이 있으면 곧 다시 읽는다. 카드와 STATUS는 잇달아 바뀐다
       o.p = p; o.err = ""; o.name = p.name; } catch (e) { o.err = why(e); } } while (o.arc !== arc);
     o.job = null; if (projs.get(o.root) !== o) return; // 읽는 동안 탭을 닫음
@@ -514,7 +554,7 @@ async function restore() { // 저장해 둔 프로젝트를 모두 연다. 보�
 let polling = false, turn = 0;
 async function poll(every) { // 바뀐 프로젝트만 다시 읽는다
   if (polling) return; polling = true;
-  try { await each([...projs.values()].filter(o => o.d.live && !o.job && (every || !cur || o === cur)), async o => { if (!o.p ? every : await stamp(o.p).catch(() => "") !== o.p.mark) await refresh(o); }, 2); } finally { polling = false; }
+  try { await each([...projs.values()].filter(o => o.d.live && !o.job && (every || !cur || o === cur)), async o => { if (o.fresh ? JSON.stringify(await probe(o.d).catch(() => null)) !== JSON.stringify(o.fresh) : !o.p ? every : await stamp(o.p).catch(() => "") !== o.p.mark) await refresh(o); }, 2); } finally { polling = false; }
 }
 function why(e) { const m = String(e?.message || e); return /^EPERM/.test(m) ? "파일을 읽을 권한이 없습니다. 권한 설정에서 이 앱을 허용한 뒤 다시 시도하세요." : /^ENOENT/.test(m) ? "폴더나 파일을 찾을 수 없습니다. 옮겼거나 이름을 바꿨는지 확인하세요." : /^ENOSYS/.test(m) ? "이 컴퓨터에서는 앱의 파일 읽기가 꺼져 있습니다." : m; }
 
@@ -546,7 +586,7 @@ async function begin(o, fresh) {
     const [file, args] = make([had ? "--resume" : "--session-id", id]), p = t.p = desktop.pty.spawn(file, args, {cwd: o.root, cols: x.cols, rows: x.rows}), quiet = q => q.catch(() => {});
     t.live = true;
     p.onData(d => x.write(d, document.hidden ? seen : undefined)); x.onData(d => t.live && quiet(p.write(d))); x.onBinary(d => t.live && quiet(p.write(d))); x.onResize(({cols, rows}) => t.live && quiet(p.resize(cols, rows)));
-    const end = m => { if (!t.live) return; t.live = false; t.ask = null; t.work = false; t.note = m; strip(); if (o.t === t) bar(); };
+    const end = m => { if (!t.live) return; t.live = false; t.ask = null; t.work = false; t.q = ""; t.note = m; strip(); if (o.t === t) bar(); };
     p.onExit(({exitCode: c}) => end(c ? `Claude Code가 끝났습니다 (종료 코드 ${c}).` : "Claude Code가 끝났습니다.")); p.onError(e => end("Claude Code를 열지 못했습니다. " + why(e)));
     x.attachCustomKeyEventHandler(e => {
       const c = e.ctrlKey && !e.altKey && !e.shiftKey && e.key.toLowerCase();
@@ -560,17 +600,40 @@ const refit = t => { if (t.x && t.box.offsetParent) try { t.fit.fit(); } catch {
 /* 화면 읽기. 허용 여부를 묻는 창에 글자가 들어가면 답으로 처리될 수 있어, 입력칸이 보이고 비어 있을 때만 보낸다 */
 const HEAD = /^\s*Ask(\s+·\s+\S|\s{2,}\S.*\sSubmit\s*$)/, TICK = /\s*[√✓✔]\s*$/;
 function look(t) {
-  const b = t.x.buffer.active, rows = Array.from({length: t.x.rows}, (_, i) => b.getLine(b.baseY + i)), txt = rows.map(l => l ? l.translateToString(true).replace(/\s+[*·✢✳✶✻✽]?\s*$/, "") : ""), full = txt.filter(l => l.trim());
+  const b = t.x.buffer.active, rows = Array.from({length: t.x.rows}, (_, i) => b.getLine(b.baseY + i)), txt = rows.map(l => l ? l.translateToString(true).replace(/\s+[*·✢✳✶✻✽]?\s*$/, "") : ""), side = plane(t, rows, txt), full = txt.filter(l => l.trim());
   const foot = full.slice(-6).some(l => /\b(esc|enter) to (cancel|close|confirm|select)/i.test(l)), rule = l => /^\s*[─━]{10}/.test(l);
   const at = txt.findIndex((l, i) => i && /^[>❯](\s|$)/.test(l) && rule(txt[i - 1]));
   let empty = at > 0; if (empty) for (let c = 1; c < txt[at].length; c++) { const k = rows[at].getCell(c); if (k.getChars().trim() && !k.isDim()) empty = false; } // 흐린 글자는 예시 문구
   let hint = ""; if (empty && !foot) for (let i = at; i < txt.length && i < at + 6 && !rule(txt[i]); i++) hint += (i > at ? " " : "") + txt[i].replace(/^[>❯]/, "").trim(); // Claude Code가 추천하는 답
   let from = 0; if (foot || at < 0) { from = txt.findLastIndex((l, i) => rule(l) && txt.slice(i + 1).filter(x => x.trim()).length > 3) + 1; }
   let on = ""; const hd = foot ? rows[txt.findLastIndex((l, i) => i >= from && HEAD.test(l))] : null; if (hd) for (let c = 0; c < t.x.cols; c++) { const k = hd.getCell(c); if (k?.isInverse()) on += k.getChars(); }
-  return {on: on.replace(TICK, "").trim(), hint: hint.trim(), box: at > 0 && !foot, empty: empty && !foot, foot, text: txt.slice(from).filter((l, i, a) => l.trim() || a[i - 1]?.trim()).slice(foot ? -90 : -24).join("\n").trim()};
+  return {plan: side, on: on.replace(TICK, "").trim(), hint: hint.trim(), box: at > 0 && !foot, empty: empty && !foot, foot, text: txt.slice(from).filter((l, i, a) => l.trim() || a[i - 1]?.trim()).slice(foot ? -90 : -24).join("\n").trim()};
+}
+function plane(t, rows, txt) { // Claude Code가 계획을 화면 오른쪽 칸에 띄우고 시작을 기다리는 모양. 오른쪽을 떼어 내고 왼쪽만 남긴다
+  const at = txt.findLastIndex(l => /│\s+(\[ Start \]\s|esc to cancel\s*$)/.test(l)); if (at < 5) return null;
+  let c = t.x.cols - 1; const line = l => l?.getCell(c)?.getChars() === "│"; while (c > 20 && !line(rows[at])) c--; const on = rows.map(line); if (c <= 20 || on.slice(0, at).filter(Boolean).length < at * .8) return null;
+  const out = [], ready = /enter to start/.test(txt[at]); rows.forEach((l, i) => { if (!on[i]) return; if (i < at) out.push(l.translateToString(true, c + 1).replace(/^ {0,3}/, "").replace(/\s*✕\s*$/, "")); txt[i] = l.translateToString(true, 0, c).trimEnd(); });
+  return {text: out.join("\n").trim(), ready};
+}
+async function sketch(t, path, id) { // 계획 전문. 화면에는 한 쪽만 보이므로 파일에서 읽고, 화면의 계획과 제목이 같을 때만 쓴다
+  const s = await soft(desktop.fs.readFile(path, "utf8"), ""), h = s.match(/^#+\s*(.+)$/m)?.[1], bare = x => plain(x).replace(/\s/g, "").slice(0, 24);
+  if (t.ask === id && s && (!t.plan || h && bare(t.plan.text).startsWith(bare(h).slice(0, 12)))) { t.doc = s; if (cur?.t === t) bar(); }
+}
+async function plan(t, what) { // 계획 창의 단추. 입력칸이 비어 있을 때의 Enter가 시작이다
+  if (what === "say") return $("line").focus(); if (t.hand || !t.live) return; t.hand = true; const nap = () => new Promise(r => setTimeout(r, 500)); let v = look(t);
+  try { if (!v.plan) return; if (what === "shut") { press(t, "\x1b"); await nap(); if (look(t).plan) press(t, "\x1b"); return; }
+    if (!v.plan.ready) { press(t, "\x1b"); await nap(); v = look(t); }
+    if (v.plan?.ready && v.empty) { press(t, "\r"); t.sent = Date.now(); t.miss = ""; await nap(); } else { t.miss = "시작하지 못했습니다. 터미널 탭에서 확인해 주세요."; bar(); }
+  } finally { t.hand = false; }
 }
 const asked1 = t => { const ls = t.split("\n").map(plain).filter(Boolean), last = ls.at(-1) || ""; return /[?？]["'”’)]*\s/.test(last) ? last : ls.slice(-3).filter(x => /[?？]["'”’)]*$/.test(x)).pop() || ""; }; // 질문이 든 줄. 마지막 줄은 질문 뒤에 한마디가 붙어도 된다
 const plain = t => t.replace(/[*`_#]/g, "").trim();
+const ADV = {revise: "문서 개정하기", decide: "결정 기록하기", plan: "계획하기", verify: "검증하기", restructure: "구조 점검하기", "phase-end": "단계 정리하기", prd: "기획하기", "tech-stack": "기술 스택 정하기", spec: "설계하기", next: "다음 작업 하기"};
+function advised(text) { // 답의 끝부분에서 권한 다음 명령. 뒤에 붙은 말은 작업·묶음 번호와 "고칠 문서"만 받는다
+  const tail = String(text || "").replace(/```[\s\S]*?```/g, "").trim().split(/\n\s*\n/).slice(-3).join("\n"), m = new Map();
+  for (const x of tail.matchAll(/\/docket:([a-z-]+)(?:\s+(고칠 문서|[A-Z][A-Z0-9]*-[A-Za-z0-9]+(?![A-Za-z0-9-])|B\d+(?!\w)))?/g)) if (ADV[x[1]]) { const c = `/docket:${x[1]}${x[2] ? " " + x[2] : ""}`; m.set(c, `${ADV[x[1]]}${x[2] && x[2] !== "고칠 문서" ? ` (${x[2]})` : ""}`); }
+  return [...m].map(([c, n]) => [n, c]).slice(0, 4);
+}
 function picks(text, hint) { // 글로 묻는 질문의 답. 뜻이 하나로 정해지는 것만 단추로 만들고, 나머지는 직접 쓰게 둔다
   const ls = text.split("\n").map(plain).filter(Boolean), l = asked1(text), qs = l.split(/(?<=[.!?？])\s+/).filter(x => /[?？]["'”’)]*$/.test(x)), q = (qs.pop() || "").replace(/["'”’)]*$/, ""), out = [];
   const two = q.replace(/[?？]$/, "").split(/(?<=까요),?\s*(?:아니면\s+)?/).filter(Boolean), wh = /어느|어떤|어떻게|무엇|무슨|뭐|뭘|언제|누가|누구|어디|왜 |몇 /.test(q), pick = wh || /아니면|또는|[가-힣\d] ?중(에| |$)/.test(q);
@@ -620,23 +683,33 @@ function choices(text) { // 1부터 이어지는 선택지. 질문 창이 아닌
   for (const l of text.split("\n")) { const m = l.match(/^\s*[>❯]?\s*(\d)\.\s+(\S.*)$/); if (m && +m[1] === 1) out.length = 0; if (m && +m[1] === out.length + 1) out.push(m[2].trim()); }
   return out.length > 1 ? out : [];
 }
+const SAYS = {"Yes, I trust this folder": "이 폴더를 믿고 열기", "No, exit": "열지 않기"};
+function menu(text) { // 번호 없이 화살표로 고르는 선택지 (폴더를 믿는지 묻는 창 등)
+  const ls = text.split("\n"), cur = ls.map((l, i) => /^\s*[>❯]\s+(?!\d+\.)\S/.test(l) ? i : -1).filter(i => i >= 0), i = cur[0], col = l => l.search(/[^\s>❯]/); if (cur.length !== 1) return [];
+  const same = k => ls[k]?.trim() && col(ls[k]) === col(ls[i]); let a = i, b = i; while (same(a - 1)) a--; while (same(b + 1)) b++;
+  return b > a && b - a < 9 ? ls.slice(a, b + 1).map((l, k) => ({t: l.replace(/^[\s>❯]+/, "").trim(), on: a + k === i})) : [];
+}
+async function choose(t, k) { // 고른 줄까지 옮기고, 표시가 그 줄에 있는 것을 본 뒤에만 Enter를 누른다
+  if (t.hand || !t.live || look(t).text !== t.ask) return; const want = menu(t.ask)[k]?.t; if (!want) return; t.hand = true;
+  try { for (let n = 0; n < 10; n++) { const v = look(t).text, m = menu(v), at = m.findIndex(x => x.on), to = m.findIndex(x => x.t === want); if (at < 0 || to < 0) return; if (at === to) return void press(t, "\r"); press(t, at < to ? "\x1b[B" : "\x1b[A"); for (let i = 0; i < 30 && look(t).text === v; i++) await new Promise(r => setTimeout(r, 50)); } } finally { t.hand = false; }
+}
 function send(o, text) { if (!o.t?.live && !o.t?.busy) begin(o); o.t.q = text; o.t.ok = 0; o.t.at = Date.now(); if (text.startsWith("/docket:")) { o.t.cmd = text; o.t.cmdAt = Date.now(); } o.show = true; bar(); }
 const press = (t, k) => t.p.write(k).catch(() => {});
 function ring(o) { // 앱을 보고 있지 않을 때 답이 필요해지면 질문마다 한 번 알린다
   const m = mood(o); if (m?.k !== "ask") return; const key = o.t.ask ? "d" + o.t.at : "w" + o.ans.askAt; if (o.rung === key) return; o.rung = key;
   if (document.hasFocus() || Date.now() - (o.rungAt || 0) < 5000) return; o.rungAt = Date.now();
-  const l = (o.t.ask || o.ans.text).split("\n").map(plain).filter(Boolean), fq = o.t.ask && form(look(o.t))?.id, q = fq || (o.t.ask ? l.find(x => /[?？]$/.test(x)) : asked1(o.ans.text)) || "", full = `${label(o)}: 답이 필요합니다.${q ? " " + q : ""}`;
+  const l = (o.t.ask || o.ans.text).split("\n").map(plain).filter(Boolean), fq = o.t.ask && form(look(o.t))?.id, q = o.t.plan ? "계획을 확인해 주세요." : fq || (o.t.ask ? l.find(x => /[?？]$/.test(x)) : asked1(o.ans.text)) || "", full = `${label(o)}: 답이 필요합니다.${q ? " " + q : ""}`;
   desktop.notification?.show({body: full.length > 280 ? full.slice(0, 280) + "…" : full}).catch(() => {}); // 알림을 끈 사람에게는 화면 표시만
 }
 async function step(o) { // 0.3초마다: 상태를 살피고, 보낼 말이 있으면 보낸다
   const t = o.t; if (!t?.live || !t.x) return; const v = look(t);
-  t.odd = v.box ? 0 : t.odd + 1; const ask = (v.foot && t.odd > 1) || t.odd > 6 && !t.spin ? v.text : null, work = !!t.spin && !ask;
-  if (ask !== t.ask || work !== t.work) { const done = t.work && !work; t.ask = ask; t.work = work; t.at = Date.now(); strip(); ring(o); if (cur === o) bar(); if (done) reply(o); }
+  t.odd = v.box ? 0 : t.odd + 1; const pl = v.plan && !t.spin && !t.q && !t.sending ? v.plan : null, ask = pl ? pl.text || " " : (v.foot && t.odd > 1) || t.odd > 6 && !t.spin ? v.text : null, work = !!t.spin && !ask;
+  if (ask !== t.ask || work !== t.work) { const done = t.work && !work; t.ask = ask; t.plan = pl; t.doc = ""; t.work = work; t.at = Date.now(); const f = pl ? `${store.get("sids", {})[o.root]}-drafts/plan-for-review.md` : ask?.match(/[\\/]([\w-]+\.md)\s+·\s+esc to cancel/)?.[1]; if (f) sketch(t, "~/.claude/plans/" + f, ask); strip(); ring(o); if (cur === o) bar(); if (done) reply(o); }
   if (v.hint !== t.hint && !work) { t.hint = v.hint; if (cur === o) bar(); }
   if (!t.q || t.sending) return; t.ok = v.empty ? t.ok + 1 : 0; t.full = v.box && !v.empty; if (t.ok < 3) { if (cur === o) status(); return; }
-  t.sending = true; const q = t.q; t.x.paste(q); await new Promise(r => setTimeout(r, 450)); const w = look(t);
+  t.sending = true; const q = t.q; t.x.paste(q); let w; for (let i = 0; i < 10; i++) { await new Promise(r => setTimeout(r, 450)); w = look(t); if (!w.box || !w.empty) break; } // 막 연 뒤에는 넣은 글이 늦게 보인다
   if (w.box && !w.empty) { press(t, "\r"); t.note = ""; t.sent = Date.now(); } else t.note = "보내지 못했습니다. 터미널 탭에서 확인하세요.";
-  t.q = ""; t.sending = false; if (cur === o) bar();
+  t.q = ""; t.sending = false; strip(); if (cur === o) bar();
 }
 setInterval(() => { for (const o of projs.values()) step(o); }, 300);
 
@@ -736,29 +809,31 @@ function openDoc(path) { // 다른 탭이나 카드에서 눌러도 문서 탭�
 function docBack() { const h = cur.ui.hist.pop(); if (!h) return; tab = h.tab; cur.ui.doc = h.doc; cur.ui.back = h.tab === "docs" ? h.y : null; draw(); if (h.tab !== "docs") scrollTo(0, h.y); else $("doc")?.focus({preventScroll: true}); }
 const put = (id, h) => { const e = $(id); if (e.dataset.h !== h) e.innerHTML = e.dataset.h = h; };
 function status() {
-  const t = cur.t, [c, n, x] = t?.ask ? ["s-check", "답 필요", "Claude가 묻고 있습니다. 위에서 답하세요."] : t?.q ? ["s-wait", "보내는 중", `${t.q}${t.full && !t.busy ? " — 터미널 입력칸에 쓰던 글이 있어 기다립니다." : ""}`] : t?.busy ? ["s-wait", "여는 중", t.note] : t?.work ? ["s-run", "진행 중", "더 보내면 이어서 처리합니다."] : waiting(cur) ? ["s-check", "답 필요", "답을 고르거나 아래에 써서 보내세요."] : mood(cur)?.k === "back" ? ["s-run", "진행 중", `뒤에서 실행 중: ${cur.ans.back.t}`] : t?.live ? ["s-done", "준비됨", t.note] : ["n", "꺼짐", t?.note || "명령을 보내면 Claude Code를 엽니다."];
+  const t = cur.t, [c, n, x] = t?.ask ? ["s-check", "답 필요", t.plan ? "계획을 확인해 주세요. 고칠 점은 아래에 써서 보내면 됩니다." : "Claude가 묻고 있습니다. 위에서 답하세요."] : t?.q ? ["s-wait", "보내는 중", `${t.q}${t.full && !t.busy ? " — 터미널 입력칸에 쓰던 글이 있어 기다립니다." : ""}`] : t?.busy ? ["s-wait", "여는 중", t.note] : t?.work ? ["s-run", "진행 중", "더 보내면 이어서 처리합니다."] : waiting(cur) ? ["s-check", "답 필요", "답을 고르거나 아래에 써서 보내세요."] : mood(cur)?.k === "back" ? ["s-run", "진행 중", `뒤에서 실행 중: ${cur.ans.back.t}`] : t?.live ? ["s-done", "준비됨", t.note] : ["n", "꺼짐", t?.note || "명령을 보내면 Claude Code를 엽니다."];
   const go = !t?.ask && !t?.q && $("line").value.startsWith("/docket:"); // 채워 둔 명령은 Enter를 눌러야 나간다
-  put("st", `<span class="tag ${c}" role="status">${n}${n === "진행 중" ? DOTS : ""}</span><span class="t${go ? "" : " dim"}">${go ? "<b>Enter를 누르면 보냅니다.</b>" : esc(x)}</span>${t?.q ? `<button id="qdrop">취소</button>` : ""}${cur.ans?.text ? `<button id="ansb" aria-expanded="${!!cur.show}" aria-controls="ans">${cur.show ? "답 접기" : "답 보기"}</button>` : ""}${[["다음 작업", "/docket:next"], ["현황", "/docket:status"], ["피드백", "/docket:feedback"], ["단계 정리", "/docket:phase-end"]].map(([n, c]) => n === "피드백" ? `<button data-fill="${c} " title="입력창에 넣고 내용을 이어서 씁니다">${n}</button>` : `<button data-run="${c}" title="${c}">${n}</button>`).join("")}`); commits();
+  put("st", `<span class="tag ${c}" role="status">${n}${n === "진행 중" ? DOTS : ""}</span><span class="t${go ? "" : " dim"}">${go ? "<b>Enter를 누르면 보냅니다.</b>" : esc(x)}</span>${t?.q ? `<button id="qdrop">취소</button>` : ""}${cur.ans?.text ? `<button id="ansb" aria-expanded="${!!cur.show}" aria-controls="ans">${cur.show ? "답 접기" : "답 보기"}</button>` : ""}${[[cur.p?.cur?.flow === "단계 이어서" ? "이어서 진행" : "다음 작업", "/docket:next"], ["현황", "/docket:status"], ["피드백", "/docket:feedback"], ["단계 정리", "/docket:phase-end"]].filter(([n]) => cur.p && (n === "현황" || cur.p.phases.some(h => h.cards.length))).map(([n, c]) => n === "피드백" ? `<button data-fill="${c} " title="입력창에 넣고 내용을 이어서 씁니다">${n}</button>` : `<button data-run="${c}" title="${c}">${n}</button>`).join("")}`); commits();
 }
 function bar() {
-  const on = able(), t = cur?.t, see = on && tab === "term" && !!cur.p; $("cmd").hidden = !on; document.body.classList.toggle("cmd", on);
+  const on = able(), t = cur?.t, see = on && tab === "term" && !!(cur.p || cur.fresh); $("cmd").hidden = !on; document.body.classList.toggle("cmd", on);
   $("term").classList.toggle("off", !see); $("term").setAttribute("aria-hidden", !see); $("termacts").hidden = !see;
   for (const o of projs.values()) if (o.t) o.t.box.hidden = o !== cur;
   commits(); if (P?.track && P === cur?.p) rail(); if (!on) return;
   put("termacts", (t?.live ? `<button id="stop">멈추기</button>` : t?.busy ? "" : `<button id="resume">이어서 열기</button>`) + `<button id="fresh">새 대화</button>`);
-  const ask = !see && t?.live && t.ask, ch = ask ? choices(ask) : []; $("ask").hidden = !ask;
-  const fm = ask && form(look(t)); if (ask) t.sheet = fm?.id;
-  if (fm) { const a = document.activeElement, k = $("ask").contains(a) ? a.id === "qtx" ? "#qtx" : a.dataset.do && `[data-do="${a.dataset.do}"]` : "", was = $("ask").dataset.h; put("ask", sheet(fm, t) + (t.miss ? `<p role="alert">${esc(t.miss)}</p>` : "")); if (k && was !== $("ask").dataset.h) $("ask").querySelector(k)?.focus(); }
-  else if (ask) put("ask", `<pre>${esc(ask)}</pre><div class="acts">${ch.length ? ch.map((c, i) => `<button data-key="${i + 1}">${i + 1}. ${esc(c)}</button>`).join("") : `<button data-key="\x1b[A" aria-label="위로">↑</button><button data-key="\x1b[B" aria-label="아래로">↓</button><button data-key="\r">선택(Enter)</button>`}<button data-key="\x1b">취소(Esc)</button><button data-tab="term">터미널에서 답하기</button></div>`);
+  const ask = !see && t?.live && t.ask, ch = ask ? choices(ask) : [], mn = ask && !ch.length ? menu(ask) : [], trust = mn.some(x => /trust this folder/.test(x.t)); $("ask").hidden = !ask;
+  const fm = ask && !t.plan && form(look(t)); if (ask) t.sheet = fm?.id; const paper = ask && t.doc ? `<div class="pl">${doc(t.doc)}</div>` : "";
+  if (ask && t.plan) put("ask", `<p class="qq">계획을 확인해 주세요.</p>${paper || `<pre>${esc(ask)}</pre>`}<div class="acts pin"><button class="go" data-plan="start">이대로 시작</button><button data-plan="say">고칠 점 쓰기</button><button data-plan="shut">계획 닫기</button><button data-tab="term">터미널에서 보기</button>${t.miss ? `<p role="alert">${esc(t.miss)}</p>` : ""}</div>`);
+  else if (fm) { const a = document.activeElement, k = $("ask").contains(a) ? a.id === "qtx" ? "#qtx" : a.dataset.do && `[data-do="${a.dataset.do}"]` : "", was = $("ask").dataset.h; put("ask", sheet(fm, t) + (t.miss ? `<p role="alert">${esc(t.miss)}</p>` : "")); if (k && was !== $("ask").dataset.h) $("ask").querySelector(k)?.focus(); }
+  else if (ask) put("ask", `${paper}${trust ? `<p class="qq">처음 여는 폴더입니다. 이 폴더를 믿나요?</p><p class="dim">믿으면 Claude Code가 이 폴더의 설정과 파일을 쓰고 코드를 실행할 수 있습니다. 내가 만들었거나 아는 폴더일 때만 여세요.</p>` : ""}<pre>${esc(ask)}</pre><div class="acts${paper ? " pin" : ""}">${ch.length ? ch.map((c, i) => `<button data-key="${i + 1}">${i + 1}. ${esc(c)}</button>`).join("") : mn.length ? mn.map((x, i) => `<button data-menu="${i}">${esc(SAYS[x.t] || x.t)}</button>`).join("") : `<button data-key="\x1b[A" aria-label="위로">↑</button><button data-key="\x1b[B" aria-label="아래로">↓</button><button data-key="\r">선택(Enter)</button>`}${trust ? "" : `<button data-key="\x1b">취소(Esc)</button>`}<button data-tab="term">터미널에서 답하기</button></div>`);
   $("ans").hidden = see || ask || !cur.show || !cur.ans?.text; if (!$("ans").hidden && $("ans").dataset.t !== cur.root + cur.ans.text) { $("ans").dataset.t = cur.root + cur.ans.text; $("ans").innerHTML = doc(cur.ans.text); $("ans").scrollTop = cur.ans.wait ? 1e6 : 0; } // 물었으면 질문이 있는 끝을 보인다
-  const op = !see && !ask && cur.show && waiting(cur) && idle() ? picks(cur.ans.text, t?.live ? t.hint : "") : []; $("opts").hidden = !op.length;
-  put("opts", op.map(([n, x]) => `<button data-say="${esc(x)}">${esc(n)}</button>`).join("") + (op.length ? `<button id="own">직접 쓰기</button>` : ""));
+  const op = !see && !ask && cur.show && waiting(cur) && idle() ? picks(cur.ans.text, t?.live ? t.hint : "") : []; const cm = !see && !ask && !op.length && cur.show && !waiting(cur) && idle() ? advised(cur.ans?.text) : []; $("opts").hidden = !op.length && !cm.length;
+  put("opts", op.map(([n, x]) => `<button data-say="${esc(x)}">${esc(n)}</button>`).join("") + (op.length ? `<button id="own">직접 쓰기</button>` : "") + cm.map(([n, x]) => `<button data-run="${esc(x)}" title="${esc(x)}">${esc(n)}</button>`).join(""));
   status(); if (see && t) refit(t); else if (t?.x && t.live && t.x.rows < 60) t.x.resize(Math.max(t.x.cols, 120), 60); // 보이지 않을 때는 크게 두어 긴 질문이 잘리지 않게 한다
 }
 function fill(text) { const l = $("line"); l.focus(); l.select(); if (!document.execCommand("insertText", false, text)) l.value = text; cur.ui.line = l.value; status(); } // Ctrl+Z로 되돌릴 수 있게 넣는다
 async function stopTerm(o) { const t = o.t; if (t?.live) { t.live = false; t.ask = null; t.work = false; t.q = ""; t.note = "멈췄습니다. 대화는 이어서 열 수 있습니다."; await t.p.kill().catch(() => {}); strip(); } }
 function sure(b, live, text) { if (!live || b.dataset.sure) return true; const was = b.textContent; b.dataset.sure = 1; b.textContent = text; setTimeout(() => { if (b.isConnected) { delete b.dataset.sure; b.textContent = was; } }, 4000); return false; }
 const seen = new ResizeObserver(() => { document.body.style.setProperty("--bh", $("cmd").offsetHeight + "px"); if (cur?.t && !$("term").classList.contains("off")) refit(cur.t); }); seen.observe($("term")); seen.observe($("cmd"));
+addEventListener("input", e => { if (e.target.id === "idea" && cur) cur.ui.idea = e.target.value; });
 $("line").oninput = () => { if (cur) { cur.ui.line = $("line").value; if (able()) status(); } };
 $("ask").oninput = e => { if (e.target.id === "qtx") cur.t.draft = {id: cur.t.sheet, v: e.target.value}; };
 $("ask").onkeydown = e => { if (e.target.id === "qtx" && e.key === "Enter" && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); $("ask").querySelector('[data-do="write"],[data-do="next"]')?.click(); } };
@@ -773,9 +848,11 @@ function orders(c) {
   if (c.old) return {list: [["카드 파일로 바꾸기", fix[1]]]};
   if (c.state === "검증대기") { const b = c.phase.batches.find(b => b.id === c.batch), left = b ? c.phase.cards.filter(x => b.ids.includes(x.id) && x.state !== "검증대기" && x.state !== "완료") : [];
     return left.length ? {list: [fix], off: "묶음 검증", why: `묶음 ${c.batch}에 아직 끝나지 않은 작업이 있습니다: ${left.map(x => x.id).join(", ")}`} : {list: [["묶음 검증", "/docket:verify" + (b ? " " + b.id : "")], fix]}; }
+  if (c.state === "막힘") return {list: [["이어서 하기", `/docket:next ${c.id}`], ["문서 개정", `/docket:revise ${c.id}`], ["결정하기", `/docket:decide ${c.id}`], fix], why: "막힌 이유를 먼저 푸세요. 확정된 문서를 고쳐야 하면 문서 개정, 방법을 새로 골라야 하면 결정하기, 카드가 틀렸으면 카드 고치기입니다."};
   if (c.state !== "대기") return {list: [["이어서 하기", `/docket:next ${c.id}`], fix]};
-  if (other) return {list: [fix], off: "이 작업 시작", why: `${other.id}이(가) ${other.state} 상태입니다. Docket은 한 번에 한 작업만 하므로 그 작업을 먼저 마쳐야 합니다.`};
-  return {list: [["이 작업 시작", `/docket:next ${c.id}`], fix], why: w.length ? `먼저 끝낼 작업이 남아 있습니다: ${w.join(", ")}` : ""};
+  if (other) return {list: [fix], off: "이 카드만", why: `${other.id}이(가) ${other.state} 상태입니다. Docket은 한 번에 한 작업만 하므로 그 작업을 먼저 마쳐야 합니다.`};
+  const more = c.phase.cards.filter(x => !x.old && x.state === "대기").length > 1, on = c.phase.flow === "단계 이어서", one = ["이 카드만", `/docket:next ${c.id}${on ? " 하나만" : ""}`], go = ["단계 끝까지", `/docket:next ${c.id} 단계 끝까지`];
+  return {list: more ? on ? [go, one, fix] : [one, go, fix] : [["이 작업 시작", `/docket:next ${c.id}`], fix], why: w.length ? `먼저 끝낼 작업이 남아 있습니다: ${w.join(", ")}` : "", note: more ? `단계 끝까지: ${PACE["단계 이어서"]}` : ""};
 }
 
 /* ---------- 카드 자세히 ---------- */
@@ -793,7 +870,7 @@ async function openCard(id, phase) {
   const c = all().find(c => c.id === id && c.phase.path === phase); if (!c) return;
   const base = dirOf(c.file || c.phase.path), od = orders(c), can = !!(desktop?.pty && P.d.live), cmd = od.list[0]?.[1];
   const rows = (c.fields || []).filter(([k, v]) => !(k === "종류" || k === "크기" || (k === "상태" && word(v) === v.trim())));
-  $("sheet").innerHTML = `<div class="acts"><button id="shut">닫기</button>${can && od.off ? `<button disabled>${od.off}</button>` : ""}${can ? od.list.map(([n, x], i) => `<button data-run="${esc(x)}" title="${esc(x)}"${i || od.off ? "" : ` class="main"`}>${n}</button>`).join("") : ""}${cmd ? `<button id="copy"${can ? "" : ` class="main"`} data-cmd="${esc(cmd)}">${can ? "명령" : esc(cmd)} 복사</button>` : ""}${P.d.live && c.file ? `<button data-open="${esc(c.file)}">파일 열기</button>` : ""}</div>${od.why ? `<p class="msg">${esc(od.why)}</p>` : ""}
+  $("sheet").innerHTML = `<div class="acts"><button id="shut">닫기</button>${can && od.off ? `<button disabled>${od.off}</button>` : ""}${can ? od.list.map(([n, x], i) => `<button data-run="${esc(x)}" title="${esc(x)}"${i || od.off ? "" : ` class="main"`}>${n}</button>`).join("") : ""}${cmd ? `<button id="copy"${can ? "" : ` class="main"`} data-cmd="${esc(cmd)}">${can ? "명령" : esc(cmd)} 복사</button>` : ""}${P.d.live && c.file ? `<button data-open="${esc(c.file)}">파일 열기</button>` : ""}</div>${od.why ? `<p class="msg">${esc(od.why)}</p>` : ""}${od.note && can ? `<p class="dim">${esc(od.note)}</p>` : ""}
     <p class="id">${esc(c.id)} · ${esc(c.phase.title)}</p><h2>${md(c.name, base)}</h2><div class="tags">${pill(c.state)}${c.warn ? tag(c.warn, "s-stop") : ""}${kind(c)}${size(c)}${batch(c)}</div>
     ${rows.length ? `<dl>${rows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${md(/^\(1\)/.test(v) ? v.replace(/\s+(?=\([2-9]\)\s)/g, "\n") : v || "없음", base)}</dd></div>`).join("")}</dl>` : ""}<h3>일지</h3><div id="lg" class="panel logs"><p class="dim">읽는 중입니다.</p></div>`;
   commits(); if (!$("dlg").open) $("dlg").showModal(); $("dlg").scrollTop = 0; const mine = ++opened;
@@ -809,8 +886,8 @@ async function browse(path) {
   const sub = n => here.replace(/\/$/, "") + "/" + n, mark = async p => await soft(desktop.fs.exists(p + "/docs/.docket.json"), false) || await soft(desktop.fs.exists(p + "/docs/.ld.json"), false);
   const [self, flags] = await Promise.all([mark(here.replace(/\/$/, "")), each(ds.slice(0, 200), n => mark(sub(n)))]);
   const rows = ds.map((n, i) => [n, !!flags[i]]).sort((a, b) => b[1] - a[1]), up = here.replace(/\/[^/]*\/?$/, "");
-  store.set("dir", here); pickErr(""); $("dir").value = here;
-  $("dirs").innerHTML = (self ? `<li><button data-use="${esc(here)}"><span>지금 폴더 열기</span><span class="tag s-run">${tagOf(here)}</span></button></li>` : "") + (up && up !== here && here.length > 3 ? `<li><button data-go="${esc(/^[A-Za-z]:$/.test(up) ? up + "/" : up || "/")}">위 폴더로</button></li>` : "")
+  const own = !self && here.length > 3 && here !== slash(await soft(desktop.fs.realpath("~"), "")); store.set("dir", here); pickErr(""); $("dir").value = here;
+  $("dirs").innerHTML = (self ? `<li><button data-use="${esc(here)}"><span>지금 폴더 열기</span><span class="tag s-run">${tagOf(here)}</span></button></li>` : own ? `<li><button data-use="${esc(here)}"><span>지금 폴더에서 Docket 시작하기</span>${projs.has(here) ? `<span class="tag n">이미 열려 있음</span>` : ""}</button></li>` : "") + (up && up !== here && here.length > 3 ? `<li><button data-go="${esc(/^[A-Za-z]:$/.test(up) ? up + "/" : up || "/")}">위 폴더로</button></li>` : "")
     + rows.map(([n, y]) => `<li><button data-${y ? "use" : "go"}="${esc(sub(n))}"><span>${esc(n)}</span>${y ? `<span class="tag s-run">${tagOf(sub(n))}</span>` : ""}</button></li>`).join("") || `<li class="dim">하위 폴더가 없습니다.</li>`;
 }
 const pickErr = t => { const e = $("perr"); if (e) { e.hidden = !t; e.textContent = t; } };
@@ -818,21 +895,26 @@ async function chooser() {
   const ps = await desktop.permissions.request(["full-access", "notifications"]).catch(e => ({err: e}));
   if (ps.err || ps["full-access"] !== "granted") { say(ps.err ? why(ps.err) : ps["full-access"] === "denied" ? "파일 읽기를 허용하지 않아 폴더를 열 수 없습니다." : "이 창에서는 파일을 읽을 수 없습니다. 앱을 닫고 다시 열어 보세요."); start(); return; }
   if (!projs.size && store.get("projects", []).length) restore(); // 저장해 둔 목록에 더한다
-  $("sheet").innerHTML = `<div class="acts"><button id="shut">닫기</button></div><h2>프로젝트 추가</h2><p class="dim">Docket을 쓰는 폴더는 목록 맨 위에 파란 표시와 함께 나옵니다.</p><form class="path" id="go"><input id="dir" aria-label="폴더 경로" spellcheck="false"><button>이동</button></form><p id="perr" class="msg" hidden></p><ul id="dirs"></ul>`;
+  $("sheet").innerHTML = `<div class="acts"><button id="shut">닫기</button></div><h2>프로젝트 추가</h2><p class="dim">Docket을 쓰는 폴더는 목록 맨 위에 파란 표시와 함께 나옵니다. 새로 시작하려면 그 폴더로 들어가거나 아래에서 새 폴더를 만드세요.</p><form class="path" id="go"><input id="dir" aria-label="폴더 경로" spellcheck="false"><button>이동</button></form><p id="perr" class="msg" hidden></p><ul id="dirs"></ul><h3>새 폴더에서 시작하기</h3><p class="dim">위에 열린 폴더 안에 새 폴더를 만들고 프로젝트로 추가합니다.</p><form class="path" id="mk"><input id="mkn" autocomplete="off" aria-label="새 폴더 이름" placeholder="새 폴더 이름" spellcheck="false"><button>만들기</button></form>`;
   opened++; if (!$("dlg").open) $("dlg").showModal(); await browse(store.get("dir", "~")); if (!$("dirs").innerHTML) await browse("~");
 }
 async function use(root) {
   root = slash(root);
-  if (!projs.has(root)) { const o = make(deskDisk(root)); pickErr(""); await refresh(o); if (!o.p) return pickErr(o.err); projs.set(root, o); save(); }
+  if (!projs.has(root)) { const o = make(deskDisk(root)); pickErr(""); await refresh(o); if (!o.p && !o.fresh) return pickErr(o.err); projs.set(root, o); save(); }
   $("dlg").close(); select(root);
+}
+
+async function made(n) { // 새 폴더. 있는 폴더는 건드리지 않는다
+  if (!n || /[\\/:*?"<>|]|^\.|[. ]$/.test(n)) return pickErr("폴더 이름을 확인해 주세요. \\ / : * ? \" < > | 는 쓸 수 없습니다."); const p = slash(store.get("dir", "~")) + "/" + n;
+  try { if (await desktop.fs.exists(p)) return pickErr("같은 이름의 폴더가 이미 있습니다. 위 목록에서 고르세요."); await desktop.fs.mkdir(p); } catch (e) { return pickErr(why(e)); } await use(p);
 }
 
 /* ---------- 시작 ---------- */
 async function start() {
-  cur = P = null; strip(); $("name").textContent = "Docket 보드"; $("acts").hidden = $("head").hidden = $("ctl").hidden = true;
+  cur = P = null; strip(); $("name").textContent = document.title; $("acts").hidden = $("head").hidden = $("ctl").hidden = true;
   if (!desktop?.fs) return outside();
   const l = store.get("projects", []), denied = await desktop.permissions.state("full-access").catch(() => "") === "denied";
-  $("view").innerHTML = `<div class="box"><p>Docket을 쓰는 프로젝트 폴더를 고르면 작업 카드와 현황을 보여 줍니다. 여러 개를 추가하면 탭으로 나누어 봅니다. 보드는 문서를 읽기만 합니다. 아래 입력창에서 프로젝트마다 Claude Code에 일을 시킬 수 있고, 카드의 버튼을 누르면 그 일을 바로 시작합니다.</p><p class="dim">처음에 Claude가 전체 접근 권한을 묻습니다. 파일을 읽고 Claude Code를 여는 데 이 권한이 필요합니다.</p>${l.length ? `<p>지난번에 본 프로젝트: ${l.map(x => esc(x.name)).join(", ")}</p>` : ""}<div class="acts">${l.length ? `<button id="again" class="main">이어서 보기</button>` : ""}<button id="pick"${l.length ? "" : ` class="main"`}>${l.length ? "프로젝트 추가" : "폴더 고르기"}</button>${denied ? `<button id="perm">권한 설정</button>` : ""}</div></div>`;
+  $("view").innerHTML = `<div class="box"><p>Docket을 쓰는 프로젝트 폴더를 고르면 작업 카드와 현황을 보여 줍니다. 여러 개를 추가하면 탭으로 나누어 봅니다. 새 프로젝트도 폴더를 고르고 여기서 시작할 수 있습니다. 보드는 문서를 읽기만 합니다. 아래 입력창에서 프로젝트마다 Claude Code에 일을 시킬 수 있고, 카드의 버튼을 누르면 그 일을 바로 시작합니다.</p><p class="dim">처음에 Claude가 전체 접근 권한을 묻습니다. 파일을 읽고 Claude Code를 여는 데 이 권한이 필요합니다.</p>${l.length ? `<p>지난번에 본 프로젝트: ${l.map(x => esc(x.name)).join(", ")}</p>` : ""}<div class="acts">${l.length ? `<button id="again" class="main">이어서 보기</button>` : ""}<button id="pick"${l.length ? "" : ` class="main"`}>${l.length ? "프로젝트 추가" : "폴더 고르기"}</button>${denied ? `<button id="perm">권한 설정</button>` : ""}</div></div>`;
 }
 async function outside() { // 앱이 아닌 웹 페이지: 폴더를 한 번 읽어 이 창에서만 보여 준다
   const st = await desktop?.install?.state().catch(() => "unavailable"); canInstall = st === "available" || (st === "installed" && desktop.install.open) ? st : "";
@@ -875,6 +957,8 @@ addEventListener("click", async e => {
   else if (b.id === "own") $("line").focus();
   else if (s.commit) { const l = s.commit.split(" "); if (idle()) send(cur, `${l.join(", ")}의 변경을 Docket 규칙에 맞는 메시지로 커밋해 주세요. 푸시는 하지 마세요.`); }
   else if (s.do) answer(cur.t, s.do);
+  else if (s.plan) plan(cur.t, s.plan);
+  else if (s.menu) choose(cur.t, +s.menu);
   else if (s.key) { const t = cur.t; if (t?.live && t.ask && look(t).text === t.ask) press(t, s.key); } // 보던 질문이 그대로일 때만
   else if (b.id === "ansb") { cur.show = !cur.show; bar(); $("ansb")?.focus(); }
   else if (b.id === "resume") begin(cur);
@@ -889,7 +973,8 @@ addEventListener("click", async e => {
   else if (b.id === "copy") navigator.clipboard.writeText(s.cmd).then(() => b.textContent = "복사했습니다", () => b.textContent = s.cmd);
 });
 addEventListener("click", e => { const t = $("toc"); if (t?.open && !t.contains(e.target)) t.open = false; });
-addEventListener("submit", e => { e.preventDefault(); if (e.target.id === "go") browse($("dir").value.trim() || "~");
+addEventListener("submit", e => { e.preventDefault(); if (e.target.id === "go") browse($("dir").value.trim() || "~"); if (e.target.id === "mk") made($("mkn").value.trim());
+  if (e.target.id === "kick" && cur?.fresh && idle()) send(cur, ("/docket:kickoff " + $("idea").value.trim()).trim());
   if (e.target.id === "say") { const v = $("line").value.trim(); if (!v || !able() || cur.t?.q) return; send(cur, v); $("line").value = cur.ui.line = ""; } });
 $("folder").onchange = e => { const f = [...e.target.files]; e.target.value = ""; pickOnce(f); };
 $("q").oninput = () => { if (!P) return; cur.ui.q = $("q").value; $("view").innerHTML = body(); commits(); };

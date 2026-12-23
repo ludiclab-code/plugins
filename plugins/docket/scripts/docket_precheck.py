@@ -302,6 +302,14 @@ class Check:
             order = []  # 목록 순서의 작업 ID
             batches = []  # (묶음 ID, [작업 ID], 상태, 절차, 앞에 나온 작업 수)
             batch_rx = re.compile(r"^- 묶음 (B\d+) \(([^)]*)\):\s*(.*?)\s*—\s*([^\s,(—]+)[^—]*$")
+            pace = [l for l in strip_code(text).splitlines() if l.startswith("- 진행 방식:")]
+            if len(pace) > 1:
+                self.add("작업 카드", path, "진행 방식 줄이 두 번 있음")
+            for l in pace:
+                if not re.match(r"^- 진행 방식:\s*(카드마다|단계 이어서)\s*(\(|$)", l):
+                    self.add("작업 카드", path, f"진행 방식 값 '{l[8:].strip()[:40]}' (카드마다/단계 이어서)")
+                elif "단계 이어서" in l and not re.search(r"\(\d{4}-\d\d-\d\d 사용자\)", l):
+                    self.add("작업 카드", path, "단계 이어서에 정한 날짜와 사용자가 없음 (YYYY-MM-DD 사용자)")
             for line in strip_code(text).splitlines():
                 if line.startswith("- 묶음 "):
                     bm = batch_rx.match(line)

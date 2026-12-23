@@ -34,7 +34,7 @@ Show the report as it is (기존 부채, 지적, 요약). Then, for each finding
 - **정리 작업:** becomes a cleanup card now.
 - **부채:** goes to `plan/debt.md`. Needs a real reason and a time to pay (a phase or a task). "나중에" alone is not a reason.
 - **기능 보완:** the code falls short of a confirmed spec (`[스펙 미달]`, or any fix that changes behavior): a `기능` card written with the `plan` rules (근거 the spec section and the finding), not a cleanup card.
-- **문서 개정:** the code is right and the document is behind (`[문서]` findings): `/docket:revise` afterwards.
+- **문서 개정:** the code is right and the document is behind (`[문서]` findings): a line in `고칠 문서` in STATUS (conventions §9), due before the first card that relies on it, then `/docket:revise` afterwards.
 - **지적 아님:** the user disagrees; record the reason in the log entry so the next review shows it as `보류됨`.
 
 Never offer 정리 작업 for a fix that changes behavior. Ask in one message listing all findings; accept answers such as "R-1, R-2는 정리, 나머지는 부채". If the user gives no reason for 부채, ask once.
@@ -78,6 +78,6 @@ Number cards per conventions §3 (search all of `docs/` including `archive/`). B
 
 1. Run `sh "${CLAUDE_PLUGIN_ROOT}/scripts/docket.sh" precheck` and fix what it reports in the files you changed (card fields, links, IDs). If it cannot run, check the cards by hand.
 2. Append to `log/YYYY-MM.md` an entry `## 구조 점검 — YYYY-MM-DD` with: 범위 (whole or changed areas, base commit, current `HEAD`), 결과 (R-n with severity and tag), 정리 작업 (R-n → T-NNN), 기능 보완 (R-n → T-NNN), 부채 (R-n → debt.md), 문서 개정 (R-n → `/docket:revise`), 지적 아님 (R-n with the user's reason), 갚은 부채. `/docket:next` counts tasks since this entry.
-3. Update `docs/STATUS.md`: 최근 결정 (one line), 다음 작업 if a cleanup card now comes first (only if the user agreed to the order), 위험 if a `차단` or `높음` finding became debt.
+3. Update `docs/STATUS.md`: `고칠 문서` (the 문서 개정 findings), 최근 결정 (one line), 다음 작업 if a cleanup card now comes first (only if the user agreed to the order), 위험 if a `차단` or `높음` finding became debt.
 4. Show the files and propose the commit `DOC: 구조 점검 (정리 T-NNN…, 부채 n건)` with exactly those files. Commit only after the user says yes. Do not push.
-5. Tell the user the next step: `/docket:next` (the next card, which may be a cleanup card), `/docket:revise` for 문서 개정 findings, or `/docket:decide` if a cleanup needs an ADR first.
+5. Tell the user the next step: `/docket:next` (the next card, which may be a cleanup card), `/docket:revise 고칠 문서` for 문서 개정 findings, or `/docket:decide` if a cleanup needs an ADR first.

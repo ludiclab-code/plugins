@@ -46,7 +46,7 @@ Show one compact proposal, then ask once:
 5. Task IDs: the proposed `taskPrefix` (the most common prefix) and `taskPattern`, with the count it matches and every ID shape it does not match. Do not stop at a pattern that misses real IDs.
 6. Document status: for documents the project has been working from (the PRD, specs, plans actually used for implementation), recommend `확정`, since that is how they were used; drafts that were never acted on stay `초안`. One line per document whose status you would set.
 7. Missing documents adopt will create: `docs/STATUS.md`, `plan/roadmap.md`, `docs/log/`, `docs/README.md` (docs map), `review-guide.md`, `tech-stack.md` (commands, from step 1), the ADR index (`decisions/README.md`) if the ADR folder has none, `checklist.md` if there is none, and `overview.md` from `CLAUDE.md` and the PRD (recommended; the user may skip it). If the project keeps a backlog, its files stay as records and `plan/backlog.md` (in the docs map too) gets one row per open item with a link to it.
-8. Known content issues adopt will not fix (documents over `limits.docLines`, broken links, contradictions you noticed): they become follow-ups in STATUS (`/docket:revise`), not edits now. Open tasks written as sections inside a phase file (`### P3-31 …`) are older-form tasks like checklist lines: the pre-check reports them as `단계 파일 안 카드 본문`, and each is converted to a card file with `/docket:plan <ID>` before it is worked on.
+8. Known content issues adopt will not fix (documents over `limits.docLines`, broken links, contradictions you noticed): they become lines in `고칠 문서` in STATUS (conventions §9, `/docket:revise`), not edits now. Open tasks written as sections inside a phase file (`### P3-31 …`) are older-form tasks like checklist lines: the pre-check reports them as `단계 파일 안 카드 본문`, and each is converted to a card file with `/docket:plan <ID>` before it is worked on.
 
 Ask: "이 짝짓기로 적용할까요? 바꿀 것이 있으면 말씀해 주세요." Apply corrections and show only the changed rows before going on.
 
@@ -60,7 +60,7 @@ If the plan lies elsewhere, move it now, before anything else is written: commit
 
 From the templates, filled from what the inventory found, never with invented facts (mark unknowns `[미정]` or `[가정]` with how to check):
 
-- `STATUS.md`: 단계 (the current phase), 진행 중 (an open task in progress, else 없음), 다음 작업 (the next open task), 막힌 것, 미정 사항 and 위험 from the documents, the content issues from step 2 as follow-ups, 최근 결정 `YYYY-MM-DD: Docket 도입`. 최근 작업: the last few finished tasks with a link to where they are recorded (records, not the log, which starts now).
+- `STATUS.md`: 단계 (the current phase), 진행 중 (an open task in progress, else 없음), 다음 작업 (the next open task), 막힌 것, 미정 사항 and 위험 from the documents, the content issues from step 2 as `고칠 문서` lines, 최근 결정 `YYYY-MM-DD: Docket 도입`. 최근 작업: the last few finished tasks with a link to where they are recorded (records, not the log, which starts now).
 - `plan/roadmap.md`: the rows agreed in step 2. 목표 and 완료 기준 come from the phase files in one line each; write `기록 없음` for a finished phase that states none. 
 - `log/YYYY-MM.md`: the first entry is written in step 7.
 - `review-guide.md`: from the template, moving the project's review points out of its reviewer agent and `CLAUDE.md` (link, do not duplicate `CLAUDE.md`'s absolute principles).
@@ -93,16 +93,17 @@ ADRs: only check that the status line starts with `제안`, `채택` or `대체�
 
 ## 7. Records and commit
 
-1. `CLAUDE.md`: propose a short Docket section (this project uses Docket; read `docs/STATUS.md` first; tasks with `/docket:next`, one task = one commit = one log entry; task IDs follow `taskPattern`; the 검증 범위 lines of `../../templates/CLAUDE.md`, unless the project already has its own rule on how much to test) and add it only with the user's yes. Do not change its other content.
+1. `CLAUDE.md`: propose a short Docket section (this project uses Docket; read `docs/STATUS.md` first; tasks with `/docket:next`, one task = one commit = one log entry; the commit line of `../../templates/CLAUDE.md` with the `진행 방식` rule, conventions §18; task IDs follow `taskPattern`; the 검증 범위 lines of `../../templates/CLAUDE.md`, unless the project already has its own rule on how much to test) and add it only with the user's yes. Do not change its other content.
 2. Log entry `## Docket 도입 — YYYY-MM-DD` in `log/YYYY-MM.md`: 범위 (HEAD commit adopted), 짝짓기 (the mapping in short), 만든 문서, 옮긴 단계 파일, 머리말을 단 문서, 도구 정리 (deleted, kept, where moved rules went), 남은 문제 (follow-ups), 다음 작업.
 3. List all changed files and propose the commit `DOC: Docket 도입` with exactly those files. Commit only after the user says yes. Do not push.
-4. Next step: `/docket:status` to check the state, then `/docket:next`. A next task still in the old checklist form is converted to a Docket card first (`/docket:plan <ID>`, conventions §6).
+4. Pace: a phase without a `진행 방식` line runs `카드마다` (conventions §18). If the project already has its own rule for going on without asking (in `CLAUDE.md` or in what the user says), show it and offer to move it into the current phase file as `진행 방식` and `멈출 곳`, replacing the old rule; only the user's yes makes it `단계 이어서`.
+5. Next step: `/docket:status` to check the state, then `/docket:next`. A next task still in the old checklist form is converted to a Docket card first (`/docket:plan <ID>`, conventions §6).
 
 ## Aligning the plan
 
 For a project already on Docket whose phase files, cards or phase list are not in the standard place. The script does the moving; do not move files or rewrite links by hand.
 
-1. Run `sh "${CLAUDE_PLUGIN_ROOT}/scripts/docket.sh" relocate` from the repository root (it only shows) and the pre-check, and look for a phase list kept in another document (step 2, item 4). If nothing moves, the pre-check has no `[단계 목록]` line and there is no second list, say `단계 문서와 단계 목록이 표준에 맞습니다.` and stop. Keep the pre-check output to compare.
+1. Run `sh "${CLAUDE_PLUGIN_ROOT}/scripts/docket.sh" relocate` from the repository root (it only shows) and the pre-check, and look for a phase list kept in another document (step 2, item 4). If nothing moves, the pre-check has no `[단계 목록]` line and there is no second list, handle a pace rule kept outside the phase file as in step 7, item 4, if there is one, then say `단계 문서와 단계 목록이 표준에 맞습니다.` and stop. Keep the pre-check output to compare.
 2. If the script prints `옮길 수 없음` (uncommitted changes, a task `진행`, a file already in the way), show the reason and stop: this is done between tasks.
 3. Show in a few lines what moves (old folder → new folder, counts), the files it leaves (`그대로 두는 파일`), and the code and settings that name an old path (`직접 확인`), with the rows of the phase list from step 2, item 4. Ask: "단계 문서를 docs/plan/으로 옮기고 단계 목록을 만들까요?"
 4. On yes, run the script again with `--apply`. It moves the files (`phase9` becomes `phase-9`), fixes the links in all documents and the paths written in the documents that are read now, updates `.docket.json`, and stages the result without committing. Then:
