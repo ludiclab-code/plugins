@@ -25,9 +25,11 @@ This skill plans cleanup; it never edits code. Cleanup is done later by `/docket
 3. Collect for the reviewer: the architecture and component spec paths, `plan/debt.md` (if it exists), earlier `[구조]` findings (Grep `\[구조\]` in `docs/log/`), findings deferred earlier with reasons, and the current `HEAD` commit.
 4. Debt paid by finished cleanup: if a debt row says `→ T-NNN` and that card is `완료`, note it; the row is removed in step 4.
 
+5. Mark the start: `sh "${CLAUDE_PLUGIN_ROOT}/scripts/docket.sh" job 구조점검 시작` (conventions §6, special jobs; add the folders as the target when the argument narrowed the scope).
+
 ## 2. Review
 
-Run the Docket structure reviewer agent (`docket:structure-reviewer`) in a fresh context with the scope and the inputs above. If it is not available, say so and stop; do not review structure in this session (conventions §11).
+Run the Docket structure reviewer agent (`docket:structure-reviewer`) in a fresh context with the scope and the inputs above. If it is not available, say so, mark the end (`sh "${CLAUDE_PLUGIN_ROOT}/scripts/docket.sh" job 구조점검 끝`) and stop; do not review structure in this session (conventions §11).
 
 Show the report as it is (기존 부채, 지적, 요약). Then, for each finding, ask the user to choose, with your recommendation first:
 
@@ -78,6 +80,6 @@ Number cards per conventions §3 (search all of `docs/` including `archive/`). B
 
 1. Run `sh "${CLAUDE_PLUGIN_ROOT}/scripts/docket.sh" precheck` and fix what it reports in the files you changed (card fields, links, IDs). If it cannot run, check the cards by hand.
 2. Append to `log/YYYY-MM.md` an entry `## 구조 점검 — YYYY-MM-DD` with: 범위 (whole or changed areas, base commit, current `HEAD`), 결과 (R-n with severity and tag), 정리 작업 (R-n → T-NNN), 기능 보완 (R-n → T-NNN), 부채 (R-n → debt.md), 문서 개정 (R-n → `/docket:revise`), 지적 아님 (R-n with the user's reason), 갚은 부채. `/docket:next` counts tasks since this entry.
-3. Update `docs/STATUS.md`: `고칠 문서` (the 문서 개정 findings), 최근 결정 (one line), 다음 작업 if a cleanup card now comes first (only if the user agreed to the order), 위험 if a `차단` or `높음` finding became debt.
+3. Update `docs/STATUS.md`: `고칠 문서` (the 문서 개정 findings), 최근 결정 (one line), 다음 작업 if a cleanup card now comes first (only if the user agreed to the order), 위험 if a `차단` or `높음` finding became debt. Then mark the end: `sh "${CLAUDE_PLUGIN_ROOT}/scripts/docket.sh" job 구조점검 끝`.
 4. Show the files and propose the commit `DOC: 구조 점검 (정리 T-NNN…, 부채 n건)` with exactly those files. Commit only after the user says yes. Do not push.
 5. Tell the user the next step: `/docket:next` (the next card, which may be a cleanup card), `/docket:revise 고칠 문서` for 문서 개정 findings, or `/docket:decide` if a cleanup needs an ADR first.

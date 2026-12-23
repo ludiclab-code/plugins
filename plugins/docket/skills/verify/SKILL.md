@@ -14,10 +14,11 @@ Before starting, read `../../reference/conventions.md` (relative to this skill's
 
 1. If neither `docs/.docket.json` nor the older `docs/.ld.json` (conventions §2) exists, say only: "이 저장소는 Docket을 쓰지 않습니다. `/docket:kickoff` 또는 `/docket:adopt`로 시작하세요." and stop.
 2. Read `docs/STATUS.md` (its `- 검증대기:` line) and `.docket.json`. If a task is `진행`, say so and stop: finish or block it first (`/docket:next`), so the batch is checked on committed work only.
-3. `git status --short` must be clean. If not, stop and say what is uncommitted.
+3. `git status --short` must be clean. If not, stop and say what is uncommitted. (STATUS already names `묶음 검증`: an interrupted run, resume it, conventions §6 special jobs.)
 4. Scope: the argument (a batch ID such as `B1` in the current phase, or task IDs), else every `검증대기` task. Grep the phase files for the batch line (`- 묶음 B1 (…): <느린 검증> — 대기`) and the list lines; read only the card files in scope (their 완료 기준, 검증 방법, 느린 검증, 바뀔 파일). A task in scope that is not `검증대기` is left out with a note. If nothing is `검증대기`, say so and stop.
 
 5. Inside a `단계 이어서` run of `next` (conventions §18): when every card passes on commands alone, record and commit steps 4.1-4.4 without asking and return to `next`. A failure, an item only a person can check, or a stop place ends the run: go on below and ask as written. Run on its own, this skill always asks.
+6. Mark the start: `sh "${CLAUDE_PLUGIN_ROOT}/scripts/docket.sh" job 묶음검증 시작 <B1 또는 작업 ID들>` (conventions §6, special jobs).
 
 ## 1. One slow run
 
@@ -52,7 +53,7 @@ For each card: `PASS` only when every done-criterion item is shown by the run or
    - 고침: T-013 고침 — <요약> (리뷰 R-1 수정)
    - 다음 작업에 영향: <없음 — 확인 범위, 또는 카드와 할 일>
    ```
-3. STATUS: add one 최근 작업 row for the batch (keep the newest 5), and 막힌 것 if a card was blocked.
+3. STATUS: add one 최근 작업 row for the batch (keep the newest 5), and 막힌 것 if a card was blocked. Then mark the end: `sh "${CLAUDE_PLUGIN_ROOT}/scripts/docket.sh" job 묶음검증 끝`.
 4. List the files (card files, phase file, STATUS, log) and propose `DOC: 묶음 검증 <단계> <B1> (<작업 범위>)`. Commit only after the user says yes. Do not push. A `고침` commit was made separately in step 3.
 
 ## 5. Finish

@@ -6,7 +6,7 @@
 고치는 것 (conventions §6):
   카드 파일      `- 상태:` 줄 (막힘은 `막힘(<이유>)`), 시작·끝 시각과 걸린 시간 (docket_time.py)
   단계 파일      목록 줄 `- [ID](...) 이름 — <상태>`의 상태 낱말
-  STATUS         `- 진행 중:` (진행·막힘이면 `<ID> (<상태>)`, 아니면 `없음`),
+  STATUS         `- 진행 중:` (진행·막힘이면 `<ID> (<상태>)`, 아니면 `없음`. 함께 적힌 특수 작업은 남긴다, docket_job.py),
                  `## 막힌 것` (막힘이면 `- <ID>: <이유>`, 풀리면 그 줄을 빼고 비면 `- 없음`),
                  `- 검증대기:` (검증대기 카드 목록, 묶음 표시),
                  검증대기·완료이면 `- 다음 작업:`을 목록 순서에서 선행 작업이 끝난(완료 또는
@@ -24,6 +24,7 @@ import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from docket_job import join_run, split_run  # noqa: E402
 from docket_paths import load_marker, Layout, marker_path, must_revise  # noqa: E402
 from docket_time import stamp_card  # noqa: E402
 
@@ -250,7 +251,10 @@ def main(argv):
         notes.append(f"검증대기 카드가 {len(waiting)}개 (기준 {limit}) → 다음 작업 전에 /docket:verify")
     if os.path.isfile(spath):
         slines = read(spath).split("\n")
-        prog = f"{tid} ({state})" if state in ("진행", "막힘") else "없음"
+        was = next((x[len("- 진행 중:"):] for x in slines if x.startswith("- 진행 중:")), "")
+        # 이 작업을 시작하면 그 앞의 문서 개정은 끝난 것이다
+        jobs = [j for j in split_run(was)[1] if not (state == "진행" and j == ("문서 개정", f"{tid} 전"))]
+        prog = join_run([f"{tid} ({state})"] if state in ("진행", "막힘") else [], jobs)
         if set_line(slines, "- 진행 중:", prog):
             changed.append(f"STATUS: 진행 중 {prog}")
         else:

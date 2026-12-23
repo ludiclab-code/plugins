@@ -733,6 +733,53 @@ def has_browser():
     return find_browser() is not None
 
 
+class JobCommand(CardCommand):
+    """docket.sh job: 특수 작업을 STATUS 진행 중 줄에 적고 지운다."""
+    test_start_block_finish = test_time_spent = test_next_skips_unmet_and_phase_end = None
+    test_must_revise_locks_start = test_errors = None
+
+    def job(self, *args):
+        return run(["job", *args, "--root", self.proj])
+
+    def running(self):
+        return next(x for x in self.read("docs/STATUS.md").splitlines() if x.startswith("- 진행 중:"))
+
+    def test_start_and_end(self):
+        before = self.read("docs/STATUS.md")
+        for kind, target, want in (("문서개정", "T-002 전", "문서 개정 (T-002 전)"), ("구조점검", "", "구조 점검"), ("묶음 검증", "B1 (급함)", "묶음 검증 (B1 급함)")):
+            code, _, err = self.job(kind, "시작", *([target] if target else []))
+            self.assertEqual(code, 0, err)
+            self.assertEqual(self.running(), "- 진행 중: " + want)
+            self.assertEqual(self.job(kind, "끝")[0], 0)
+            self.assertEqual(self.read("docs/STATUS.md"), before)  # 커밋에 남지 않는다
+
+    def test_resume_keeps_target_and_other_refused(self):
+        self.job("묶음검증", "시작", "B1")
+        self.assertEqual(self.job("묶음검증", "시작")[0], 0)
+        self.assertEqual(self.running(), "- 진행 중: 묶음 검증 (B1)")
+        code, _, err = self.job("구조점검", "시작")
+        self.assertEqual(code, 3)
+        self.assertIn("묶음 검증 (B1)", err)
+        self.assertEqual(self.running(), "- 진행 중: 묶음 검증 (B1)")
+
+    def test_beside_a_card(self):
+        self.card_cmd("T-002", "막힘", "스펙")
+        self.job("문서개정", "시작", "T-002 전")
+        self.assertEqual(self.running(), "- 진행 중: T-002 (막힘) · 문서 개정 (T-002 전)")
+        self.card_cmd("T-002", "진행")  # 작업이 시작되면 그 앞의 개정은 끝난 것
+        self.assertEqual(self.running(), "- 진행 중: T-002 (진행)")
+        self.card_cmd("T-002", "검증대기")
+        self.job("묶음검증", "시작", "T-002")
+        self.card_cmd("T-002", "완료")  # 검증 중에 카드를 끝내도 검증은 남는다
+        self.assertEqual(self.running(), "- 진행 중: 묶음 검증 (T-002)")
+
+    def test_bad_input(self):
+        self.assertEqual(self.job("청소", "시작")[0], 2)
+        self.assertEqual(self.job("문서개정")[0], 2)
+        write(self.proj, {"docs/STATUS.md": "# 현황\n"})
+        self.assertEqual(self.job("문서개정", "시작")[0], 1)
+
+
 class Shot(Base):
     """docket.sh shot: HTML 시안 → PNG, 전후 비교 이미지. 브라우저가 없는 PC에서는 건너뜀."""
 

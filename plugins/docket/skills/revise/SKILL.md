@@ -35,6 +35,8 @@ Before starting, read `../../reference/conventions.md` (relative to this skill's
    - against an adopted ADR: not here. Write a new ADR first with `/docket:decide`, then revise.
 4. Read only what you need: the sections to change, and what cites them.
 
+5. Mark the start before the first edit: `sh "${CLAUDE_PLUGIN_ROOT}/scripts/docket.sh" job 문서개정 시작 "<대상>"` (conventions §6, special jobs). The target is `<ID> 전` when called from `next`, `고칠 문서` for the list, else the document or task (`spec/storage.md`, `T-012`). Keep the lines of `고칠 문서` as they are until step 5: the list empties with the approval, not with the draft.
+
 ## 2. Draft the change
 
 1. Edit the document(s). When one decision changes several documents (e.g. an ADR replacement touching tech stack, architecture, a spec and the review guide), revise them together in this one run, each with its own revision bump and history row naming the same reason ID.
@@ -53,11 +55,11 @@ Before starting, read `../../reference/conventions.md` (relative to this skill's
 
 1. Before the doc reviewer, run `sh "${CLAUDE_PLUGIN_ROOT}/scripts/docket.sh" precheck` from the repository root and pass its output to the reviewer (conventions §11). For a +1.0 revision, or when the user asks, run the Docket doc reviewer agent (`docket:doc-reviewer`) in a fresh context with the changed documents, stage `개정`, the diff, and earlier deferred findings. Show the findings; the user chooses what to fix; deferred findings get a reason (recorded as `Q-`/`D-` in the document). If no reviewer is available, say so.
 2. Show the change (a short diff summary per document: sections, old → new), the revision bumps, and the impact list.
-3. Ask: "이대로 개정할까요?" Only an explicit yes given after the user has seen the change counts. A document stays `확정` after an approved revision; without approval, revert your edits or leave them uncommitted as the user chooses.
+3. Ask: "이대로 개정할까요?" Only an explicit yes given after the user has seen the change counts. A document stays `확정` after an approved revision; without approval, revert your edits or leave them uncommitted as the user chooses, and when the user drops the revision run `sh "${CLAUDE_PLUGIN_ROOT}/scripts/docket.sh" job 문서개정 끝`.
 
 ## 5. Finish
 
 1. Run `sh "${CLAUDE_PLUGIN_ROOT}/scripts/docket.sh" precheck` and fix what it reports in the changed documents (placeholders, links including the new archive/changelog link, headers). If it cannot run, check those by hand.
-2. Update `docs/STATUS.md`: remove the settled lines from `고칠 문서`, put the remaining ones in the form of conventions §9 (is it really `<ID> 전에`?), 최근 결정 (one line with the reason ID), 미정 사항 (questions answered or opened). If a `막힘` task is now unblocked, say so and set its STATUS line back to `<ID> (진행)` only if the user wants to resume now; otherwise leave it for `/docket:next`.
-3. List the files and propose the commit `DOC: <요약> (<이유 ID>)` with exactly the revision's files. Commit only after the user says yes. Do not push.
+2. Update `docs/STATUS.md`: remove the settled lines from `고칠 문서`, put the remaining ones in the form of conventions §9 (is it really `<ID> 전에`?), 최근 결정 (one line with the reason ID), 미정 사항 (questions answered or opened). If a `막힘` task is now unblocked, say so and set its STATUS line back to `<ID> (진행)` only if the user wants to resume now; otherwise leave it for `/docket:next`. Then mark the end: `sh "${CLAUDE_PLUGIN_ROOT}/scripts/docket.sh" job 문서개정 끝`. For a content change also append to `log/YYYY-MM.md` a short entry `## 문서 개정 — YYYY-MM-DD`: `- 고친 것:` (one line per document, old → new revision), `- 이유:` (the reason IDs), `- 계기:` (`T-014 전`, `고칠 문서`, or `사용자 요청`), `- 남긴 것:` (lines left and why, or `없음`).
+3. List the files and propose the commit `DOC: <요약> (<이유 ID>)` with exactly the revision's files (STATUS and the log entry included). Commit only after the user says yes. Do not push.
 4. Tell the user what comes next: resume the blocked task with `/docket:next`, re-check marked cards with `/docket:plan <ID>`, or nothing. If lines are left in `고칠 문서`, list each with why it was left and when it is due, and say plainly whether any of them stops the next card (`다음 작업을 막는 것은 없습니다` when none does).

@@ -13,7 +13,7 @@ This skill only reads. It never edits files or commits.
 2. Read `docs/STATUS.md` and `docs/.docket.json` (paths, conventions §2). If the stage is a development phase, count the cards from their card files (conventions §6), not whole cards: Grep `^- 상태:` and `^- 다시 볼 것:` in the current phase's card folder (`plan/phase-N/*.md`), and the list lines `^- \[` of the phase file for the order and names (in an adopted project also the checklist lines `^- \[[ xX]\]`). A card body still inside the phase file (`^### `) is the old layout: report it and suggest `/docket:plan`. Named tracks in `paths.phases` (e.g. `phase-track.md`) get one line each: open / total.
 3. Run `git status --short` and `git log --oneline -5`.
 4. Report, compactly:
-   - 단계, 진행 중 / 막힘 (with reason), 다음 작업;
+   - 단계, 진행 중 / 막힘 (with reason; a special job such as `문서 개정 (T-014 전)`, conventions §6, with the command that resumes it), 다음 작업;
    - 진행 방식 and 멈출 곳 of the current phase (its phase file, conventions §18; no line means `카드마다`);
    - phase progress: `완료 n / 전체 m` (from the card files), `검증대기` cards with their batch (from the batch lines `- 묶음 B1 (…): … — 대기`), cards marked `다시 볼 것`;
    - `고칠 문서` lines (conventions §9) in two groups: 작업 전에 꼭 (`<ID> 전에`, with the card each one locks) and 나중에 (the count, and the lines in short);

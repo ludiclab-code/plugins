@@ -3,6 +3,7 @@
 #   sh docket.sh hook <session-start|guard-secrets|doc-missing>   훅 (docs/.docket.json이 없는 폴더에서는 아무것도 안 함)
 #   sh docket.sh precheck [저장소 폴더]                            문서 사전 점검
 #   sh docket.sh card <작업 ID> <상태> [막힘 이유] [--root 폴더]    카드·목록·묶음 줄·STATUS 상태를 함께 바꿈 (대기|진행|검증대기|완료|막힘)
+#   sh docket.sh job <문서개정|구조점검|묶음검증> <시작 [대상]|끝>  특수 작업이 진행 중임을 STATUS에 적고 지움
 #   sh docket.sh relocate [저장소 폴더] [--apply]                  단계 문서와 카드를 표준 위치(docs/plan/)로 옮기고 링크를 고침
 #   sh docket.sh shot <시안.html> [출력.png] [--size WxH]           시안 이미지 (compare로 전후 비교 이미지)
 # 실행기는 python3 → python → py -3 순서로 찾고, 실제로 Python 3이 도는지 확인한다
@@ -59,7 +60,8 @@ case "$mode" in
   hook) exec $py "$here/docket_hooks.py" "$@" ;;
   precheck) exec $py "$here/docket_precheck.py" "$@" ;;
   card) exec $py "$here/docket_card.py" "$@" ;;
+  job) exec $py "$here/docket_job.py" "$@" ;;
   relocate) exec $py "$here/docket_relocate.py" "$@" ;;
   shot) exec $py "$here/docket_shot.py" "$@" ;;
-  *) echo "사용법: sh docket.sh hook <이름> | precheck [폴더] | card <작업 ID> <상태> [이유] | relocate [폴더] [--apply] | shot <시안.html> [출력.png]" >&2; exit 2 ;;
+  *) echo "사용법: sh docket.sh hook <이름> | precheck [폴더] | card <작업 ID> <상태> [이유] | job <종류> <시작|끝> | relocate [폴더] [--apply] | shot <시안.html> [출력.png]" >&2; exit 2 ;;
 esac
