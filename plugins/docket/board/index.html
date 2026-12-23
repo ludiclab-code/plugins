@@ -73,7 +73,7 @@ input[type=checkbox]{min-height:0;width:18px;height:18px;accent-color:var(--run)
 #rail .fix{border-top:1px solid var(--line);margin-top:10px;padding:8px 9px;font-size:13px;color:var(--dim)}#rail .fix p{margin:0 0 6px}#rail .fix button{text-align:center;background:var(--card);border:1px solid var(--line);border-radius:8px}
 #rail .su{display:block;font-size:12px;font-weight:400;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#rail .bar{height:5px;margin-top:6px}#rail .s-wait .no,#rail .s-wait .nm{font-weight:500}
 @media(max-width:1320px){.work.two{grid-template-columns:200px minmax(0,1fr);gap:14px}}
-@media(max-width:1100px){.work.two{grid-template-columns:minmax(0,1fr)}#rail{position:static;max-height:none;display:flex;gap:4px;overflow-x:auto;padding:0 0 10px;border-right:0;border-bottom:1px solid var(--line)}#rail h2{flex:none;padding:7px 4px 0 0}#rail>button{flex:none;width:auto}#rail section{display:flex;gap:4px;align-items:flex-start;flex:none}#rail h3,#rail section:first-of-type h3{margin:9px 4px 0 10px;white-space:nowrap;gap:5px}#rail section button{width:172px;flex:none}}
+@media(max-width:1100px){.work.two{grid-template-columns:minmax(0,1fr)}#rail{position:static;max-height:none;display:flex;gap:4px;overflow-x:auto;padding:0 0 10px;border-right:0;border-bottom:1px solid var(--line)}#rail h2{flex:none;padding:7px 4px 0 0}#rail>button{flex:none;width:auto}#rail section{display:flex;gap:4px;align-items:flex-start;flex:none}#rail h3,#rail section:first-of-type h3{margin:9px 4px 0 10px;white-space:nowrap;gap:5px}#rail section button{width:172px;flex:none}#rail .fix{flex:none;width:240px;border-top:0;margin-top:0}}
 .later{border-top:1px solid var(--line);padding:12px 0}.later h3{margin:0 0 4px}.later p{margin:2px 0;font-size:14px}.later.on{background:color-mix(in srgb,var(--c) 9%,transparent);margin-inline:-10px;padding-inline:10px;border-radius:8px}
 .col{background:color-mix(in srgb,var(--c) 9%,var(--bg));border:1px solid color-mix(in srgb,var(--c) 26%,var(--bg));border-radius:12px;padding:10px}
 .col>h2{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:700;color:var(--c);margin-bottom:12px}
@@ -99,14 +99,15 @@ input[type=checkbox]{min-height:0;width:18px;height:18px;accent-color:var(--run)
 /* 아래 입력창 */
 body.cmd .page{padding-bottom:calc(var(--bh,150px) + 28px)}
 #cmd{position:fixed;z-index:3;inset:auto 0 0 236px;background:var(--side);border-top:1px solid var(--line);box-shadow:0 -4px 20px #0000001f;padding:10px max(2vw,16px) 14px;display:grid;gap:8px}
-#ans,#ask{background:var(--card);border:1px solid var(--line);border-radius:12px;max-height:42vh;overflow-y:auto;padding:12px 16px}
-#ask{border-color:var(--check)}#opts button{min-height:38px;padding:4px 13px;font-size:14px;max-width:100%;text-align:start;overflow-wrap:anywhere}#opts [data-say]{border-color:var(--check)}#ask pre{margin:0 0 12px}#ask .pl{line-height:1.6;margin-bottom:12px}#ask .pl>*{margin-block:8px}#ask .pl h4{font-size:15px;margin-top:14px}#ask .pl :is(ul,ol){padding-inline-start:22px}#ask .pin{position:sticky;bottom:-12px;background:var(--card);padding-block:10px 12px;margin-bottom:-12px;border-top:1px solid var(--line)}#ask.busy{opacity:.6;pointer-events:none}#ask .qq{margin:0 0 10px;font-weight:600}
+#ans,#ask,#need{background:var(--card);border:1px solid var(--line);border-radius:12px;max-height:42vh;overflow-y:auto;padding:12px 16px}
+#ask{border-color:var(--check)}#opts button{min-height:38px;padding:4px 13px;font-size:14px;max-width:100%;text-align:start;overflow-wrap:anywhere}#opts [data-say]{border-color:var(--check)}#ask pre{margin:0 0 12px}#ask .pl{line-height:1.6;margin-bottom:12px}#ask .pl>*{margin-block:8px}#ask .pl h4{font-size:15px;margin-top:14px}#ask .pl :is(ul,ol){padding-inline-start:22px}#need .acts,#ask .pin{position:sticky;bottom:-12px;background:var(--card);padding-block:10px 12px;margin-bottom:-12px;border-top:1px solid var(--line)}#ask.busy{opacity:.6;pointer-events:none}#ask .qq{margin:0 0 10px;font-weight:600}
 .qt{display:flex;flex-wrap:wrap;gap:6px;list-style:none;margin:0 0 10px;padding:0;font-size:13px}.qt li{padding:2px 10px;border-radius:99px;background:var(--side);color:var(--dim)}.qt .now{background:var(--check);color:var(--card);font-weight:600}
+#need{border-color:var(--check);margin-bottom:8px}#need ol{padding-inline-start:22px;margin-block:8px}#need li{margin-block:8px}#need p{margin-block:8px}#need .go{background:var(--run);border-color:var(--run);color:var(--on);font-weight:600}.cmdl{display:flex;gap:8px;align-items:center;margin-top:6px}.cmdl button{flex:none;white-space:nowrap}.cmdl code{flex:0 1 auto;min-width:0;overflow-wrap:anywhere;padding:6px 10px}#need .btn{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:10px;color:inherit;text-decoration:none}
 .ops{display:grid;gap:6px}#ask .ops button{display:flex;gap:10px;align-items:baseline;width:100%;text-align:start;padding:8px 12px;font-size:15px}.ops i{font-style:normal;flex:none;width:1.3em}#ask .go{background:var(--run);border-color:var(--run);color:var(--on);font-weight:600}.ops span{min-width:0;overflow-wrap:anywhere}.ops small{display:block;font-size:13px;font-weight:400;color:var(--dim);line-height:1.5}#ask .ops [aria-pressed=true]{border-color:var(--check);background:color-mix(in srgb,var(--check) 12%,var(--card))}
 .own{display:flex;gap:8px;margin:8px 0 12px}.own input{flex:1;min-width:0}
 #ans>*+*{margin-top:9px}#ans ul,#ans ol{padding-inline-start:22px;margin-bottom:0}#ans h4{margin:14px 0 0;font-size:15px}
 pre{font:14px/1.5 Consolas,Menlo,"D2Coding","Malgun Gothic",monospace;white-space:pre-wrap}#ans pre{background:var(--side);border-radius:8px;padding:10px 12px}#ans .tb{overflow-x:auto}#ans td:nth-child(n){white-space:normal;min-width:4em}#ans th{white-space:nowrap}
-.st{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center}.st .t{flex:1 1 200px;font-size:14px}.st button,#ask button{min-height:36px;padding:0 11px;font-size:14px}
+.st{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center}.st .t{flex:1 1 200px;font-size:14px}.st button,#ask button,#need :is(button,.btn){min-height:36px;padding:0 11px;font-size:14px}
 #say{display:flex;gap:8px;align-items:end}
 textarea{font:inherit;font-size:16px;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 14px;min-height:46px;max-height:180px;flex:1;resize:none;field-sizing:content}
 .panel.h0>h3{margin:14px 18px 0;font-size:15px}.panel.h0>h3+p{margin-top:2px}
@@ -175,14 +176,14 @@ dl div{padding:11px 16px;border-top:1px solid var(--line)}dl div:first-child{bor
   <div class="work" id="work"><nav id="rail" aria-label="단계" hidden></nav><section id="view"><div class="box"><p>준비하는 중입니다.</p></div></section></div>
   <div id="termacts" class="acts" hidden></div><div id="term" class="off" aria-hidden="true"></div></main>
 </div>
-<section id="cmd" aria-label="Claude에게 시키기" hidden><div id="ask" role="alert" hidden></div><div id="ans" tabindex="0" aria-label="Claude의 마지막 답" hidden></div><div class="acts" id="opts" role="group" aria-label="답 고르기" hidden></div><div class="st" id="st"></div>
+<section id="cmd" aria-label="Claude에게 시키기" hidden><div id="need" role="alert" hidden></div><div id="ask" role="alert" hidden></div><div id="ans" tabindex="0" aria-label="Claude의 마지막 답" hidden></div><div class="acts" id="opts" role="group" aria-label="답 고르기" hidden></div><div class="st" id="st"></div>
 <form id="say"><textarea id="line" rows="1" aria-label="명령이나 할 말" placeholder="명령이나 할 말을 쓰고 Enter" spellcheck="false"></textarea><button class="main">보내기</button></form></section>
 <input type="file" id="folder" webkitdirectory hidden aria-label="docs 폴더">
 <dialog id="dlg" aria-label="자세히 보기"><div class="sheet" id="sheet"></div></dialog>
 <script>
 {
 const $ = i => document.getElementById(i);
-const VERSION = "0.8.1"; // plugin.json의 version과 같아야 한다 (test_hooks.py가 확인)
+const VERSION = "0.8.2"; // plugin.json의 version과 같아야 한다 (test_hooks.py가 확인)
 document.title = `Docket 보드 ${VERSION}`;
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";");
 const store = {get(k, d) { try { return JSON.parse(localStorage.getItem("docket." + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem("docket." + k, JSON.stringify(v)); } catch {} }};
@@ -197,12 +198,14 @@ const projs = new Map(); // 폴더 -> 연 프로젝트
 
 /* ---------- 파일 읽기: 설치한 앱(desktop.fs) 또는 한 번 고른 폴더 ---------- */
 const slash = p => p.replace(/\\/g, "/").replace(/\/+$/, "");
+let noTool = null; // 맥에서 Apple 개발자 도구가 없으면 git을 부를 때마다 설치 창이 뜬다. 한 번만 확인하고 없으면 부르지 않는다
+const noGit = () => noTool ||= soft(desktop.os.platform().then(async p => p === "darwin" && (await desktop.childProcess.exec("xcode-select -p", {timeout: 5000})).code !== 0), false);
 const deskDisk = root => ({root, live: true,
   read: p => desktop.fs.readFile(root + "/" + p, "utf8"),
   list: async p => (await desktop.fs.readdir(root + "/" + p)).map(e => ({name: e.name, dir: e.isDirectory})),
   has: p => desktop.fs.exists(root + "/" + p),
   time: async p => (await desktop.fs.stat(root + "/" + p)).mtimeMs,
-  git: args => new Promise(ok => { // 읽기만 한다. git이 없거나 저장소가 아니면 null
+  git: async args => await noGit() ? null : new Promise(ok => { // 읽기만 한다. git이 없거나 저장소가 아니면 null
     let out = ""; const c = desktop.childProcess.spawn("git", ["--no-optional-locks", "--literal-pathspecs", "-c", "core.quotepath=false", ...args], {cwd: root}); c.stdout.on("data", x => out += x); c.on("error", () => ok(null)); c.on("close", n => ok(n === 0 ? out : null)); })});
 /* Docket은 카드를 완료로 바꾼 뒤 커밋을 묻는다. 커밋하기 전까지는 마지막 커밋의 상태에 두고 commit에 새 상태를 적는다 */
 async function uncommitted(d, cards) {
@@ -615,19 +618,62 @@ const lib = () => libs ||= LIB.reduce((a, [f, h]) => a.then(() => new Promise((o
   e.integrity = "sha384-" + h; e.crossOrigin = "anonymous"; e.onload = ok; e.onerror = () => { libs = null; no(new Error("터미널에 필요한 파일을 받지 못했습니다. 인터넷 연결을 확인하세요.")); };
   e[css ? "href" : "src"] = CDN + f; document.head.append(e); })), Promise.resolve());
 function sidOf(o, fresh) { const m = store.get("sids", {}); if (fresh || !/^[0-9a-f-]{36}$/.test(m[o.root] || "")) { m[o.root] = crypto.randomUUID(); store.set("sids", m); } return m[o.root]; }
-async function claudeBin() { // 앱에는 터미널의 PATH가 없을 수 있어 설치 위치를 먼저 본다
-  const win = await desktop.os.platform() === "win32";
-  for (const f of win ? ["~/.local/bin/claude.exe"] : ["~/.local/bin/claude", "/opt/homebrew/bin/claude", "/usr/local/bin/claude"]) if (await soft(desktop.fs.exists(f), false)) { const file = await desktop.fs.realpath(f); return a => [file, a]; }
-  return win ? a => ["cmd.exe", ["/d", "/c", "claude", ...a]] : a => [undefined, ["-lic", "claude " + a.join(" ")]];
+/* Claude Code를 열기 전에 필요한 것이 있는지 본다. 확실히 없을 때만 막고, 알 수 없으면 그대로 연다 */
+const isWin = async () => await soft(desktop.os.platform(), "") === "win32";
+async function claudeAt() { // 앱에는 터미널의 PATH가 없을 수 있어 설치 위치를 먼저 본다
+  for (const f of await isWin() ? ["~/.local/bin/claude.exe"] : ["~/.local/bin/claude", "/opt/homebrew/bin/claude", "/usr/local/bin/claude", "~/.claude/local/claude"]) if (await soft(desktop.fs.exists(f), false)) return desktop.fs.realpath(f);
+  return "";
+}
+async function claudeBin() {
+  const file = await claudeAt(); if (await isWin()) return file ? a => [file, a] : a => ["cmd.exe", ["/d", "/c", "claude", ...a]];
+  return a => [undefined, ["-lic", (file ? `exec '${file.replace(/'/g, "'\\''")}' ` : "claude ") + a.join(" ")]]; // 로그인 셸을 거쳐야 훅과 도구가 Homebrew의 Python, Node를 찾는다
+}
+const SCAN = `command -v claude >/dev/null 2>&1 && echo has:claude
+for c in git python3; do p=$(command -v $c) || continue
+case $p in /usr/bin/*) [ "$(uname)" != Darwin ] || xcode-select -p >/dev/null 2>&1 || continue;; esac
+echo has:$c; done
+echo has:end
+`, SCANW = 'where claude >nul 2>nul && echo has:claude& where git >nul 2>nul && echo has:git& (python3 -c "" || python -c "" || py -3 -c "") >nul 2>nul && echo has:python3& echo has:end';
+let kitP = null;
+const kit = again => !kitP || again ? kitP = (async () => {
+  const win = await isWin(), mac = await soft(desktop.os.platform(), "") === "darwin", r = await soft(win ? desktop.childProcess.exec(SCANW, {timeout: 15000}) : desktop.childProcess.exec('"${SHELL:-/bin/sh}" -lic "/bin/sh -s"', {input: SCAN, timeout: 15000}), null);
+  const out = r?.stdout || "", sure = /has:end/.test(out), has = n => !sure || out.includes("has:" + n); return {win, mac, claude: !!await soft(claudeAt(), "") || has("claude"), git: has("git"), python: has("python3")};
+})() : kitP;
+async function plugged(o) { // 플러그인이 켜져 있는가. 설정 파일을 읽지 못하면 있다고 본다
+  const read = async f => { const x = await soft(desktop.fs.readFile(f, "utf8"), null); if (x === null) return {}; try { return JSON.parse(x); } catch { return null; } };
+  const l = await Promise.all(["~/.claude/settings.json", o.root + "/.claude/settings.json", o.root + "/.claude/settings.local.json"].map(read)); if (l.includes(null)) return true;
+  const on = {}; for (const x of l) for (const [k, v] of Object.entries(x.enabledPlugins || {})) if (/^docket@/.test(k)) on[k] = v; const v = Object.values(on); return v.some(x => x !== false) || (v.length ? "off" : false);
+}
+const PLUG = ["claude plugin marketplace add ludiclab-code/plugins", "claude plugin install docket@ludiclab"];
+async function lacks(o, text, again) { // 없는 것: claude, plugin, 없으면 ""
+  if (o.anyway) return ""; let k = await kit(again); if (!k.claude && !again) k = await kit(true); if (!k.claude) return "claude"; return text.startsWith("/docket:") && await plugged(o) !== true ? "plugin" : "";
+}
+function needy(o) { // 설치 안내. 설치는 사용자가 직접 한다
+  const n = o.need, k = n.kit, sh = k.win ? "PowerShell" : "터미널", cmds = l => l.map(c => `<div class="cmdl"><code>${esc(c)}</code><button data-copy="${esc(c)}">복사</button></div>`).join("");
+  const extra = [!k.git && ["Git", "커밋을 할 수 없고, 커밋이 남은 카드도 표시되지 않습니다."], !k.python && ["Python 3", "비밀 정보 보호와 문서 점검 훅이 동작하지 않습니다."]].filter(Boolean);
+  const more = extra.length ? `<p><b>${extra.map(x => x[0]).join("과 ")}도 없습니다.</b> 보드는 열리지만 ${extra.map(x => x[1]).join(" ")}</p>${k.mac ? cmds(["xcode-select --install"]) : k.win ? cmds([!k.git && "winget install Git.Git", !k.python && "winget install Python.Python.3.13"].filter(Boolean)) : ""}` : "";
+  const list = n.k === "claude" ? [`<b>Claude Code를 설치합니다.</b> ${sh}을 열고 아래 명령을 실행하세요.${cmds([k.win ? "irm https://claude.ai/install.ps1 | iex" : "curl -fsSL https://claude.ai/install.sh | bash"])}`, `<b>로그인합니다.</b> ${sh}을 새로 열고 실행하면 브라우저에서 로그인합니다. 무료 요금제로는 쓸 수 없습니다.${cmds(["claude"])}`] : [];
+  if (n.plug === "off") list.push(`<b>Docket 플러그인을 켭니다.</b> ${sh}에서 실행하세요.${cmds(["claude plugin enable docket@ludiclab"])}`); else if (!n.plug) list.push(`<b>Docket 플러그인을 설치합니다.</b> ${sh}에서 차례로 실행하세요.${cmds(PLUG)}`);
+  const head = {claude: "이 컴퓨터에서 Claude Code를 찾지 못했습니다.", plugin: n.plug === "off" ? "Docket 플러그인이 꺼져 있습니다." : "Docket 플러그인이 설치되어 있지 않습니다.", tools: "일부 기능에 필요한 프로그램이 없습니다."}[n.k];
+  return `<p class="qq">${head}</p>${n.k === "claude" ? `<p class="dim">카드와 문서는 그대로 볼 수 있습니다. 일을 시키려면 아래 순서로 설치하세요.</p>` : ""}${list.length ? `<ol>${list.map(x => `<li>${x}</li>`).join("")}</ol>` : ""}${more}${n.q ? `<p>보내려던 말: <code>${esc(n.q)}</code></p>` : ""}${n.again ? `<p role="alert">아직 찾지 못했습니다. 설치했다면 이 앱을 완전히 닫았다가 다시 여세요.</p>` : ""}
+  <div class="acts">${n.k === "tools" ? "" : `<button class="go" data-need="again">다시 확인${n.q ? "하고 보내기" : ""}</button><button data-need="anyway">그래도 열기</button>`}<a class="btn" href="https://code.claude.com/docs/en/setup" target="_blank" rel="noopener">공식 설치 안내</a><button data-need="shut">닫기</button></div>`;
+}
+async function needed(o, what) { // 안내의 단추
+  const n = o.need; if (!n) return; if (what === "shut") { o.need = null; return bar(); }
+  if (what === "anyway") o.anyway = true; else { const k = await lacks(o, n.q, true); if (k) { o.need = {...n, k, again: true, kit: await kit(), plug: await plugged(o)}; if (cur === o) bar(); return; } }
+  if (o.need !== n) return; o.need = null; n.q ? send(o, n.q) : begin(o);
 }
 const able = () => !!(desktop?.pty && cur?.d.live);
-const logFile = o => { const id = store.get("sids", {})[o.root]; return id && `~/.claude/projects/${o.root.replace(/[^A-Za-z0-9]/g, "-")}/${id}.jsonl`; };
+const logNames = o => { const id = store.get("sids", {})[o.root]; return id ? [...new Set([o.root, o.root.normalize("NFC"), o.root.normalize("NFD")].map(r => `~/.claude/projects/${r.replace(/[^A-Za-z0-9]/g, "-")}/${id}.jsonl`))] : []; }; // 맥은 한글 폴더 이름을 자모로 풀어 둘 수 있어 기록 폴더의 이름이 다를 수 있다
+async function logFile(o) { const l = logNames(o); for (const f of l) if (await soft(desktop.fs.exists(f), false)) return f; return l[0]; }
 async function begin(o, fresh) {
   if (o.t?.live || o.t?.busy) return;
   const t = {box: document.createElement("div"), busy: true, live: false, born: Date.now(), at: Date.now(), note: "Claude Code를 여는 중입니다.", q: o.t?.q || "", ok: 0, odd: 0, ask: null, work: false}; if (fresh) o.ans = null;
   o.t?.box.remove(); o.t = t; $("term").append(t.box); bar();
   try {
-    await lib(); const id = sidOf(o, fresh), make = await claudeBin(), had = await soft(desktop.fs.exists(logFile(o)), false);
+    o.need = null; const no = await lacks(o, t.q); if (o.t !== t) return;
+    if (no) { o.need = {k: no, q: t.q, kit: await kit(), plug: await plugged(o)}; t.q = ""; t.cmd = ""; t.note = no === "claude" ? "Claude Code를 찾지 못했습니다." : "Docket 플러그인을 찾지 못했습니다."; return; }
+    await lib(); const id = sidOf(o, fresh), make = await claudeBin(), had = await soft(desktop.fs.exists(await logFile(o)), false);
     if (o.t !== t) return;
     const x = t.x = new Terminal({fontFamily: 'Consolas,Menlo,"D2Coding","Malgun Gothic",monospace', fontSize: 14, scrollback: 5000, theme: {background: "#151517", foreground: "#ececef"}});
     t.fit = new FitAddon.FitAddon(); x.loadAddon(t.fit); t.note = ""; bar(); x.open(t.box); refit(t); x.onTitleChange(n => { t.spin = /^[\u25d0-\u25d3\u2800-\u28ff]/.test(n); });
@@ -773,9 +819,9 @@ setInterval(() => { for (const o of projs.values()) step(o); }, 300);
 /* Claude의 마지막 답: 세션 기록에서 읽는다. 형식이 바뀌어 읽지 못하면 보이지 않을 뿐이고 터미널은 그대로 쓸 수 있다 */
 const asks = t => !!asked1(t); // 끝에서 글로 묻고 멈췄는가
 async function reply(o) {
-  const f = desktop?.fs && o.d.live && logFile(o); if (!f || o.reading || Date.now() < (o.rest || 0)) return; o.reading = true; const t0 = Date.now();
+  if (!desktop?.fs || !o.d.live || !logNames(o).length || o.reading || Date.now() < (o.rest || 0)) return; o.reading = true; const t0 = Date.now();
   try {
-    const m = (await desktop.fs.stat(f)).mtimeMs; if (o.ans?.f === f && o.ans.m === m) return;
+    const f = await logFile(o), m = (await desktop.fs.stat(f)).mtimeMs; if (o.ans?.f === f && o.ans.m === m) return;
     let text = "", asked = "", act = "", actAt = 0, askAt = 0, cmd = "", cmdAt = 0, back = null, said = 0; const over = new Set(); const ls = (await desktop.fs.readFile(f, "utf8")).split("\n");
     for (let i = ls.length - 1; i >= 0; i--) {
       if (ls[i].includes("<task-id>")) for (const x of ls[i].matchAll(/<task-id>([\w-]+)</g)) over.add(x[1]);
@@ -867,24 +913,28 @@ function openDoc(path) { // 다른 탭이나 카드에서 눌러도 문서 탭�
 }
 function docBack() { const h = cur.ui.hist.pop(); if (!h) return; tab = h.tab; cur.ui.doc = h.doc; cur.ui.back = h.tab === "docs" ? h.y : null; draw(); if (h.tab !== "docs") scrollTo(0, h.y); else $("doc")?.focus({preventScroll: true}); }
 const put = (id, h) => { const e = $(id); if (e.dataset.h !== h) e.innerHTML = e.dataset.h = h; };
+let short = ""; // 없어도 열리지만 일부 기능이 빠지는 것
+const peek = () => kit().then(k => { short = !k.git && !k.python ? "Git과 Python 3이" : !k.git ? "Git이" : !k.python ? "Python 3이" : ""; if (short && cur) bar(); });
 function status() {
-  const t = cur.t, [c, n, x] = t?.ask ? ["s-check", "답 필요", t.plan ? "계획을 확인해 주세요. 고칠 점은 아래에 써서 보내면 됩니다." : "Claude가 묻고 있습니다. 위에서 답하세요."] : t?.q ? ["s-wait", "보내는 중", `${t.q}${t.full && !t.busy ? " — 터미널 입력칸에 쓰던 글이 있어 기다립니다." : ""}`] : t?.busy ? ["s-wait", "여는 중", t.note] : t?.work ? ["s-run", "진행 중", "더 보내면 이어서 처리합니다."] : waiting(cur) ? ["s-check", "답 필요", "답을 고르거나 아래에 써서 보내세요."] : mood(cur)?.k === "back" ? ["s-run", "진행 중", `뒤에서 실행 중: ${cur.ans.back.t}`] : t?.live ? ["s-done", "준비됨", t.note] : ["n", "꺼짐", t?.note || "명령을 보내면 Claude Code를 엽니다."];
+  const t = cur.t, [c, n, x] = t?.ask ? ["s-check", "답 필요", t.plan ? "계획을 확인해 주세요. 고칠 점은 아래에 써서 보내면 됩니다." : "Claude가 묻고 있습니다. 위에서 답하세요."] : t?.q ? ["s-wait", "보내는 중", `${t.q}${t.full && !t.busy ? " — 터미널 입력칸에 쓰던 글이 있어 기다립니다." : ""}`] : t?.busy ? ["s-wait", "여는 중", t.note] : t?.work ? ["s-run", "진행 중", "더 보내면 이어서 처리합니다."] : waiting(cur) ? ["s-check", "답 필요", "답을 고르거나 아래에 써서 보내세요."] : mood(cur)?.k === "back" ? ["s-run", "진행 중", `뒤에서 실행 중: ${cur.ans.back.t}`] : t?.live ? ["s-done", "준비됨", t.note] : ["n", "꺼짐", t?.note || "명령을 보내면 Claude Code를 엽니다." + (short && ` ${short} 없어 일부 기능이 빠집니다.`)];
   const go = !t?.ask && !t?.q && $("line").value.startsWith("/docket:"); // 채워 둔 명령은 Enter를 눌러야 나간다
-  put("st", `<span class="tag ${c}" role="status">${n}${n === "진행 중" ? DOTS : ""}</span><span class="t${go ? "" : " dim"}">${go ? "<b>Enter를 누르면 보냅니다.</b>" : esc(x)}</span>${t?.q ? `<button id="qdrop">취소</button>` : ""}${cur.ans?.text ? `<button id="ansb" aria-expanded="${!!cur.show}" aria-controls="ans">${cur.show ? "답 접기" : "답 보기"}</button>` : ""}${[[cur.p && redo(cur.p)?.at ? "문서 고치고 시작" : cur.p?.cur?.flow === "단계 이어서" ? "이어서 진행" : "다음 작업", "/docket:next"], ["현황", "/docket:status"], ["피드백", "/docket:feedback"], ["단계 정리", "/docket:phase-end"]].filter(([n]) => cur.p && (n === "현황" || cur.p.phases.some(h => h.cards.length))).map(([n, c]) => n === "피드백" ? `<button data-fill="${c} " title="입력창에 넣고 내용을 이어서 씁니다">${n}</button>` : `<button data-run="${c}" title="${c}">${n}</button>`).join("")}`); commits();
+  put("st", `<span class="tag ${c}" role="status">${n}${n === "진행 중" ? DOTS : ""}</span><span class="t${go ? "" : " dim"}">${go ? "<b>Enter를 누르면 보냅니다.</b>" : esc(x)}</span>${t?.q ? `<button id="qdrop">취소</button>` : ""}${short && n === "꺼짐" && !t?.note && !cur.need ? `<button id="lackb">자세히</button>` : ""}${cur.ans?.text ? `<button id="ansb" aria-expanded="${!!cur.show}" aria-controls="ans">${cur.show ? "답 접기" : "답 보기"}</button>` : ""}${[[cur.p && redo(cur.p)?.at ? "문서 고치고 시작" : cur.p?.cur?.flow === "단계 이어서" ? "이어서 진행" : "다음 작업", "/docket:next"], ["현황", "/docket:status"], ["피드백", "/docket:feedback"], ["단계 정리", "/docket:phase-end"]].filter(([n]) => cur.p && (n === "현황" || cur.p.phases.some(h => h.cards.length))).map(([n, c]) => n === "피드백" ? `<button data-fill="${c} " title="입력창에 넣고 내용을 이어서 씁니다">${n}</button>` : `<button data-run="${c}" title="${c}">${n}</button>`).join("")}`); commits();
 }
 function bar() {
   const on = able(), t = cur?.t, see = on && tab === "term" && !!(cur.p || cur.fresh); $("cmd").hidden = !on; document.body.classList.toggle("cmd", on);
   $("term").classList.toggle("off", !see); $("term").setAttribute("aria-hidden", !see); $("termacts").hidden = !see;
   for (const o of projs.values()) if (o.t) o.t.box.hidden = o !== cur;
-  commits(); if (P?.track && P === cur?.p) rail(); if (!on) return;
+  commits(); if (P?.track && P === cur?.p) rail(); if (!on) return; if (!kitP) peek();
   put("termacts", (t?.live ? `<button id="stop">멈추기</button>` : t?.busy ? "" : `<button id="resume">이어서 열기</button>`) + `<button id="fresh">새 대화</button>`);
-  const ask = !see && t?.live && t.ask, ch = ask ? choices(ask) : [], mn = ask && !ch.length ? menu(ask) : [], trust = mn.some(x => /trust this folder/.test(x.t)); $("ask").hidden = !ask;
+  const ask = !see && t?.live && t.ask, ch = ask ? choices(ask) : [], mn = ask && !ch.length ? menu(ask) : [], trust = mn.some(x => /trust this folder/.test(x.t)), login = ask && /login method|paste code here|browser didn.t open|text style that looks best/i.test(ask); $("ask").hidden = !ask;
   const fm = ask && !t.plan && form(look(t)); if (ask) t.sheet = fm?.id; const paper = ask && t.doc ? `<div class="pl">${doc(t.doc)}</div>` : "";
   if (ask && t.plan) put("ask", `<p class="qq">계획을 확인해 주세요.</p>${paper || `<pre>${esc(ask)}</pre>`}<div class="acts pin"><button class="go" data-plan="start">이대로 시작</button><button data-plan="say">고칠 점 쓰기</button><button data-plan="shut">계획 닫기</button><button data-tab="term">터미널에서 보기</button>${t.miss ? `<p role="alert">${esc(t.miss)}</p>` : ""}</div>`);
   else if (fm) { const a = document.activeElement, k = $("ask").contains(a) ? a.id === "qtx" ? "#qtx" : a.dataset.do && `[data-do="${a.dataset.do}"]` : "", was = $("ask").dataset.h; put("ask", sheet(fm, t) + (t.miss ? `<p role="alert">${esc(t.miss)}</p>` : "")); if (k && was !== $("ask").dataset.h) $("ask").querySelector(k)?.focus(); }
+  else if (login) put("ask", `<p class="qq">Claude Code를 처음 쓰는 컴퓨터입니다.</p><p class="dim">화면 모양을 고르고 로그인해야 합니다. 터미널 탭에서 방향키와 Enter로 고르고 브라우저에서 로그인하세요. 마치면 보내려던 말을 이어서 보냅니다.</p><div class="acts"><button class="go" data-tab="term">터미널에서 로그인하기</button></div>`);
   else if (ask) put("ask", `${paper}${trust ? `<p class="qq">처음 여는 폴더입니다. 이 폴더를 믿나요?</p><p class="dim">믿으면 Claude Code가 이 폴더의 설정과 파일을 쓰고 코드를 실행할 수 있습니다. 내가 만들었거나 아는 폴더일 때만 여세요.</p>` : ""}<pre>${esc(ask)}</pre><div class="acts${paper ? " pin" : ""}">${ch.length ? ch.map((c, i) => `<button data-key="${i + 1}">${i + 1}. ${esc(c)}</button>`).join("") : mn.length ? mn.map((x, i) => `<button data-menu="${i}">${esc(SAYS[x.t] || x.t)}</button>`).join("") : `<button data-key="\x1b[A" aria-label="위로">↑</button><button data-key="\x1b[B" aria-label="아래로">↓</button><button data-key="\r">선택(Enter)</button>`}${trust ? "" : `<button data-key="\x1b">취소(Esc)</button>`}<button data-tab="term">터미널에서 답하기</button></div>`);
-  $("ans").hidden = see || ask || !cur.show || !cur.ans?.text; if (!$("ans").hidden && $("ans").dataset.t !== cur.root + cur.ans.text) { $("ans").dataset.t = cur.root + cur.ans.text; $("ans").innerHTML = doc(cur.ans.text); $("ans").scrollTop = cur.ans.wait ? 1e6 : 0; } // 물었으면 질문이 있는 끝을 보인다
-  const op = !see && !ask && cur.show && waiting(cur) && idle() ? picks(cur.ans.text, t?.live ? t.hint : "") : []; const cm = !see && !ask && !op.length && cur.show && !waiting(cur) && idle() ? advised(cur.ans?.text) : []; $("opts").hidden = !op.length && !cm.length;
+  const need = !see && !t?.live && !t?.busy && cur.need; $("need").hidden = !need; if (need) put("need", needy(cur));
+  $("ans").hidden = see || ask || need || !cur.show || !cur.ans?.text; if (!$("ans").hidden && $("ans").dataset.t !== cur.root + cur.ans.text) { $("ans").dataset.t = cur.root + cur.ans.text; $("ans").innerHTML = doc(cur.ans.text); $("ans").scrollTop = cur.ans.wait ? 1e6 : 0; } // 물었으면 질문이 있는 끝을 보인다
+  const op = !see && !ask && !need && cur.show && waiting(cur) && idle() ? picks(cur.ans.text, t?.live ? t.hint : "") : []; const cm = !see && !ask && !op.length && cur.show && !waiting(cur) && idle() ? advised(cur.ans?.text) : []; $("opts").hidden = !op.length && !cm.length;
   put("opts", op.map(([n, x]) => `<button data-say="${esc(x)}">${esc(n)}</button>`).join("") + (op.length ? `<button id="own">직접 쓰기</button>` : "") + cm.map(([n, x]) => `<button data-run="${esc(x)}" title="${esc(x)}">${esc(n)}</button>`).join(""));
   status(); if (see && t) refit(t); else if (t?.x && t.live && t.x.rows < 60) t.x.resize(Math.max(t.x.cols, 120), 60); // 보이지 않을 때는 크게 두어 긴 질문이 잘리지 않게 한다
 }
@@ -943,13 +993,13 @@ async function openCard(id, phase) {
 /* ---------- 폴더 고르기 ---------- */
 const tagOf = p => projs.has(slash(p)) ? "이미 열려 있음" : "Docket 프로젝트";
 async function browse(path) {
-  let here; try { here = slash(await desktop.fs.realpath(path)); if (/^[A-Za-z]:$/.test(here)) here += "/"; } catch (e) { return pickErr(why(e)); }
+  let here; try { here = slash(await desktop.fs.realpath(path)) || "/"; if (/^[A-Za-z]:$/.test(here)) here += "/"; } catch (e) { return pickErr(why(e)); }
   let ds; try { ds = (await desktop.fs.readdir(here)).filter(e => e.isDirectory && !/^[.$]/.test(e.name)).map(e => e.name).sort((a, b) => a.localeCompare(b, "ko")); } catch (e) { return pickErr(why(e)); }
   const sub = n => here.replace(/\/$/, "") + "/" + n, mark = async p => await soft(desktop.fs.exists(p + "/docs/.docket.json"), false) || await soft(desktop.fs.exists(p + "/docs/.ld.json"), false);
   const [self, flags] = await Promise.all([mark(here.replace(/\/$/, "")), each(ds.slice(0, 200), n => mark(sub(n)))]);
-  const rows = ds.map((n, i) => [n, !!flags[i]]).sort((a, b) => b[1] - a[1]), up = here.replace(/\/[^/]*\/?$/, "");
-  const own = !self && here.length > 3 && here !== slash(await soft(desktop.fs.realpath("~"), "")); store.set("dir", here); pickErr(""); $("dir").value = here;
-  $("dirs").innerHTML = (self ? `<li><button data-use="${esc(here)}"><span>지금 폴더 열기</span><span class="tag s-run">${tagOf(here)}</span></button></li>` : own ? `<li><button data-use="${esc(here)}"><span>지금 폴더에서 Docket 시작하기</span>${projs.has(here) ? `<span class="tag n">이미 열려 있음</span>` : ""}</button></li>` : "") + (up && up !== here && here.length > 3 ? `<li><button data-go="${esc(/^[A-Za-z]:$/.test(up) ? up + "/" : up || "/")}">위 폴더로</button></li>` : "")
+  const rows = ds.map((n, i) => [n, !!flags[i]]).sort((a, b) => b[1] - a[1]), up = here.replace(/\/[^/]*\/?$/, ""), top = /^([A-Za-z]:)?\/$/.test(here);
+  const own = !self && !top && here !== slash(await soft(desktop.fs.realpath("~"), "")); store.set("dir", here); pickErr(""); $("dir").value = here;
+  $("dirs").innerHTML = (self ? `<li><button data-use="${esc(here)}"><span>지금 폴더 열기</span><span class="tag s-run">${tagOf(here)}</span></button></li>` : own ? `<li><button data-use="${esc(here)}"><span>지금 폴더에서 Docket 시작하기</span>${projs.has(here) ? `<span class="tag n">이미 열려 있음</span>` : ""}</button></li>` : "") + (!top ? `<li><button data-go="${esc(/^[A-Za-z]:$/.test(up) ? up + "/" : up || "/")}">위 폴더로</button></li>` : "")
     + rows.map(([n, y]) => `<li><button data-${y ? "use" : "go"}="${esc(sub(n))}"><span>${esc(n)}</span>${y ? `<span class="tag s-run">${tagOf(sub(n))}</span>` : ""}</button></li>`).join("") || `<li class="dim">하위 폴더가 없습니다.</li>`;
 }
 const pickErr = t => { const e = $("perr"); if (e) { e.hidden = !t; e.textContent = t; } };
@@ -1023,6 +1073,9 @@ addEventListener("click", async e => {
   else if (s.menu) choose(cur.t, +s.menu);
   else if (s.key) { const t = cur.t; if (t?.live && t.ask && look(t).text === t.ask) press(t, s.key); } // 보던 질문이 그대로일 때만
   else if (b.id === "ansb") { cur.show = !cur.show; bar(); $("ansb")?.focus(); }
+  else if (s.need) needed(cur, s.need);
+  else if (s.copy) navigator.clipboard.writeText(s.copy).then(() => { b.textContent = "복사했습니다"; setTimeout(() => { if (b.isConnected) b.textContent = "복사"; }, 2000); }, () => { const g = getSelection(), e = b.previousElementSibling; if (e) g.selectAllChildren(e); });
+  else if (b.id === "lackb") { const o = cur, k = await kit(true); o.need = k.git && k.python ? null : {k: "tools", q: "", kit: k, plug: true}; await peek(); if (cur === o) bar(); }
   else if (b.id === "resume") begin(cur);
   else if (b.id === "stop") { if (sure(b, true, "하던 일이 멈춥니다. 한 번 더")) stopTerm(cur).then(bar); }
   else if (b.id === "fresh") { if (sure(b, cur.t?.live, "지금 대화를 닫습니다. 한 번 더")) { const o = cur; await stopTerm(o); begin(o, true); } }

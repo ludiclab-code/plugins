@@ -1,26 +1,88 @@
 # Docket — 문서 주도 개발
 
+**한국어** | [English](README.en.md)
+
 "새 프로젝트를 시작할 거야"라고 하면 인터뷰로 개요를 잡고, 기획·기술 스택·설계·개발 계획 문서를 차례로 만든 뒤, 작업 하나씩 개발하는 흐름을 이끄는 Claude Code 플러그인이다. 개발하면서 문서는 리비전을 올려 가며 고치고, 결정과 경과는 모두 저장소의 `docs/`에 남는다.
 
-> **상태: 0.8.1, 개인 사용 시작.** 스킬 17개, 에이전트 3개, 훅 3개가 있다. 훅은 Windows(Git Bash)에서만 실제로 돌려 봤다. 만드는 순서와 설계는 저장소의 [`docs/docket/plan.md`](../../docs/docket/plan.md)에 있다.
+> **상태: 0.8.2, 개인 사용 중.** 스킬 17개, 에이전트 3개, 훅 3개와 데스크톱 앱인 Docket 보드가 있다. Windows에서 쓰고 있으며, 맥에서도 동작하도록 만들었지만 **맥에서는 아직 실제로 확인하지 않았다**. 만드는 순서와 설계는 저장소의 [`docs/docket/plan.md`](../../docs/docket/plan.md)에 있다.
+
+## 필요한 것
+
+| 프로그램 | 쓰는 곳 | 없으면 |
+| --- | --- | --- |
+| [Claude Code](https://code.claude.com/docs/en/setup) | 모든 스킬, 보드에서 일 시키기 | 보드로 문서와 카드를 보는 것만 된다 |
+| Git | 커밋, 커밋이 남은 카드 표시. Windows에서는 Git for Windows의 `sh`로 훅을 돌린다 | 커밋을 할 수 없고, Windows에서는 훅도 동작하지 않는다 |
+| Python 3 | 훅과 문서 점검, 카드 상태 바꾸기 (표준 라이브러리만 쓴다) | 훅은 조용히 건너뛰고, 스킬은 스크립트가 하던 일을 직접 한다 |
+| Claude 데스크톱 앱 | Docket 보드를 만들고 설치할 때 | 보드 없이 Claude Code에서 쓴다 |
 
 ## 설치
 
-GitHub에서:
+1. Claude Code를 설치한다. 이미 있으면 건너뛴다.
+
+   Windows (PowerShell):
+
+   ```
+   irm https://claude.ai/install.ps1 | iex
+   ```
+
+   맥 (터미널):
+
+   ```
+   curl -fsSL https://claude.ai/install.sh | bash
+   ```
+
+2. 터미널을 새로 열고 `claude`를 실행해 로그인한다. 무료 요금제로는 Claude Code를 쓸 수 없다.
+3. 플러그인을 설치한다.
+
+   ```
+   claude plugin marketplace add ludiclab-code/plugins
+   claude plugin install docket@ludiclab
+   ```
+
+4. 맥에 Git이나 Python 3이 없으면 `xcode-select --install`로 Apple 개발자 도구를 설치한다.
+
+user 범위로 한 번 설치하면 된다. 이 체계를 쓰지 않는 폴더에서는 아무것도 하지 않는다. 새 버전은 이렇게 받는다:
 
 ```
-claude plugin marketplace add ludiclab-code/plugins
-claude plugin install docket@ludiclab
+claude plugin marketplace update ludiclab
+claude plugin update docket@ludiclab
 ```
 
-이 저장소를 받아 둔 PC에서 로컬로만 쓸 때:
+이 저장소를 받아 둔 PC에서는 `claude plugin marketplace add <저장소 경로>`로 로컬 폴더에서 설치할 수도 있다. 그러면 Claude Code가 그 폴더(`plugins/docket/`)를 직접 읽어, 고친 내용이 다음 세션 시작이나 `/reload-plugins` 때 바로 적용되고 update 명령은 필요 없다.
 
-```
-claude plugin marketplace add C:\development\plugins
-claude plugin install docket@ludiclab
-```
+## 스킬
 
-user 범위로 한 번 설치하면 된다. 이 체계를 쓰지 않는 폴더에서는 아무것도 하지 않는다. 로컬 폴더에서 설치하면 Claude Code가 그 폴더(`plugins/docket/`)를 직접 읽는다. 고친 내용은 다음 세션 시작이나 `/reload-plugins` 때 바로 적용되며 update 명령은 필요 없다. 사용자 옵션은 `/plugin configure docket@ludiclab`에서 바꾼다.
+| 명령 | 하는 일 |
+| --- | --- |
+| `/docket:kickoff` | 새 프로젝트 시작. 인터뷰로 개요를 쓰고 `docs/` 뼈대를 만든다 |
+| `/docket:adopt` | 이미 진행 중인 프로젝트에 도입. 단계 목록과 단계 문서 위치도 맞춘다 |
+| `/docket:prd` | 기획 문서(PRD) |
+| `/docket:tech-stack` | 기술 스택 고르기 |
+| `/docket:spec` | 아키텍처와 스펙 |
+| `/docket:plan` | 단계를 나누고 작업 카드를 만든다 |
+| `/docket:next` | 작업 하나를 구현부터 커밋까지. 단계 끝까지 이어서 할 수도 있다 |
+| `/docket:verify` | 묶음 검증. 느린 빌드·기기 확인을 모아서 한 번에 한다 |
+| `/docket:revise` | 확정된 문서 개정 |
+| `/docket:decide` | 큰 결정을 ADR로 기록 |
+| `/docket:restructure` | 구조 점검. 중복과 규칙 위반을 찾아 정리 카드로 만든다 |
+| `/docket:phase-end` | 단계 정리와 보관 |
+| `/docket:feedback` | 피드백 기록과 처리 |
+| `/docket:status` | 현황과 다음 할 일 |
+| `/docket:find` | 지난 결정과 이유 찾기 |
+| `/docket:ui` | UI 시안 (요청할 때만) |
+| `/docket:board` | Docket 보드 만들기와 업데이트 |
+
+## 옵션
+
+`/plugin configure docket@ludiclab`에서 바꾼다.
+
+| 옵션 | 기본값 | 뜻 |
+| --- | --- | --- |
+| `approvalStrictness` | `경고` | 이전 단계 문서가 확정되지 않았을 때 경고만 하고 물을지(`경고`), 진행하지 않을지(`막음`) |
+| `suggestClear` | 켬 | 작업을 커밋한 뒤 `/clear`로 비우고 다음 작업을 시작하라고 권한다 |
+| `sessionPerTask` | 끔 | `/clear` 대신 다음 작업을 새 세션에서 시작하자고 권한다 (데스크톱 앱) |
+| `briefing` | 끔 | 모든 작업에서 코드를 쓰기 전에 할 일을 보이고 답을 기다린다. 끄면 카드에 `정할 것`이 있을 때만 |
+| `docMissingWarning` | 켬 | 작업 커밋에 문서나 일지가 없으면 경고한다. 막지는 않는다 |
 
 ## 옛 이름(LD)에서 옮기기
 
@@ -94,7 +156,13 @@ user 범위로 한 번 설치하면 된다. 이 체계를 쓰지 않는 폴더�
 3. 설치한 앱을 열고 `폴더 고르기`를 누른 뒤 전체 접근 권한을 허용한다. 문서를 읽고 Claude Code를 여는 데 필요하다. 알림도 허용하면 답이 필요할 때 알려 준다.
 4. Docket을 쓰는 프로젝트 폴더를 고른다. 더 열려면 왼쪽의 `프로젝트 추가`를 누른다. 고른 폴더는 기억한다. 새 프로젝트는 아래처럼 보드에서 시작한다.
 
-카드에서 일을 시키려면 Claude Code와 이 플러그인이 그 PC에 설치되어 있어야 하고, 커밋 여부를 보려면 Git이 있어야 한다. 앱으로 설치하지 않아도 웹에서 `docs` 폴더를 골라 한 번 읽어 볼 수는 있지만, 자동 갱신과 명령 실행은 되지 않는다.
+카드에서 일을 시키려면 Claude Code와 이 플러그인이 그 컴퓨터에 있어야 한다. 없으면 처음 시킬 때 보드가 알려 준다.
+
+- Claude Code나 플러그인이 없으면 그 컴퓨터(Windows, 맥)에 맞는 설치 명령을 `복사` 버튼과 함께 보인다. 설치는 직접 하고 `다시 확인하고 보내기`를 누르면 보내려던 말을 이어서 보낸다. 있는데도 찾지 못하면 `그래도 열기`를 누른다.
+- 로그인하지 않은 컴퓨터면 `터미널` 탭에서 로그인하라고 안내한다.
+- Git이나 Python 3이 없으면 막지 않고 입력창 위에 한 줄로 알린다. `자세히`에 설치 방법이 나온다.
+
+앱으로 설치하지 않아도 웹에서 `docs` 폴더를 골라 한 번 읽어 볼 수는 있지만, 자동 갱신과 명령 실행은 되지 않는다.
 
 ### 새 프로젝트를 보드에서 시작하기
 
@@ -153,7 +221,7 @@ Claude Code를 다시 시작하거나 `/reload-plugins`를 실행하면 `/docket
 - **막힌 카드:** 카드를 누르면 `문서 개정`, `결정하기`, `카드 고치기`, `이어서 하기`가 나온다.
 - **권한 명령:** Claude가 답 끝에 `/docket:revise` 같은 다음 명령을 권하면 그 명령이 버튼으로도 나온다.
 - **입력창:** 맨 아래에 명령이나 하고 싶은 말을 쓰고 Enter를 누른다.
-- **답하기:** Claude의 답과 질문은 입력창 위에 나온다. "…할까요?"처럼 답이 분명한 질문이나 선택지가 있는 질문에는 답 버튼이 나오고, Claude Code가 추천하는 답이 있으면 함께 보여 준다. 다른 답은 입력창에 쓴다. 한 번에 여러 가지를 묻거나 여러 개를 고르는 질문은 하나씩 나오며, 고르거나 직접 쓰고 `다음 질문`으로 넘어간 뒤 마지막에 답을 확인하고 보낸다.
+- **답하기:** Claude의 답과 질문은 입력창 위에 나온다. "…할까요?"처럼 답이 분명한 질문이나 선택지(1·2·3, 가·나·다, A·B·C)가 있는 질문에는 답 버튼이 나오고, Claude Code가 추천하는 답이 있으면 함께 보여 준다. 다른 답은 입력창에 쓴다. 한 번에 여러 가지를 묻거나 여러 개를 고르는 질문은 하나씩 나오며, 고르거나 직접 쓰고 `다음 질문`으로 넘어간 뒤 마지막에 답을 확인하고 보낸다.
 - **계획 확인:** Claude Code가 계획을 먼저 보여 주고 시작을 기다리면, 계획 전문과 함께 `이대로 시작`, `고칠 점 쓰기`, `계획 닫기`가 나온다. 고칠 점은 입력창에 써서 보내면 계획을 고쳐 다시 보여 준다.
 - **알림:** 다른 창을 보고 있을 때 답이 필요해지면 컴퓨터 알림을 한 번 보낸다. 끄려면 앱의 권한이나 컴퓨터의 알림 설정에서 끈다.
 - **멈추기, 새 대화:** `터미널` 탭에 있다. 멈춘 대화는 이어서 열 수 있다.
@@ -173,11 +241,12 @@ Claude가 일하거나 묻는 동안에는 새 일을 시작하는 버튼이 꺼
 - 보드 자체는 프로젝트 파일을 고치지 않는다. 직접 하는 일은 `새 폴더에서 시작하기`로 빈 폴더를 만드는 것뿐이다. 파일은 보드가 연 Claude Code가 고치며, 권한은 그 PC의 Claude Code 설정을 따른다.
 - 보드를 닫으면 그 안에서 돌던 Claude Code도 끝난다. 다시 열면 같은 대화를 이어 갈 수 있다.
 - 글로 묻는 질문은 답의 끝부분에 물음표가 있을 때만 `응답 대기 중`으로 표시하고 알린다.
-- Windows에서만 써 봤다.
+- Windows에서만 써 봤다. 맥에서는 아직 확인하지 않았다. 확인할 것은 저장소의 [`docs/docket/mac-check.md`](../../docs/docket/mac-check.md)에 있다.
+- 맥에서 문서, 데스크톱 폴더나 외장 디스크를 처음 열면 macOS가 접근을 허용할지 물을 수 있다.
 
 ## 라이선스
 
-Copyright (c) 2026 ludiclab-code. [CC BY-ND 4.0](LICENSE) (저작자표시-변경금지 4.0 국제).
+Copyright (c) 2026 LudicLab-code. [CC BY-ND 4.0](LICENSE) (저작자표시-변경금지 4.0 국제).
 
 - 상업적 이용을 포함해 자유롭게 쓸 수 있고, 출처를 밝히면 원본 그대로 다시 배포할 수 있다.
 - 고친 버전을 배포하거나 공유할 수 없다.
