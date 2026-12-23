@@ -1,0 +1,285 @@
+"""Docket 작업 카드 시험: card, job, 묶음 검증. test_hooks.py가 함께 돌린다."""
+import json
+import os
+import re
+import shutil
+import unittest
+from datetime import datetime, timedelta
+
+from base import Base, CardBase, PHASE_HEAD, card, roadmap, run, write
+
+
+class CardCommand(CardBase):
+    """docket.sh card: 카드 파일, 목록 줄, STATUS를 함께 바꾼다."""
+
+    def test_start_block_finish(self):
+        code, out, err = self.card_cmd("T-002", "진행")
+        self.assertEqual(code, 0, err)
+        self.assertIn("- 상태: 진행", self.read("docs/plan/phase-1/T-002.md"))
+        self.assertIn("- [T-002](phase-1/T-002.md) 할 일 — 추가 — 진행", self.read("docs/plan/phase-1.md"))
+        self.assertIn("- 진행 중: T-002 (진행)", self.read("docs/STATUS.md"))
+        self.assertEqual(run(["precheck", self.proj])[0], 0, run(["precheck", self.proj])[1])
+
+        code, _, err = self.card_cmd("T-002", "막힘", "스펙에", "없는", "경우")
+        self.assertEqual(code, 0, err)
+        self.assertIn("- 상태: 막힘(스펙에 없는 경우)", self.read("docs/plan/phase-1/T-002.md"))
+        st = self.read("docs/STATUS.md")
+        self.assertIn("- 진행 중: T-002 (막힘)", st)
+        self.assertIn("## 막힌 것\n\n- T-002: 스펙에 없는 경우\n\n## 위험", st)
+        self.assertNotIn("- 없음\n\n## 위험", st)
+
+        code, out, err = self.card_cmd("T-002", "완료")
+        self.assertEqual(code, 0, err)
+        st = self.read("docs/STATUS.md")
+        self.assertIn("- 진행 중: 없음", st)
+        self.assertIn("## 막힌 것\n\n- 없음\n\n## 위험", st)
+        # T-003은 선행 T-002가 이제 완료, 목록 순서상 T-004보다 앞
+        self.assertIn("- 다음 작업: T-003 지우기 (/docket:next)", st)
+        self.assertIn("- [T-002](phase-1/T-002.md) 할 일 — 추가 — 완료", self.read("docs/plan/phase-1.md"))
+        self.assertEqual(run(["precheck", self.proj])[0], 0)
+
+    def test_time_spent(self):
+        """시작·끝을 적고, 대화 기록에서 답을 기다린 시간과 대화가 없던 시간을 뺀다."""
+        rel = "docs/plan/phase-1/T-002.md"
+        conf = os.path.join(self.tmp, "conf")
+        slug = re.sub(r"[^A-Za-z0-9]", "-", os.path.abspath(self.proj))
+        now = datetime.now().astimezone()
+
+        def talk(name, *rows):  # (몇 분 전, 종류, 내용, 나머지 값)
+            os.makedirs(os.path.join(conf, "projects", slug), exist_ok=True)
+            with open(os.path.join(conf, "projects", slug, name + ".jsonl"), "w", encoding="utf-8") as f:
+                for ago, kind, content, *more in rows:
+                    f.write(json.dumps({"type": kind, "timestamp": (now - timedelta(minutes=ago)).isoformat(),
+                                        "message": {"content": content}, **(more[0] if more else {})}, ensure_ascii=False) + "\n")
+
+        def go(state, *more):
+            code, out, err = run(["card", "T-002", state, *more, "--root", self.proj], env={"CLAUDE_CONFIG_DIR": conf, "CLAUDE_CODE_SESSION_ID": ""})
+            self.assertEqual(code, 0, err)
+            return self.read(rel)
+
+        def back(minutes, key):  # 시작한 때를 앞으로 옮긴다
+            old = self.read(rel)
+            at = (datetime.now() - timedelta(minutes=minutes)).strftime("%Y-%m-%d %H:%M")
+            write(self.proj, {rel: re.sub(rf"^- {key}: .*$", f"- {key}: {at}", old, flags=re.M)})
+
+        text = go("진행")
+        self.assertRegex(text, r"- 상태: 진행\n- 시작: \d{4}-\d\d-\d\d \d\d:\d\d\n")
+        self.assertEqual(go("진행"), text, "이미 진행이면 시작을 다시 쓰지 않음")
+        back(60, "시작")
+        ask = [{"type": "tool_use", "id": "q1", "name": "AskUserQuestion", "input": {}}]
+        talk("a", (60, "user", "T-002 해줘"), (50, "assistant", "질문"), (40, "user", "답", {"origin": {"kind": "human"}}),
+             (30, "assistant", ask), (20, "user", [{"type": "tool_result", "tool_use_id": "q1", "content": "x"}]),
+             (15, "assistant", "뒤에서 빌드"), (5, "user", "<task-notification>", {"promptSource": "system", "origin": {"kind": "task-notification"}}),
+             (0, "assistant", "끝"))
+        talk("b", (60, "user", "다른 일"), (0, "assistant", "다른 작업을 계속함"))  # 이 작업을 다루지 않은 대화
+        text = go("막힘", "이유")
+        self.assertRegex(text, r"- 걸린 시간: (39|40|41)분 \(답 기다림 (19|20|21)분 제외\)")
+        self.assertNotIn("- 끝:", text)
+        self.assertIn("- 다시 시작:", go("진행"))
+        back(30, "다시 시작")
+        shutil.rmtree(conf)
+        text = go("완료")
+        self.assertRegex(text, r"- 끝: .*\n- 걸린 시간: 1시간 (9|10|11)분 \(답 기다림 포함\)")
+        self.assertNotIn("다시 시작", text)
+        self.assertEqual(run(["precheck", self.proj])[0], 0)
+
+    def test_next_skips_unmet_and_phase_end(self):
+        self.card_cmd("T-004", "완료")  # T-002는 대기, 선행 T-001 완료 → 다음
+        self.assertIn("- 다음 작업: T-002 할 일 — 추가 (/docket:next)", self.read("docs/STATUS.md"))
+        for t in ("T-002", "T-003"):
+            self.card_cmd(t, "완료")
+        self.assertIn("- 다음 작업: phase-1 작업 끝 → /docket:phase-end", self.read("docs/STATUS.md"))
+
+    def test_next_after_archived_phase(self):
+        """보관된 단계의 선행 작업은 끝난 것으로 보고, 열린 단계의 끝나지 않은 선행 작업은 막는다."""
+        shutil.rmtree(os.path.join(self.proj, "docs", "plan"))
+        write(self.proj, {
+            "docs/archive/plan/phase-1.md": PHASE_HEAD + "- [T-001](phase-1/T-001.md) 뼈대 — 완료\n",
+            "docs/archive/plan/phase-1/T-001.md": card("T-001", "뼈대", "완료"),
+            "docs/plan/phase-2.md": PHASE_HEAD + "- [T-002](phase-2/T-002.md) 추가 — 대기\n"
+                                    "- [T-004](phase-2/T-004.md) 목록 — 대기\n"
+                                    "- [T-003](phase-2/T-003.md) 지우기 — 대기\n"
+                                    "- [T-005](phase-2/T-005.md) 찾기 — 대기\n",
+            "docs/plan/phase-2/T-002.md": card("T-002", "추가") + "- 선행 작업: 없음\n",
+            "docs/plan/phase-2/T-003.md": card("T-003", "지우기") + "- 선행 작업: T-001\n",
+            "docs/plan/phase-2/T-004.md": card("T-004", "목록") + "- 선행 작업: T-001, T-005\n",
+            "docs/plan/phase-2/T-005.md": card("T-005", "찾기") + "- 선행 작업: 없음\n",
+        })
+        self.assertEqual(self.card_cmd("T-002", "완료")[0], 0)
+        # T-004는 목록에서 앞이지만 열린 단계의 T-005가 남아 막힌다
+        self.assertIn("- 다음 작업: T-003 지우기 (/docket:next)", self.read("docs/STATUS.md"))
+
+    def test_next_waits_for_unlisted_open_tasks(self):
+        """card가 목록 줄로 읽지 못하는 열린 단계의 작업도 끝나지 않았으면 막는다."""
+        phase, rel = self.read("docs/plan/phase-1.md"), "docs/plan/phase-1/T-003.md"
+        spaceless = "- [T-020](phase-1/T-020.md) 정리— 대기\n"
+        for extra, state, blocked in (("- [ ] **T-020 옛 작업**\n", None, True), ("- [x] **T-020 옛 작업**\n", None, False),
+                                      ("### T-020 옛 작업\n", None, True), ("### T-020 옛 작업\n\n- 상태: 완료\n", None, False),
+                                      (spaceless, None, True), (spaceless, "대기", True), (spaceless, "완료", False)):
+            with self.subTest(extra=extra, state=state):
+                files = {"docs/plan/phase-1.md": phase + extra, rel: card("T-003", "지우기") + "- 선행 작업: T-020\n"}
+                if state:
+                    files["docs/plan/phase-1/T-020.md"] = card("T-020", "정리", state)
+                write(self.proj, files)
+                self.assertEqual(self.card_cmd("T-002", "완료")[0], 0)
+                want = "T-004 목록" if blocked else "T-003 지우기"
+                self.assertIn(f"- 다음 작업: {want} (/docket:next)", self.read("docs/STATUS.md"))
+        # 합쳐서 없어진 T-021은 남은 카드 T-004를 따른다
+        write(self.proj, {rel: card("T-003", "지우기") + "- 선행 작업: T-021\n",
+                          "docs/plan/phase-1/T-004.md": card("T-004", "목록") + "- 선행 작업: T-021\n- 합친 작업: T-021\n"})
+        # 읽을 수 없는 카드가 있어도 멈추지 않는다
+        with open(os.path.join(self.proj, "docs", "plan", "phase-1", "T-030.md"), "wb") as f:
+            f.write(b"# T-030 \xb0\xa1\n")
+        self.assertEqual(self.card_cmd("T-002", "완료")[0], 0)
+        self.assertIn("- 다음 작업: T-004 목록 (/docket:next)", self.read("docs/STATUS.md"))
+
+    def test_must_revise_locks_start(self):
+        status = self.read("docs/STATUS.md")
+        def put(title, *lines):
+            write(self.proj, {"docs/STATUS.md": status + f"\n## {title}\n\n" + "".join(f"- {x}\n" for x in lines)})
+        must = "spec/a.md §2: 빈 값 — D-001, T-002 전에: 빈 이름이 저장됨"
+        for title in ("고칠 문서", "후속 작업 (`/docket:revise`, 단계 1)"):
+            put(title, must, "spec/a.md §3: 예시 — R-2, 다음 개정 때")
+            before = self.read("docs/plan/phase-1.md"), self.read("docs/STATUS.md")
+            code, _, err = self.card_cmd("T-002", "진행")
+            self.assertEqual(code, 3, title)
+            self.assertIn(must, err)
+            self.assertNotIn("다음 개정 때\n", err.split("개정하고")[0])
+            self.assertEqual(before, (self.read("docs/plan/phase-1.md"), self.read("docs/STATUS.md")))
+            self.assertIn("- 상태: 대기", self.read("docs/plan/phase-1/T-002.md"))
+        # 다른 작업의 줄, 나중 줄, 내린 줄, 비슷한 번호는 막지 않는다
+        put("고칠 문서", "a.md: x — R-1, T-003 전에: y", "b.md: x — R-2, 다음 개정 때 (T-002에서 내림: 무관)", "c.md: x — R-3, T-0021 전에: y")
+        self.assertEqual(self.card_cmd("T-002", "진행")[0], 0)
+        # 이미 진행 중인 카드는 다시 불러도 된다. 마치면 다음 작업에 걸린 줄을 알린다
+        self.assertEqual(self.card_cmd("T-002", "진행")[0], 0)
+        code, out, _ = self.card_cmd("T-002", "완료")
+        self.assertEqual(code, 0)
+        self.assertIn("T-003 전에 고칠 문서 1건", out)
+        # 막힌 카드를 다시 시작할 때도 막는다
+        self.card_cmd("T-003", "막힘", "스펙이", "틀림")
+        self.assertEqual(self.card_cmd("T-003", "진행")[0], 3)
+
+    def test_errors(self):
+        self.assertEqual(self.card_cmd("T-009", "진행")[0], 1)       # 목록에 없음
+        self.assertEqual(self.card_cmd("T-002", "막힘")[0], 2)       # 이유 없음
+        self.assertEqual(self.card_cmd("T-002", "끝")[0], 2)         # 상태 값
+        self.assertEqual(run(["card", "T-002", "진행", "--root", self.plain])[0], 2)
+        self.assertIn("- 상태: 대기", self.read("docs/plan/phase-1/T-002.md"))  # 아무것도 안 바뀜
+
+
+class JobCommand(CardBase):
+    """docket.sh job: 특수 작업을 STATUS 진행 중 줄에 적고 지운다."""
+
+    def job(self, *args):
+        return run(["job", *args, "--root", self.proj])
+
+    def running(self):
+        return next(x for x in self.read("docs/STATUS.md").splitlines() if x.startswith("- 진행 중:"))
+
+    def test_start_and_end(self):
+        before = self.read("docs/STATUS.md")
+        for kind, target, want in (("문서개정", "T-002 전", "문서 개정 (T-002 전)"), ("구조점검", "", "구조 점검"), ("묶음 검증", "B1 (급함)", "묶음 검증 (B1 급함)")):
+            code, _, err = self.job(kind, "시작", *([target] if target else []))
+            self.assertEqual(code, 0, err)
+            self.assertEqual(self.running(), "- 진행 중: " + want)
+            self.assertEqual(self.job(kind, "끝")[0], 0)
+            self.assertEqual(self.read("docs/STATUS.md"), before)  # 커밋에 남지 않는다
+
+    def test_resume_keeps_target_and_other_refused(self):
+        self.job("묶음검증", "시작", "B1")
+        self.assertEqual(self.job("묶음검증", "시작")[0], 0)
+        self.assertEqual(self.running(), "- 진행 중: 묶음 검증 (B1)")
+        code, _, err = self.job("구조점검", "시작")
+        self.assertEqual(code, 3)
+        self.assertIn("묶음 검증 (B1)", err)
+        self.assertEqual(self.running(), "- 진행 중: 묶음 검증 (B1)")
+
+    def test_beside_a_card(self):
+        self.card_cmd("T-002", "막힘", "스펙")
+        self.job("문서개정", "시작", "T-002 전")
+        self.assertEqual(self.running(), "- 진행 중: T-002 (막힘) · 문서 개정 (T-002 전)")
+        self.card_cmd("T-002", "진행")  # 작업이 시작되면 그 앞의 개정은 끝난 것
+        self.assertEqual(self.running(), "- 진행 중: T-002 (진행)")
+        self.card_cmd("T-002", "검증대기")
+        self.job("묶음검증", "시작", "T-002")
+        self.card_cmd("T-002", "완료")  # 검증 중에 카드를 끝내도 검증은 남는다
+        self.assertEqual(self.running(), "- 진행 중: 묶음 검증 (T-002)")
+
+    def test_bad_input(self):
+        self.assertEqual(self.job("청소", "시작")[0], 2)
+        self.assertEqual(self.job("문서개정")[0], 2)
+        write(self.proj, {"docs/STATUS.md": "# 현황\n"})
+        self.assertEqual(self.job("문서개정", "시작")[0], 1)
+
+
+class Batches(Base):
+    """묶음 검증 (conventions §6): 검증대기 상태, 묶음 줄, STATUS 검증대기 줄, 사전 점검."""
+
+    def setUp(self):
+        super().setUp()
+        write(self.proj, {
+            "docs/plan/roadmap.md": roadmap(("1", "phase-1.md", "진행")),
+            "docs/plan/phase-1.md": PHASE_HEAD + "- [T-001](phase-1/T-001.md) 뼈대 — 완료\n"
+                                    "- [T-002](phase-1/T-002.md) 표시 — 대기\n"
+                                    "- [T-003](phase-1/T-003.md) 단위 — 대기\n"
+                                    "- 묶음 B1 (T-002, T-003): 전체 빌드 + 플래시 + 화면 확인 — 대기\n"
+                                    "- [T-004](phase-1/T-004.md) 저장 — 대기\n",
+            "docs/plan/phase-1/T-001.md": card("T-001", "뼈대", "완료"),
+            "docs/plan/phase-1/T-002.md": card("T-002", "표시") + "- 선행 작업: T-001\n",
+            "docs/plan/phase-1/T-003.md": card("T-003", "단위") + "- 선행 작업: T-002\n",
+            "docs/plan/phase-1/T-004.md": card("T-004", "저장") + "- 선행 작업: T-003\n",
+            "docs/STATUS.md": "# 현황\n\n- 단계: 개발 단계 1\n- 진행 중: 없음\n- 다음 작업: T-002 표시 (/docket:next)\n\n## 막힌 것\n\n- 없음\n",
+        })
+
+    def test_flow(self):
+        self.assertEqual(run(["precheck", self.proj])[0], 0, run(["precheck", self.proj])[1])
+        code, out, err = self.card_cmd("T-002", "검증대기")
+        self.assertEqual(code, 0, err)
+        st = self.read("docs/STATUS.md")
+        self.assertIn("- 다음 작업: T-003 단위 (/docket:next)", st)  # 선행 작업이 검증대기여도 시작 가능
+        self.assertIn("- 검증대기: T-002 (묶음 B1)", st)
+        self.assertIn("- [T-002](phase-1/T-002.md) 표시 — 검증대기", self.read("docs/plan/phase-1.md"))
+        self.assertEqual(run(["precheck", self.proj])[0], 0)
+
+        code, out, _ = self.card_cmd("T-003", "검증대기")
+        self.assertIn("/docket:verify B1", out)
+        self.assertIn("- 검증대기: T-002 (묶음 B1), T-003 (묶음 B1)", self.read("docs/STATUS.md"))
+
+        self.card_cmd("T-002", "완료")
+        self.assertIn("— 대기\n- [T-004]", self.read("docs/plan/phase-1.md"))  # 묶음은 아직 대기
+        code, out, _ = self.card_cmd("T-003", "완료")
+        self.assertIn("묶음 B1 — 완료", out)
+        self.assertIn("화면 확인 — 완료", self.read("docs/plan/phase-1.md"))
+        self.assertIn("- 검증대기: 없음", self.read("docs/STATUS.md"))
+        self.assertEqual(run(["precheck", self.proj])[0], 0, run(["precheck", self.proj])[1])
+
+    def test_limit_and_phase_end_hint(self):
+        with open(os.path.join(self.proj, "docs", ".docket.json"), "w", encoding="utf-8") as f:
+            json.dump({"docket": "1", "paths": {}, "taskPrefix": "T-", "limits": {"pendingVerify": 2}}, f)
+        self.card_cmd("T-002", "검증대기")
+        self.card_cmd("T-003", "검증대기")
+        code, out, _ = self.card_cmd("T-004", "검증대기")
+        self.assertIn("검증대기 카드가 3개 (기준 2)", out)
+        self.assertIn("작업 끝 → /docket:verify (검증대기 3개) 뒤 /docket:phase-end", self.read("docs/STATUS.md"))
+
+    def test_precheck_batch_problems(self):
+        write(self.proj, {
+            "docs/plan/phase-1.md": PHASE_HEAD + "- [T-001](phase-1/T-001.md) 뼈대 — 완료\n"
+                                    "- 묶음 B1 (T-001, T-002): 빌드 — 대기\n"
+                                    "- [T-002](phase-1/T-002.md) 표시 — 대기\n"
+                                    "- [T-003](phase-1/T-003.md) 단위 — 대기\n"
+                                    "- [T-004](phase-1/T-004.md) 저장 — 대기\n"
+                                    "- 묶음 B2 (T-003, T-009): — 완료\n"
+                                    "- 묶음 B3 (T-004) 빌드 — 대기\n",
+        })
+        code, out, _ = run(["precheck", self.proj])
+        self.assertEqual(code, 1)
+        self.assertIn("묶음 B1 — 묶음 줄이 T-002보다 앞에 있음", out)
+        self.assertIn("묶음 B2 — 느린 검증 절차가 없음", out)
+        self.assertIn("묶음 B2 — T-009이 이 단계 목록에 없음", out)
+        self.assertIn("묶음 B2 — 묶음은 완료인데 완료가 아닌 카드: T-003", out)
+        self.assertIn("묶음 줄 형식", out)
+
+
+if __name__ == "__main__":
+    unittest.main()

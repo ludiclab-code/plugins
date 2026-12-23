@@ -1,0 +1,348 @@
+"""Docket 문서 시험: 사전 점검(precheck), 표준 위치로 옮기기(relocate), 시안 이미지(shot). test_hooks.py가 함께 돌린다."""
+import json
+import os
+import re
+import subprocess
+import unittest
+
+from base import AdoptedBase, Base, DOCKET_SH, HERE, PHASE_HEAD, card, git, roadmap, run, write
+
+
+class Precheck(Base):
+    def test_clean_and_broken(self):
+        with open(os.path.join(self.proj, "docs", "STATUS.md"), "w", encoding="utf-8") as f:
+            f.write("# 현황\n\n- 단계: 착수\n")
+        code, out, _ = run(["precheck", self.proj])
+        self.assertEqual(code, 0, out)
+        with open(os.path.join(self.proj, "docs", "prd.md"), "w", encoding="utf-8") as f:
+            f.write("# PRD\n\n- 리비전: 1.0   - 상태: 확정\n\n[없음](nothing.md) REQ-001\n"
+                    "예시: `- [T-012](phase-2/T-012.md) 이름 — 대기`\n")
+        code, out, _ = run(["precheck", self.proj])
+        self.assertEqual(code, 1)
+        self.assertIn("깨진 링크 nothing.md", out)
+        self.assertNotIn("phase-2/T-012.md", out)  # 인라인 코드 안 예시는 링크가 아님
+        self.assertIn("REQ-001", out)
+
+    def test_not_docket(self):
+        self.assertEqual(run(["precheck", self.plain])[0], 2)
+
+    def test_pace_line(self):
+        """진행 방식 (conventions §18): 값은 둘 중 하나, 단계 이어서에는 정한 날짜와 사용자가 있어야 한다."""
+        plan = os.path.join(self.proj, "docs", "plan")
+        os.makedirs(plan, exist_ok=True)
+        with open(os.path.join(self.proj, "docs", "STATUS.md"), "w", encoding="utf-8") as f:
+            f.write("# 현황\n")
+        with open(os.path.join(plan, "roadmap.md"), "w", encoding="utf-8") as f:
+            f.write(roadmap(("1", "phase-1.md", "진행")))
+        def check(line):
+            with open(os.path.join(plan, "phase-1.md"), "w", encoding="utf-8") as f:
+                f.write(f"# 단계 1\n\n- 리비전: 1.0   - 상태: 확정\n\n{line}\n")
+            return run(["precheck", self.proj])
+        for ok in ("", "- 진행 방식: 카드마다", "- 진행 방식: 카드마다 (2026-12-23 사용자)",
+                   "- 진행 방식: 단계 이어서 (2026-12-23 사용자)\n- 멈출 곳: 기기에 올리기 전"):
+            code, out, _ = check(ok)
+            self.assertEqual(code, 0, ok + out)
+        self.assertIn("진행 방식 값 '알아서'", check("- 진행 방식: 알아서")[1])
+        self.assertIn("정한 날짜와 사용자가 없음", check("- 진행 방식: 단계 이어서")[1])
+        self.assertIn("두 번 있음", check("- 진행 방식: 카드마다\n- 진행 방식: 카드마다")[1])
+
+
+class Adopted(AdoptedBase):
+    """adopt로 연결한 저장소의 사전 점검."""
+
+    def test_precheck_clean(self):
+        code, out, _ = run(["precheck", self.proj])
+        self.assertEqual(code, 0, out)
+
+    def test_precheck_finds_undefined_and_duplicate(self):
+        with open(os.path.join(self.proj, "docs", "tasks", "phase2.md"), "a", encoding="utf-8") as f:
+            f.write("\n- [ ] **P2-06 같은 번호**\n그리고 P2-09\n")
+        code, out, _ = run(["precheck", self.proj])
+        self.assertEqual(code, 1)
+        self.assertIn("[중복 ID] P2-06", out)
+        self.assertIn("[정의 없는 ID] P2-09", out)
+        self.assertNotIn("P9-99", out)  # 기록 전용 문서의 참조는 보지 않음
+        self.assertNotIn("phase2-done", out)
+
+
+class Relocate(AdoptedBase):
+    """단계 문서를 표준 위치(docs/plan/)로 옮기기 (conventions §2, adopt)."""
+
+    def setUp(self):
+        super().setUp()
+        write(self.proj, {
+            "docs/archive/tasks/phase1.md": PHASE_HEAD + "- [P1-01](phase1/P1-01.md) 준비 — 완료, [일지](../../log/2026-12.md)\n",
+            "docs/archive/tasks/phase1/P1-01.md": card("P1-01", "준비", "완료") + "- 근거: [요구](../../../prd/prd.md)\n",
+            "docs/tasks/debt.md": "# 구조 부채\n\n- 리비전: 1.0   - 상태: 확정\n\n[단계 2](phase2.md#작업)\n",
+            "docs/tasks/checklist.md": "# 점검표\n\n- 리비전: 1.0   - 상태: 확정\n\n[부채](debt.md)\n",
+            "docs/log/2026-12.md": "# 2026-12\n\n`docs/tasks/phase2.md` [단계](../tasks/phase2.md)\n",
+            "docs/README.md": "# 문서 지도\n\n- 리비전: 1.1   - 상태: 확정\n\n[단계](tasks/) `tasks/phase2.md` `phase2/P2-08.md` 옛 `tasks/phase1.md` `src/phase2.md` `docs/tasks/checklist.md` `[x](tasks/phase2.md)`\n\n| 1.1 | 2026-12-02 | `phase2.md` 추가 |\n",
+            "CLAUDE.md": "단계 `docs/tasks/phase2.md`, [카드](docs/tasks/phase2/P2-08.md)\n",
+            "tool.sh": "cat docs/tasks/phase2.md\n",
+        })
+        git(self.proj, "init", "-q")
+        git(self.proj, "add", "-A")
+        git(self.proj, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "x")
+
+    def text(self, rel):
+        with open(os.path.join(self.proj, *rel.split("/")), encoding="utf-8") as f:
+            return f.read()
+
+    def test_dry_run_changes_nothing(self):
+        code, out, err = run(["relocate", self.proj])
+        self.assertEqual(code, 0, out + err)
+        self.assertIn("docs/tasks/phase2.md → docs/plan/phase-2.md", out)
+        self.assertIn("docs/tasks/checklist.md", out)
+        self.assertIn("tool.sh:1", out)
+        st = subprocess.run(["git", "-C", self.proj, "status", "--porcelain"], capture_output=True).stdout
+        self.assertEqual(st, b"")
+
+    def test_apply(self):
+        code, out, err = run(["relocate", self.proj, "--apply"])
+        self.assertEqual(code, 0, out + err)
+        self.assertIn("[P2-08](phase-2/P2-08.md)", self.text("docs/plan/phase-2.md"))
+        self.assertIn("(../../../prd/prd.md)", self.text("docs/archive/plan/phase-1/P1-01.md"))
+        self.assertIn("(phase-2.md#작업)", self.text("docs/plan/debt.md"))
+        self.assertIn("(../plan/debt.md)", self.text("docs/tasks/checklist.md"))
+        self.assertIn("`docs/tasks/phase2.md` [단계](../plan/phase-2.md)", self.text("docs/log/2026-12.md"))  # 일지의 글은 그대로
+        doc = self.text("docs/README.md")
+        self.assertIn("[단계](plan/) `plan/phase-2.md` `phase-2/P2-08.md` 옛 `archive/plan/phase-1.md` `src/phase2.md` `docs/tasks/checklist.md`", doc)
+        self.assertIn("| `phase2.md` 추가 |", doc)  # 변경 이력 줄은 그대로
+        self.assertEqual(self.text("CLAUDE.md"), "단계 `docs/plan/phase-2.md`, [카드](docs/plan/phase-2/P2-08.md)\n")
+        self.assertEqual(self.text("tool.sh"), "cat docs/tasks/phase2.md\n")
+        paths = json.loads(self.text("docs/.docket.json"))["paths"]
+        self.assertNotIn("plan", paths)
+        self.assertNotIn("phases", paths)
+        self.assertEqual(paths["records"], ["docs/archive/plan/phase-2-done.md", "docs/research/"])
+        self.assertTrue(os.path.isfile(os.path.join(self.proj, "docs", "archive", "plan", "phase-2-done.md")))
+        self.assertNotIn("깨진 링크", run(["precheck", self.proj])[1])
+        code, out, _ = run(["relocate", self.proj])
+        self.assertEqual((code, "옮길 것이 없습니다" in out), (0, True), out)
+
+    def test_blocked(self):
+        write(self.proj, {"docs/tasks/phase2/P2-08.md": card("P2-08", "새 카드", "진행")})
+        code, out, _ = run(["relocate", self.proj, "--apply"])
+        self.assertEqual(code, 1)
+        self.assertIn("커밋하지 않은 변경 1개", out)
+        self.assertIn("진행 중인 작업 P2-08", out)
+        self.assertTrue(os.path.isfile(os.path.join(self.proj, "docs", "tasks", "phase2.md")))
+
+
+class DefaultPattern(Base):
+    def test_split_task_id(self):
+        write(self.proj, {
+            "docs/plan/phase-1.md": PHASE_HEAD + "- [T-012a](phase-1/T-012a.md) 앞 절반 — 대기\n"
+                                    "- [T-012b](phase-1/T-012b.md) 뒤 절반 — 대기\n",
+            "docs/plan/phase-1/T-012a.md": card("T-012a", "앞 절반"),
+            "docs/plan/phase-1/T-012b.md": card("T-012b", "뒤 절반", "크다"),
+            "docs/STATUS.md": "# 현황\n\n- 다음 작업: T-012a\n",
+        })
+        code, out, _ = run(["precheck", self.proj])
+        self.assertEqual(code, 1)
+        self.assertIn("T-012b — 상태 값 '크다'", out)
+        self.assertNotIn("T-012a —", out)
+
+
+class CardFiles(Base):
+    """카드 파일 배치 (conventions §6): 단계 파일에는 목록, 카드 본문은 phase-N/<ID>.md."""
+
+    def setUp(self):
+        super().setUp()
+        write(self.proj, {
+            "docs/plan/phase-1.md": PHASE_HEAD + "- [T-001](phase-1/T-001.md) 뼈대 — 완료\n"
+                                    "- [T-002](phase-1/T-002.md) 할 일 추가 — 진행\n"
+                                    "- [T-003](phase-1/T-003.md) 지우기 — 막힘\n",
+            "docs/plan/phase-1/T-001.md": card("T-001", "뼈대", "완료"),
+            "docs/plan/phase-1/T-002.md": card("T-002", "할 일 추가", "진행") + "- 다시 볼 것: 스펙 바뀜 (DOC 2026-12-14)\n",
+            "docs/plan/phase-1/T-003.md": card("T-003", "지우기", "막힘(스펙 미정)"),
+            "docs/plan/roadmap.md": roadmap(("0", "../archive/plan/phase-0.md", "완료"), ("1", "phase-1.md", "진행"), ("2", "없음", "대기")),
+            # 보관된 단계 0: 카드 파일 제목이 정의, 목록 줄은 참조
+            "docs/archive/plan/phase-0.md": PHASE_HEAD + "- [T-000](phase-0/T-000.md) 준비 — 완료, [일지](../../log/2026-12.md)\n",
+            "docs/archive/plan/phase-0/T-000.md": card("T-000", "준비", "완료"),
+            "docs/log/2026-12.md": "# 2026-12\n\n## T-000 준비\n",
+            "docs/STATUS.md": "# 현황\n\n- 진행 중: T-002 (진행)\n- 다음 작업: T-002, 앞서 T-000\n",
+        })
+
+    def test_clean(self):
+        code, out, _ = run(["precheck", self.proj])
+        self.assertEqual(code, 0, out)
+
+    def test_phase_list(self):
+        def lines():
+            return [x for x in run(["precheck", self.proj])[1].splitlines() if x.startswith("- [단계 목록]")]
+        self.assertEqual(lines(), [])
+        write(self.proj, {  # 줄이 없는 단계 두 개(보관한 것 하나)
+            "docs/plan/phase-boot.md": PHASE_HEAD,
+            "docs/plan/roadmap.md": roadmap(("1", "phase-1.md", "진행 중"), ("3", "없음", "보류 (결정 뒤)")),
+        })
+        out = "\n".join(lines())
+        self.assertEqual(len(lines()), 2, out)
+        self.assertIn("docs/archive/plan/phase-0.md의 줄이 없음", out)
+        self.assertIn("docs/plan/phase-boot.md의 줄이 없음", out)
+        write(self.proj, {  # 시작을 정하지 않은 단계 파일은 백로그에서 연결하면 된다
+            "docs/plan/roadmap.md": roadmap(("0", "../archive/plan/phase-0.md", "완료"), ("1", "phase-1.md", "시작")),
+            "docs/plan/backlog.md": "# 백로그\n\n- 리비전: 1.0   - 상태: 확정\n\n| [부팅](phase-boot.md) | 화면 |\n",
+        })
+        self.assertEqual(len(lines()), 1)
+        self.assertIn("단계 1의 상태 값 '시작'", lines()[0])
+        os.remove(os.path.join(self.proj, "docs", "plan", "roadmap.md"))
+        self.assertEqual(len(lines()), 1)
+        self.assertIn("/docket:adopt", lines()[0])
+
+    def test_mismatches(self):
+        write(self.proj, {
+            # 목록 상태가 카드와 다름, 카드 파일 없는 줄, 목록에 없는 카드, 링크가 다른 폴더, 옛 카드 본문
+            "docs/plan/phase-1.md": PHASE_HEAD + "- [T-001](phase-1/T-001.md) 뼈대 — 대기\n"
+                                    "- [T-002](phase-1/T-002.md) 할 일 추가 — 진행\n"
+                                    "- [T-004](phase-1/T-004.md) 없는 카드 — 대기\n"
+                                    "- [T-005](other/T-005.md) 엉뚱한 곳 — 대기\n\n"
+                                    "### T-006 옛 카드\n- 상태: 대기\n- 목표: a\n- 완료 기준: b\n- 바뀔 파일: c\n",
+            "docs/plan/phase-1/T-007.md": card("T-008", "이름 다름"),
+        })
+        code, out, _ = run(["precheck", self.proj])
+        self.assertEqual(code, 1)
+        self.assertIn("T-001 — 목록 상태 '대기'와 카드 상태 '완료'가 다름", out)
+        self.assertIn("T-004 — 카드 파일 docs/plan/phase-1/T-004.md이 없음", out)
+        self.assertIn("T-005 — 목록 링크 other/T-005.md가 카드 파일 docs/plan/phase-1/T-005.md가 아님", out)
+        self.assertIn("T-006 — 단계 파일 안 카드 본문: docs/plan/phase-1/T-006.md로 옮길 것", out)
+        self.assertIn("T-003 — 카드 파일 docs/plan/phase-1/T-003.md이 목록에 없음", out)
+        self.assertIn("docs/plan/phase-1/T-007.md — 파일 이름과 카드 ID(T-008)가 다름", out)
+        self.assertNotIn("T-002 —", out)
+        self.assertNotIn("[머리말] docs/plan/phase-1/", out)  # 카드 파일에는 머리말이 없다
+
+    def test_open_choice_and_backlog(self):
+        """카드의 선택 필드 `정할 것`과 템플릿으로 만든 백로그는 문제로 보지 않는다."""
+        template = os.path.join(HERE, "..", "..", "plugins", "docket", "templates", "docs", "plan", "backlog.md")
+        with open(template, encoding="utf-8") as f:
+            backlog = re.sub(r"\{\{[^}]*\}\}", "T-002", f.read())
+        write(self.proj, {
+            "docs/plan/phase-1/T-002.md": card("T-002", "할 일 추가", "진행")
+            + "- 정할 것: (1) 빈 제목 — 권장: 거절 (실수 방지), 다른 안: 허용\n",
+            "docs/plan/backlog.md": backlog,
+        })
+        code, out, _ = run(["precheck", self.proj])
+        self.assertEqual(code, 0, out)
+
+    def test_open_choice_left_on_finished_card(self):
+        """완료·검증대기 카드에 답 없는 `정할 것`이 남으면 알리고, `없음`과 `정한 것`은 넘어간다."""
+        for state, line, bad in (("완료", "- 정할 것: (1) 빈 제목 — 권장: 거절", True),
+                                 ("검증대기", "- 정할 것:\n  (1) 빈 제목 — 권장: 거절", True),
+                                 ("완료", "- 정할 것: 없음", False),
+                                 ("완료", "- 정한 것: (1) 거절", False),
+                                 ("대기", "- 정할 것: (1) 빈 제목 — 권장: 거절", False)):
+            with self.subTest(state=state, line=line):
+                write(self.proj, {"docs/plan/phase-1/T-002.md": card("T-002", "할 일 추가", state) + line + "\n"})
+                _, out, _ = run(["precheck", self.proj])
+                self.assertEqual("'정할 것'이 남음" in out, bad, out)
+
+    def test_merged_card(self):
+        """합친 카드: 없앤 ID는 `합친 작업` 줄이 있으면 정의된 것으로 보고, 카드 파일이 남아 있으면 중복."""
+        os.remove(os.path.join(self.proj, "docs/plan/phase-1/T-003.md"))
+        phase = (PHASE_HEAD + "- [T-001](phase-1/T-001.md) 뼈대 — 완료\n"
+                 "- [T-002](phase-1/T-002.md) 할 일 추가와 지우기 — 대기\n")
+        files = {
+            "docs/plan/phase-1.md": phase,
+            "docs/plan/phase-1/T-002.md": card("T-002", "할 일 추가와 지우기"),
+            "docs/log/2026-12.md": "# 2026-12\n\n## T-000 준비\n\n- 다음 작업에 영향: T-003 메모\n",
+        }
+        write(self.proj, files)
+        code, out, _ = run(["precheck", self.proj])
+        self.assertEqual(code, 1)
+        self.assertIn("T-003", out)
+        files["docs/plan/phase-1/T-002.md"] += "- 합친 작업: T-003\n"
+        write(self.proj, files)
+        code, out, _ = run(["precheck", self.proj])
+        self.assertEqual(code, 0, out)
+        write(self.proj, {"docs/plan/phase-1/T-003.md": card("T-003", "지우기")})
+        code, out, _ = run(["precheck", self.proj])
+        self.assertEqual(code, 1)
+        self.assertIn("여러 곳에서 정의", out)
+
+    def test_interview_record(self):
+        """문답 기록: 머리말과 줄 수를 보지 않고, 없앤 ID를 적어도 되지만 링크와 자리표시는 본다."""
+        d = os.path.join(self.proj, "docs", "interview")
+        os.makedirs(d)
+        p = os.path.join(d, "prd.md")
+        body = "# 기획 문답\n\n" + "| 물은 것 | REQ-999 |\n" * 320
+        with open(p, "w", encoding="utf-8") as f:
+            f.write(body)
+        out = run(["precheck", self.proj])[1]
+        self.assertNotIn("interview/prd.md", out)
+        self.assertNotIn("REQ-999", out)
+        with open(p, "w", encoding="utf-8") as f:
+            f.write(body + "[없음](../none.md) {{답}}\n")
+        out = run(["precheck", self.proj])[1]
+        self.assertIn("깨진 링크 ../none.md", out)
+        self.assertIn("자리표시", out)
+
+    def test_orphan_card_folder(self):
+        write(self.proj, {"docs/plan/phase-2/T-009.md": card("T-009", "단계 파일 없음")})
+        code, out, _ = run(["precheck", self.proj])
+        self.assertEqual(code, 1)
+        self.assertIn("단계 파일 docs/plan/phase-2.md이 없음", out)
+
+    def test_card_file_counts_as_doc(self):
+        git(self.proj, "init", "-q")
+        git(self.proj, "config", "user.email", "t@example.com")
+        git(self.proj, "config", "user.name", "t")
+        git(self.proj, "add", "-A")
+        git(self.proj, "commit", "-q", "-m", "init")
+        write(self.proj, {"src/a.py": "x = 1\n", "docs/plan/phase-1/T-002.md": card("T-002", "할 일 추가", "완료")})
+        git(self.proj, "add", "-A")
+        data = {"tool_name": "Bash", "tool_input": {"command": "git commit -m 'T-002: 할 일 추가'"}}
+        _, out, _ = self.hook("doc-missing", data, self.proj)
+        self.assertIn("일지(docs/log/)가 없습니다", json.loads(out)["systemMessage"])
+
+
+def has_browser():
+    import sys as _s
+    _s.path.insert(0, os.path.join(os.path.dirname(DOCKET_SH)))
+    from docket_shot import find_browser
+    return find_browser() is not None
+
+
+class Shot(Base):
+    """docket.sh shot: HTML 시안 → PNG, 전후 비교 이미지. 브라우저가 없는 PC에서는 건너뜀."""
+
+    def png_size(self, path):
+        import struct
+        with open(path, "rb") as f:
+            head = f.read(24)
+        self.assertEqual(head[:8], b"\x89PNG\r\n\x1a\n")
+        return struct.unpack(">II", head[16:24])
+
+    @unittest.skipUnless(has_browser(), "Edge·Chrome·Chromium 없음")
+    def test_shot_and_compare(self):
+        a = os.path.join(self.tmp, "ui", "SCR-001.html")
+        os.makedirs(os.path.dirname(a))
+        with open(a, "w", encoding="utf-8") as f:
+            f.write('<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="docket-size" content="200x100">'
+                    '</head><body style="margin:0;background:#036">시안</body></html>')
+        code, out, err = run(["shot", a])
+        self.assertEqual(code, 0, err)
+        png = a[:-5] + ".png"
+        self.assertEqual(self.png_size(png), (200, 100))
+        b = os.path.join(self.tmp, "ui", "b.png")
+        code, _, err = run(["shot", a, b, "--size", "120x80"])
+        self.assertEqual(code, 0, err)
+        self.assertEqual(self.png_size(b), (120, 80))
+        c = os.path.join(self.tmp, "ui", "compare.png")
+        code, out, err = run(["shot", "compare", png, b, c, "--labels", "T-003 전,T-003 후"])
+        self.assertEqual(code, 0, err)
+        self.assertEqual(self.png_size(c), (16 * 2 + 200 + 24 + 120, 16 * 2 + 40 + 100))
+
+    def test_mockup_index_needs_no_header(self):
+        write(self.proj, {"docs/ui/phase-1/README.md": "# 단계 1 시안\n\n| 화면 | 시안 |\n| --- | --- |\n",
+                        "docs/ui/phase-1/SCR-001.html": "<html></html>"})
+        out = run(["precheck", self.proj])[1]
+        self.assertNotIn("docs/ui/", out)  # 시안 목록은 머리말 없는 색인
+
+    def test_errors(self):
+        self.assertEqual(run(["shot"])[0], 2)
+        code, _, err = run(["shot", os.path.join(self.tmp, "x.html")], env={"DOCKET_BROWSER": os.path.join(self.tmp, "no-browser")})
+        self.assertEqual(code, 1)
+        self.assertIn("찾지 못했습니다", err)
+
+
+if __name__ == "__main__":
+    unittest.main()

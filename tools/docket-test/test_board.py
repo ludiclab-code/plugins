@@ -1,0 +1,143 @@
+"""Docket 보드 시험: index.html의 함수를 Node.js로 그대로 돌린다. test_hooks.py가 함께 돌린다."""
+import json
+import os
+import re
+import shutil
+import subprocess
+import unittest
+
+from base import HERE
+
+
+def board_page():
+    with open(os.path.join(HERE, "..", "..", "plugins", "docket", "board", "index.html"), encoding="utf-8") as f:
+        return f.read()
+
+
+class BoardVersion(unittest.TestCase):
+    def test_same_as_plugin(self):
+        root = os.path.join(HERE, "..", "..", "plugins", "docket")
+        with open(os.path.join(root, ".claude-plugin", "plugin.json"), encoding="utf-8") as f:
+            version = json.load(f)["version"]
+        shown = re.findall(r'^const VERSION = "([^"]+)"', board_page(), re.M)
+        self.assertEqual(shown, [version], "보드에 표시하는 버전도 plugin.json과 함께 올려야 함")
+
+
+@unittest.skipUnless(shutil.which("node"), "node가 없음")
+class BoardPicks(unittest.TestCase):
+    """글로 묻는 질문에서 보드가 만드는 답 버튼. index.html의 함수를 그대로 돌린다."""
+    TABLE = ("## 흐름\n\n1. 만든다\n2. 저장한다\n3. 보낸다\n\n## 정해 주세요\n\n| 안 | 방식 | 영향 |\n| --- | --- | --- |\n"
+             "| **가 (권장)** | **앱에서** 받음 | 하나라 쉬움 |\n| **나** | 통째로 받음 | 덜 만듦 |\n\n")
+    CASES = [
+        (TABLE + "백업은 어느 안으로 할까요?", ["가안으로 해 주세요.", "나안으로 해 주세요."]),
+        (TABLE + "가안으로 할까요? 고칠 곳이 있으면 알려 주세요.", ["가안으로 해 주세요.", "나안으로 해 주세요."]),
+        ("- **A. 크게**: 쉬움\n- **B. 작게** (추천): 빠름\n\n어느 쪽으로 할까요?", ["A안으로 해 주세요.", "B안으로 해 주세요."]),
+        ("1. 지금 고침\n2. 나중에\n\n어느 쪽으로 할까요?", ["1번으로 해 주세요.", "2번으로 해 주세요."]),
+        ("## 흐름\n\n1. 만든다\n2. 저장한다\n\n## 질문\n\n어디에 둘까요?", []),
+        ("| # | 정도 |\n| --- | --- |\n| 1 | 높음 |\n| 2 | 낮음 |\n\n어떤 항목을 고칠까요?", []),
+        ("고칠 곳이 있나요, 아니면 이대로 할까요?", []),
+        ("이대로 커밋할까요?", ["네, 그렇게 해 주세요.", "아니요, 하지 마세요."]),
+    ]
+
+    def test_answers(self):
+        page = board_page()
+        code = page[page.index("const asked1 ="):page.index("function form(v)")]
+        code += "\nconsole.log(JSON.stringify(%s.map(t => picks(t, '').map(x => x[1]))));" % json.dumps([c[0] for c in self.CASES])
+        r = subprocess.run(["node", "-"], input=code.encode("utf-8"), capture_output=True, timeout=30)
+        self.assertEqual(r.returncode, 0, r.stderr.decode("utf-8", "replace"))
+        for (text, want), got in zip(self.CASES, json.loads(r.stdout.decode("utf-8"))):
+            with self.subTest(text[-40:]):
+                self.assertEqual(got, want)
+
+
+class BoardNext(unittest.TestCase):
+    """보드의 '다음 작업'. 지금 하는 작업은 끝난 것으로 보고 고른다."""
+    CASES = [  # (STATUS의 다음 작업, [(ID, 상태, 선행 작업)], 기대)
+        ("T-001 가", [("T-001", "진행", "없음"), ("T-002", "대기", "T-001"), ("T-003", "대기", "T-002"), ("T-004", "대기", "없음")], "T-002"),
+        ("T-001 가", [("T-001", "진행", "없음"), ("T-003", "대기", "T-002"), ("T-004", "대기", "없음"), ("T-002", "대기", "T-001")], "T-004"),
+        ("없음", [("T-001", "막힘", "없음"), ("T-002", "대기", "T-001"), ("T-004", "대기", "없음")], "T-004"),
+        ("T-004 나", [("T-001", "완료", "없음"), ("T-002", "대기", "T-001"), ("T-004", "대기", "없음")], "T-004"),
+    ]
+
+    def test_next(self):
+        page = board_page()
+        code = "let P;\n" + page[page.index("const field ="):page.index("const kind =")]
+        code += page[page.index("function nextOf(p)"):].split("\n", 1)[0]
+        code += """\nconsole.log(JSON.stringify(%s.map(([next, l]) => { const cards = l.map(([id, state, pre]) => ({id, state, fields: [["선행 작업", pre]]}));
+            return nextOf({status: {next}, L: {id: "T-[0-9]+"}, cur: {cards}, phases: [{cards}]}).id; })));""" % json.dumps([c[:2] for c in self.CASES])
+        r = subprocess.run(["node", "-"], input=code.encode("utf-8"), capture_output=True, timeout=30)
+        self.assertEqual(r.returncode, 0, r.stderr.decode("utf-8", "replace"))
+        self.assertEqual(json.loads(r.stdout.decode("utf-8")), [c[2] for c in self.CASES])
+
+
+@unittest.skipUnless(shutil.which("node"), "node가 없음")
+class BoardRevise(unittest.TestCase):
+    """보드가 작업 전에 고칠 문서와 권한 명령에서 모든 형식의 작업 ID를 알아본다."""
+    P, T = "P[0-9]{3,}[a-z]?", "T-[0-9]{3,}[a-z]?"
+    LOCKS = [  # (작업 ID 정규식, 카드 ID, 고칠 문서 줄, 막는지)
+        (P, "P001", "a.md §2: 빈 값 — D-001, P001 전에: 틀어짐", True),
+        (P, "P001", "a.md §2: 빈 값 — D-001, P0012 전에: 틀어짐", False),
+        (P, "P001", "a.md §2: 빈 값 — D-001, XP001 전에: 틀어짐", False),
+        (P, "P001", "a.md §2: 빈 값 — D-001, 다음 개정 때 (P001에서 내림: 무관)", False),
+        (T, "T-014", "a.md §2: 빈 값 — D-001, T-014 전에: 틀어짐", True),
+        (T, "T-014", "a.md §2: 빈 값 — D-001, T-0141 전에: 틀어짐", False),
+        (T, "T-014", "a.md §2: 빈 값 — D-001, T-014a 전에: 틀어짐", False),
+    ]
+    ADVISED = [  # (작업 ID 정규식, 답, 추천 명령)
+        (P, "다음은 `/docket:next P001`입니다.", ["/docket:next P001"]),
+        (P, "`/docket:verify B1` 뒤에 `/docket:revise 고칠 문서`", ["/docket:verify B1", "/docket:revise 고칠 문서"]),
+        (T, "`/docket:next T-014`로 이어 가세요.", ["/docket:next T-014"]),
+        ("", "`/docket:next T-014`로 이어 가세요.", ["/docket:next T-014"]),
+        (T, "`/docket:next`로 시작하세요.", ["/docket:next"]),
+        (".*", "/docket:next P001; rm x", []),  # 느슨한 정규식이 답의 글을 명령에 붙이지 못하게
+    ]
+
+    def test_ids(self):
+        page = board_page()
+
+        def cut(a, b):
+            i = page.index(a)
+            return page[i:page.index(b, i)] + "\n"
+        code = "let P;\n" + cut("const field =", "const kind =") + cut("const live =", "\n") + cut("function nextOf(p)", "\n")
+        code += cut("function redo(p)", "const locks =") + cut("const ADV =", "const RUNS =")
+        code += """const locked = ([id, tid, line]) => { const cards = [{id: tid, state: "대기", fields: []}];
+              const r = redo({status: {next: tid + " 가", sec: {"고칠 문서": ["- " + line]}}, L: {id}, cur: {cards}, phases: [{cards}]}); return [r.must(tid).length > 0, r.at?.id === tid]; };
+            console.log(JSON.stringify([%s.map(locked), %s.map(([id, text]) => advised(text, id).map(x => x[1]))]));""" % (
+            json.dumps([c[:3] for c in self.LOCKS]), json.dumps([c[:2] for c in self.ADVISED]))
+        r = subprocess.run(["node", "-"], input=code.encode("utf-8"), capture_output=True, timeout=30)
+        self.assertEqual(r.returncode, 0, r.stderr.decode("utf-8", "replace"))
+        locks, advised = json.loads(r.stdout.decode("utf-8"))
+        self.assertEqual(locks, [[c[3], c[3]] for c in self.LOCKS])
+        self.assertEqual(advised, [c[2] for c in self.ADVISED])
+
+
+class BoardSteps(unittest.TestCase):
+    """작업 현황 카드의 단계와 최근 한 일. 대화 기록의 확실한 신호로만 넘어간다."""
+
+    def test_steps(self):
+        page = board_page()
+
+        def cut(a, b):
+            i = page.index(a)
+            return page[i:page.index(b, i)] + "\n"
+        code = cut("const field =", "const kind =") + cut("const plain =", "\n") + cut("const korean =", "/* Claude의 마지막 답")
+        code += cut("const STEP =", "const span =") + """
+            const T = Date.parse("2026-12-24T10:00:00"), at = m => new Date(T + m * 60000).toISOString(), l = [], o = {}, out = [];
+            const say = (m, b) => l.push(JSON.stringify({type: "assistant", timestamp: at(m), message: {content: [b]}}));
+            const back = (m, content, toolUseResult) => l.push(JSON.stringify({type: "user", timestamp: at(m), message: {content}, toolUseResult}));
+            const agent = (m, id) => say(m, {type: "tool_use", id, name: "Agent", input: {subagent_type: "docket:code-reviewer"}});
+            const c = {id: "T-001", fields: [["시작", "2026-12-24 10:00"]]}, see = () => { trail(o, "f", [...l, ""]); const s = stepOf(o, c); out.push(STEP[s.n] + (s.seen ? "+" : "")); };
+            agent(-30, "old"); back(-29, [{type: "tool_result", tool_use_id: "old"}], {status: "completed"}); see();  // 앞 작업의 리뷰는 세지 않는다
+            o.diff = {id: "T-001", work: false}; see(); o.diff.work = true; see();
+            say(1, {type: "tool_use", id: "t1", name: "Bash", input: {description: "Run tests"}}); say(5, {type: "text", text: "[시험](a.md)이 통과했습니다. 다음은 리뷰입니다."});
+            agent(6, "rv"); back(6, [{type: "tool_result", tool_use_id: "rv"}], {status: "async_launched", agentId: "ag"}); see();
+            back(9, "<task-notification><task-id>ag</task-id>"); see(); c.commit = "완료"; see();
+            console.log(JSON.stringify([out, lately(o.tr.l, T).map(x => x.t), lately(o.tr.l, T, "시험이 통과했습니다. 다음은 리뷰입니다.").map(x => x.t)]));"""
+        r = subprocess.run(["node", "-"], input=code.encode("utf-8"), capture_output=True, timeout=30)
+        self.assertEqual(r.returncode, 0, r.stderr.decode("utf-8", "replace"))
+        self.assertEqual(json.loads(r.stdout.decode("utf-8")), [
+            ["읽기", "읽기", "구현", "리뷰+", "마무리+", "커밋+"], ["시험이 통과했습니다.", "Run tests"], ["Run tests"]])
+
+
+if __name__ == "__main__":
+    unittest.main()
