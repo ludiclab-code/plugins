@@ -200,7 +200,7 @@ Changing documents during development:
     - `다음 개정 때` (later): everything else. A document that only lags behind finished code is later, even when a coming card is in the same area. When unsure, look at the card's 근거, 읽을 것 and 완료 기준; if none relies on the text, it is later.
   - A choice still to be made (keep or change an ID format, which of two rules holds) is not a revision: it goes to `미정 사항` as a `Q-`, and becomes a line here only when the answer needs a document change.
   - `/docket:revise` takes the lines, and removes each one in the commit that settles it (also when the user decides to leave the document as it is). An empty list keeps the heading with `- 없음`.
-  - `next` settles a must line before its card starts: it drafts the revision, asks once, commits it as `DOC:` and goes on with the card. Without the user's yes the card does not start. A line that turns out not to matter for the card is moved to later with the reason: `다음 개정 때 (T-014에서 내림: <이유>)`. Never remove or reword a line just to get past the lock.
+  - `next` settles a must line before its card starts, and with it the rest of the list when that is short and simple or the user asks (`문서 모두`): it drafts the revision, asks once, commits it as `DOC:` and goes on with the card. Without the user's yes the card does not start. A line that turns out not to matter for the card is moved to later with the reason: `다음 개정 때 (T-014에서 내림: <이유>)`. Never remove or reword a line just to get past the lock.
 - When code and documents disagree: ask which is right. Wrong document → `DOC:` commit; wrong code → new task card.
 - When unsure, treat it as out of scope.
 - Changing the content of a `확정` document always needs user approval. A +1.0 change gets a doc review again.

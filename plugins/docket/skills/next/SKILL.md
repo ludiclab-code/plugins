@@ -1,7 +1,7 @@
 ---
 name: next
 description: Do one development task of a Docket project from start to commit - read the card and only what it lists, replan, implement within the card's files, verify with evidence, get a fresh-context code review, update documents and the log, then commit after approval and stop, or go on through the phase's cards when the user chose that pace (단계 이어서). Use when the user says "다음 작업", "작업 진행", "T-012 진행해줘", "단계 끝까지 진행해줘", "/docket:next".
-argument-hint: "[작업 ID (선택, 없으면 STATUS의 다음 작업)] [하나만 | 단계 끝까지 (선택)]"
+argument-hint: "[작업 ID (선택, 없으면 STATUS의 다음 작업)] [하나만 | 단계 끝까지 (선택)] [문서 모두 | 꼭 고칠 문서만 (선택)]"
 ---
 
 # Docket next
@@ -42,10 +42,13 @@ Pace (conventions §18), settled in step 0.5 from the phase file's `진행 방�
 A must line in `고칠 문서` names this card (conventions §9). Settle it in this run, before the lock in step 0.6:
 
 1. Check the line against the card: open the named section and the card's 근거, 읽을 것, 완료 기준. If the card would not come out wrong without the change, move the line to later (`다음 개정 때 (<ID>에서 내림: <이유>)`), tell the user in one line, and go on to step 0.6. The STATUS edit goes into this task's commit.
-2. Otherwise read `../revise/SKILL.md` and follow its steps 1-5 for this card's must lines only, leaving the later lines alone. Choices the text needs from the user are asked together, with a recommendation.
-3. Show the change and ask once: "이대로 개정해 커밋하고 <ID>를 시작할까요?" That yes covers the revision, its `DOC:` commit (this revision's files only, no push) and the start of the card, so do not ask for the commit again. Then take the lock and go on; read the revised sections in step 1 from the files.
+2. Otherwise read `../revise/SKILL.md` and follow its steps 1-5 for the lines chosen here. Choices the text needs from the user are asked together, with a recommendation.
+   - Argument `문서 모두`: the whole list, as `/docket:revise 고칠 문서` does. Argument `꼭 고칠 문서만`: this card's must lines only.
+   - Neither, and other lines are left in the list: take the whole list when it is short and simple (up to about 5 lines, none needs a +1.0 revision, an ADR or a longer discussion), so the user approves once instead of coming back. Otherwise take the must lines only. Say in one line which you took, why, and that the user can choose the other.
+   - A line that turns out to need a +1.0 revision, an ADR or a measurement does not hold up the card unless it is this card's must line: leave it in the list and say so.
+3. Show the change (with the whole list: this card's must lines first, then the others) and ask once: "이대로 개정해 커밋하고 <ID>를 시작할까요?" If the user wants only the must lines after all, take back the other edits and keep their lines. That yes covers the revision, its `DOC:` commit (this revision's files only, no push) and the start of the card, so do not ask for the commit again. Then take the lock and go on; read the revised sections in step 1 from the files.
 4. Without a yes, do not start the card. Say what stays open and stop.
-5. When the revision is large (+1.0, or it needs an ADR), do not go on in this run: finish the revision and its commit (an ADR first needs `/docket:decide`), then stop with the clear hint for `/docket:next <ID>`.
+5. When the must revision is large (+1.0, or it needs an ADR), do not go on in this run: finish the revision and its commit (an ADR first needs `/docket:decide`), then stop with the clear hint for `/docket:next <ID>`.
 
 A `막힘` card being resumed goes the same way; its uncommitted work stays out of the `DOC:` commit.
 
