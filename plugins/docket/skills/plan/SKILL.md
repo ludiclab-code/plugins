@@ -56,7 +56,7 @@ Old layout: a phase file that still holds card bodies (`### T-001 …`) is conve
 
 Before writing the cards, Grep the log for `단계 이후:` lines in `다음 작업에 영향` that earlier tasks left for this phase, and use them (as card content or an `앞 작업 메모` line). Say which ones you used.
 
-Read `plan/backlog.md` too, if it exists. Show the rows that fit this phase's goal or whose 다시 볼 때 has come, with a recommendation for each (넣기 / 그대로 두기), and let the user pick. A picked row becomes a card (its 출처 goes into 근거) and is removed from the backlog when the plan is approved. Work the user leaves out of this phase while planning goes into the backlog (create it from `../../templates/docs/plan/backlog.md` if missing), not only into chat. A backlog change bumps its revision with a history row (이유 `계획 — 단계 N`).
+Read `plan/backlog.md` too, if it exists. Show the rows that fit this phase's goal or whose 다시 볼 때 has come, with a recommendation for each (넣기 / 그대로 두기), and let the user pick. A picked row becomes a card (its 출처 goes into 근거) and is removed from the backlog when the plan is approved. Work the user leaves out of this phase while planning goes into the backlog as conventions §6 (Backlog) says (template `../../templates/docs/plan/backlog.md`, 이유 `계획 — 단계 N`), not only into chat.
 
 Every card has all template fields:
 

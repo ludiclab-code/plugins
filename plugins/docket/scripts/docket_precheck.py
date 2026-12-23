@@ -224,6 +224,9 @@ class Check:
         st = fields.get("상태", "")
         if st and st not in CARD_STATES and not st.startswith("막힘"):
             probs.append(f"상태 값 '{st}'")
+        choice = fields.get("정할 것", "").strip()
+        if st in ("검증대기", "완료") and choice and not re.match(r"없음(?![가-힣])", choice):
+            probs.append(f"{st}인데 '정할 것'이 남음 (답은 '정한 것'으로 바꿀 것)")
         if not short:
             if fields.get("종류") and fields["종류"] not in ("기능", "정리"):
                 probs.append(f"종류 값 '{fields['종류']}'")

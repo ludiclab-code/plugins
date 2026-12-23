@@ -389,6 +389,18 @@ class CardFiles(Base):
         code, out, _ = run(["precheck", self.proj])
         self.assertEqual(code, 0, out)
 
+    def test_open_choice_left_on_finished_card(self):
+        """완료·검증대기 카드에 답 없는 `정할 것`이 남으면 알리고, `없음`과 `정한 것`은 넘어간다."""
+        for state, line, bad in (("완료", "- 정할 것: (1) 빈 제목 — 권장: 거절", True),
+                                 ("검증대기", "- 정할 것:\n  (1) 빈 제목 — 권장: 거절", True),
+                                 ("완료", "- 정할 것: 없음", False),
+                                 ("완료", "- 정한 것: (1) 거절", False),
+                                 ("대기", "- 정할 것: (1) 빈 제목 — 권장: 거절", False)):
+            with self.subTest(state=state, line=line):
+                write(self.proj, {"docs/plan/phase-1/T-002.md": card("T-002", "할 일 추가", state) + line + "\n"})
+                _, out, _ = run(["precheck", self.proj])
+                self.assertEqual("'정할 것'이 남음" in out, bad, out)
+
     def test_merged_card(self):
         """합친 카드: 없앤 ID는 `합친 작업` 줄이 있으면 정의된 것으로 보고, 카드 파일이 남아 있으면 중복."""
         os.remove(os.path.join(self.proj, "docs/plan/phase-1/T-003.md"))
