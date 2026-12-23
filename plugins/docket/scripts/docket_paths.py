@@ -235,7 +235,3 @@ def must_revise(status_text, task_id):
     key = next((k for k in secs if k.startswith("고칠 문서")), None) or next((k for k in secs if "/docket:revise" in k), None)
     rx = re.compile(r"(?<![A-Za-z0-9-])" + re.escape(task_id) + r"\s*전에")
     return [x for x in secs.get(key, []) if rx.search(x)]
-
-
-def layout(root):
-    return Layout(load_marker(root))

@@ -419,7 +419,7 @@ Write findings to `docs/research/`.
 """)
 
 
-def git(root, *args, msg_env=None):
+def git(root, *args):
     subprocess.run(["git", "-C", root, *args], check=True, capture_output=True)
 
 
