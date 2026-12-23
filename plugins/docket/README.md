@@ -9,7 +9,7 @@ Docket is a Claude Code plugin. Say "I want to start a new project" and it inter
 
 > **Language:** Docket's skills, documents and screens are in Korean. This page keeps the Korean labels you will see on screen and in files, with their meaning in English.
 
-> **Status: 0.9.0, in personal use.** It has 17 skills, 3 agents, 3 hooks and a desktop app, Docket Board. It is used on Windows. It is built to run on macOS too, but **has not yet been tried on a real Mac**. The design and build order are in [`docs/docket/plan.md`](../../docs/docket/plan.md) (Korean).
+> **Status: 0.9.1, in personal use.** It has 17 skills, 3 agents, 3 hooks and a desktop app, Docket Board. It is used on Windows. It is built to run on macOS too, but **has not yet been tried on a real Mac**. The design and build order are in [`docs/docket/plan.md`](../../docs/docket/plan.md) (Korean).
 
 ## Requirements
 
@@ -236,7 +236,7 @@ Each project has its own Claude Code conversation, and work goes on while you lo
 - **Suggested commands:** if Claude's answer ends by suggesting a command such as `/docket:revise`, it also appears as a button.
 - **Input box:** type a command or anything you want to say at the bottom and press Enter.
 - **Answering:** Claude's answers and questions appear above the input box. Yes-or-no questions and questions with options (1·2·3, 가·나·다, A·B·C) get answer buttons, plus Claude Code's own suggestion if there is one. Type any other answer. When several things are asked at once, they appear one at a time, and you review your answers before sending.
-- **Checking a plan:** when Claude Code shows a plan and waits, you see the whole plan with buttons to start, write changes or close it.
+- **Checking a plan:** when Claude Code shows a plan and waits, you see the whole plan with buttons to start, write changes or close it. If you ask something about the plan, the answer comes first and the plan folds under `계획 보기` (show the plan).
 - **Notifications:** if an answer is needed while you are in another window, you get one notification. Turn this off in the app's permissions or your computer's notification settings.
 - **Stop and new conversation:** in the `터미널` tab. A stopped conversation can be continued.
 
@@ -277,7 +277,7 @@ The exact terms are in [LICENSE](LICENSE).
 
 "새 프로젝트를 시작할 거야"라고 하면 인터뷰로 개요를 잡고, 기획·기술 스택·설계·개발 계획 문서를 차례로 만든 뒤, 작업 하나씩 개발하는 흐름을 이끄는 Claude Code 플러그인이다. 개발하면서 문서는 리비전을 올려 가며 고치고, 결정과 경과는 모두 저장소의 `docs/`에 남는다.
 
-> **상태: 0.9.0, 개인 사용 중.** 스킬 17개, 에이전트 3개, 훅 3개와 데스크톱 앱인 Docket 보드가 있다. Windows에서 쓰고 있으며, 맥에서도 동작하도록 만들었지만 **맥에서는 아직 실제로 확인하지 않았다**. 만드는 순서와 설계는 저장소의 [`docs/docket/plan.md`](../../docs/docket/plan.md)에 있다.
+> **상태: 0.9.1, 개인 사용 중.** 스킬 17개, 에이전트 3개, 훅 3개와 데스크톱 앱인 Docket 보드가 있다. Windows에서 쓰고 있으며, 맥에서도 동작하도록 만들었지만 **맥에서는 아직 실제로 확인하지 않았다**. 만드는 순서와 설계는 저장소의 [`docs/docket/plan.md`](../../docs/docket/plan.md)에 있다.
 
 ## 필요한 것
 
@@ -500,7 +500,7 @@ Claude Code를 다시 시작하거나 `/reload-plugins`를 실행하면 `/docket
 - **권한 명령:** Claude가 답 끝에 `/docket:revise` 같은 다음 명령을 권하면 그 명령이 버튼으로도 나온다.
 - **입력창:** 맨 아래에 명령이나 하고 싶은 말을 쓰고 Enter를 누른다.
 - **답하기:** Claude의 답과 질문은 입력창 위에 나온다. "…할까요?"처럼 답이 분명한 질문이나 선택지(1·2·3, 가·나·다, A·B·C)가 있는 질문에는 답 버튼이 나오고, Claude Code가 추천하는 답이 있으면 함께 보여 준다. 다른 답은 입력창에 쓴다. 한 번에 여러 가지를 묻거나 여러 개를 고르는 질문은 하나씩 나오며, 고르거나 직접 쓰고 `다음 질문`으로 넘어간 뒤 마지막에 답을 확인하고 보낸다.
-- **계획 확인:** Claude Code가 계획을 먼저 보여 주고 시작을 기다리면, 계획 전문과 함께 `이대로 시작`, `고칠 점 쓰기`, `계획 닫기`가 나온다. 고칠 점은 입력창에 써서 보내면 계획을 고쳐 다시 보여 준다.
+- **계획 확인:** Claude Code가 계획을 먼저 보여 주고 시작을 기다리면, 계획 전문과 함께 `이대로 시작`, `고칠 점 쓰기`, `계획 닫기`가 나온다. 고칠 점은 입력창에 써서 보내면 계획을 고쳐 다시 보여 준다. 계획을 두고 물어보면 답이 먼저 나오고 계획은 `계획 보기`로 접힌다.
 - **알림:** 다른 창을 보고 있을 때 답이 필요해지면 컴퓨터 알림을 한 번 보낸다. 끄려면 앱의 권한이나 컴퓨터의 알림 설정에서 끈다.
 - **멈추기, 새 대화:** `터미널` 탭에 있다. 멈춘 대화는 이어서 열 수 있다.
 

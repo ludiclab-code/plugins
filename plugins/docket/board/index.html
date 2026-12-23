@@ -124,7 +124,7 @@ html.hop{view-transition-name:none}html.hop #cmd{view-transition-name:cmdbar}
 body.cmd .page{padding-bottom:calc(var(--bh,150px) + 28px)}
 #cmd{position:fixed;z-index:3;inset:auto 0 0 236px;background:var(--side);border-top:1px solid var(--line);box-shadow:0 -4px 20px #0000001f;padding:10px max(2vw,16px) 14px;display:grid;gap:8px}
 #ans,#ask,#need{background:var(--card);border:1px solid var(--line);border-radius:12px;max-height:42vh;overflow-y:auto;padding:12px 16px}
-#ask{border-color:var(--check)}#opts button{min-height:38px;padding:4px 13px;font-size:14px;max-width:100%;text-align:start;overflow-wrap:anywhere}#opts [data-say]{border-color:var(--check)}#ask pre{margin:0 0 12px}#ask .pl{line-height:1.6;margin-bottom:12px}#ask .pl>*{margin-block:8px}#ask .pl h4{font-size:15px;margin-top:14px}#ask .pl :is(ul,ol){padding-inline-start:22px}#need .acts,#ask .pin{position:sticky;bottom:-12px;background:var(--card);padding-block:10px 12px;margin-bottom:-12px;border-top:1px solid var(--line)}#ask.busy{opacity:.6;pointer-events:none}#ask .qq{margin:0 0 10px;font-weight:600}
+#ask{border-color:var(--check)}#opts button{min-height:38px;padding:4px 13px;font-size:14px;max-width:100%;text-align:start;overflow-wrap:anywhere}#opts [data-say]{border-color:var(--check)}#ask pre{margin:0 0 12px}#ask .pl{line-height:1.6;margin-bottom:12px}#ask .pl>*{margin-block:8px}#ask .plv{margin-bottom:12px;border-top:1px solid var(--line);padding-top:8px}#ask .plv summary{cursor:pointer;font-weight:600;min-height:28px}#ask .pl h4{font-size:15px;margin-top:14px}#ask .pl :is(ul,ol){padding-inline-start:22px}#need .acts,#ask .pin{position:sticky;bottom:-12px;background:var(--card);padding-block:10px 12px;margin-bottom:-12px;border-top:1px solid var(--line)}#ask.busy{opacity:.6;pointer-events:none}#ask .qq{margin:0 0 10px;font-weight:600}
 .qt{display:flex;flex-wrap:wrap;gap:6px;list-style:none;margin:0 0 10px;padding:0;font-size:13px}.qt li{padding:2px 10px;border-radius:99px;background:var(--side);color:var(--dim)}.qt .now{background:var(--check);color:var(--card);font-weight:600}
 #need{border-color:var(--check);margin-bottom:8px}#need ol{padding-inline-start:22px;margin-block:8px}#need li{margin-block:8px}#need p{margin-block:8px}#need .go{background:var(--run);border-color:var(--run);color:var(--on);font-weight:600}.cmdl{display:flex;gap:8px;align-items:center;margin-top:6px}.cmdl button{flex:none;white-space:nowrap}.cmdl code{flex:0 1 auto;min-width:0;overflow-wrap:anywhere;padding:6px 10px}#need .btn{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:10px;color:inherit;text-decoration:none}
 .ops{display:grid;gap:6px}#ask .ops button{display:flex;gap:10px;align-items:baseline;width:100%;text-align:start;padding:8px 12px;font-size:15px}.ops i{font-style:normal;flex:none;width:1.3em}#ask .go{background:var(--run);border-color:var(--run);color:var(--on);font-weight:600}.ops span{min-width:0;overflow-wrap:anywhere}.ops small{display:block;font-size:13px;font-weight:400;color:var(--dim);line-height:1.5}#ask .ops [aria-pressed=true]{border-color:var(--check);background:color-mix(in srgb,var(--check) 12%,var(--card))}
@@ -207,7 +207,7 @@ dl div{padding:11px 16px;border-top:1px solid var(--line)}dl div:first-child{bor
 <script>
 {
 const $ = i => document.getElementById(i);
-const VERSION = "0.9.0"; // plugin.json의 version과 같아야 한다 (test_hooks.py가 확인)
+const VERSION = "0.9.1"; // plugin.json의 version과 같아야 한다 (test_hooks.py가 확인)
 document.title = `Docket 보드 ${VERSION}`;
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";");
 const store = {get(k, d) { try { return JSON.parse(localStorage.getItem("docket." + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem("docket." + k, JSON.stringify(v)); } catch {} }};
@@ -792,8 +792,10 @@ function plane(t, rows, txt) { // Claude Code가 계획을 화면 오른쪽 칸�
 }
 async function sketch(t, path, id) { // 계획 전문. 화면에는 한 쪽만 보이므로 파일에서 읽고, 화면의 계획과 제목이 같을 때만 쓴다
   const s = await soft(desktop.fs.readFile(path, "utf8"), ""), h = s.match(/^#+\s*(.+)$/m)?.[1], bare = x => plain(x).replace(/\s/g, "").slice(0, 24);
-  if (t.ask === id && s && (!t.plan || h && bare(t.plan.text).startsWith(bare(h).slice(0, 12)))) { t.doc = s; if (cur?.t === t) bar(); }
+  if (t.ask === id && s && (!t.plan || h && bare(t.plan.text).startsWith(bare(h).slice(0, 12)))) { t.doc = s; t.docAt = (await soft(desktop.fs.stat(path), null))?.mtimeMs || 0; if (cur?.t === t) bar(); }
 }
+/* 계획 창을 열어 둔 채 묻고 받은 답. 계획을 쓴 뒤에 한 말의 답이면 그 답을 먼저 보이고 계획은 접는다. 그 뒤 계획을 고쳐 썼으면 다시 계획을 보인다 */
+const fresher = o => { const t = o.t, a = o.ans; return !!(t?.plan && t.docAt && a?.text && a.said > t.docAt && a.askAt > a.said); };
 async function plan(t, what) { // 계획 창의 단추. 입력칸이 비어 있을 때의 Enter가 시작이다
   if (what === "say") return $("line").focus(); if (t.hand || !t.live) return; t.hand = true; const nap = () => new Promise(r => setTimeout(r, 500)); let v = look(t);
   try { if (!v.plan) return; if (what === "shut") { press(t, "\x1b"); await nap(); if (look(t).plan) press(t, "\x1b"); return; }
@@ -881,7 +883,7 @@ const press = (t, k) => t.p.write(k).catch(() => {});
 function ring(o) { // 앱을 보고 있지 않을 때 답이 필요해지면 질문마다 한 번 알린다
   const m = mood(o); if (m?.k !== "ask") return; const key = o.t.ask ? "d" + o.t.at : "w" + o.ans.askAt; if (o.rung === key) return; o.rung = key;
   if (document.hasFocus() || Date.now() - (o.rungAt || 0) < 5000) return; o.rungAt = Date.now();
-  const l = (o.t.ask || o.ans.text).split("\n").map(plain).filter(Boolean), fq = o.t.ask && form(look(o.t))?.id, q = o.t.plan ? "계획을 확인해 주세요." : fq || (o.t.ask ? l.find(x => /[?？]$/.test(x)) : asked1(o.ans.text)) || "", full = `${label(o)}: 답이 필요합니다.${q ? " " + q : ""}`;
+  const l = (o.t.ask || o.ans.text).split("\n").map(plain).filter(Boolean), fq = o.t.ask && form(look(o.t))?.id, q = o.t.plan ? fresher(o) ? "답이 왔습니다. 계획은 아직 시작하지 않았습니다." : "계획을 확인해 주세요." : fq || (o.t.ask ? l.find(x => /[?？]$/.test(x)) : asked1(o.ans.text)) || "", full = `${label(o)}: 답이 필요합니다.${q ? " " + q : ""}`;
   desktop.notification?.show({body: full.length > 280 ? full.slice(0, 280) + "…" : full}).catch(() => {}); // 알림을 끈 사람에게는 화면 표시만
 }
 async function step(o) { // 0.3초마다: 상태를 살피고, 보낼 말이 있으면 보낸다
@@ -1017,9 +1019,9 @@ const put = (id, h) => { const e = $(id); if (e.dataset.h !== h) e.innerHTML = e
 let short = ""; // 없어도 열리지만 일부 기능이 빠지는 것
 const peek = () => kit().then(k => { short = !k.git && !k.python ? "Git과 Python 3이" : !k.git ? "Git이" : !k.python ? "Python 3이" : ""; if (short && cur) bar(); });
 function status() {
-  const t = cur.t, [c, n, x] = t?.ask ? ["s-check", "답 필요", t.plan ? "계획을 확인해 주세요. 고칠 점은 아래에 써서 보내면 됩니다." : "Claude가 묻고 있습니다. 위에서 답하세요."] : t?.q ? ["s-wait", "보내는 중", `${t.q}${t.full && !t.busy ? " — 터미널 입력칸에 쓰던 글이 있어 기다립니다." : ""}`] : t?.busy ? ["s-wait", "여는 중", t.note] : t?.work ? ["s-run", "진행 중", "더 보내면 이어서 처리합니다."] : waiting(cur) ? ["s-check", "답 필요", "답을 고르거나 아래에 써서 보내세요."] : mood(cur)?.k === "back" ? ["s-run", "진행 중", `뒤에서 실행 중: ${cur.ans.back.t}`] : t?.live ? ["s-done", "준비됨", t.note] : ["n", "꺼짐", t?.note || "명령을 보내면 Claude Code를 엽니다." + (short && ` ${short} 없어 일부 기능이 빠집니다.`)];
+  const t = cur.t, [c, n, x] = t?.ask ? ["s-check", "답 필요", t.plan ? fresher(cur) ? "답이 왔습니다. 계획은 아직 시작하지 않았습니다. 더 물을 것은 아래에 쓰세요." : "계획을 확인해 주세요. 고칠 점은 아래에 써서 보내면 됩니다." : "Claude가 묻고 있습니다. 위에서 답하세요."] : t?.q ? ["s-wait", "보내는 중", `${t.q}${t.full && !t.busy ? " — 터미널 입력칸에 쓰던 글이 있어 기다립니다." : ""}`] : t?.busy ? ["s-wait", "여는 중", t.note] : t?.work ? ["s-run", "진행 중", "더 보내면 이어서 처리합니다."] : waiting(cur) ? ["s-check", "답 필요", "답을 고르거나 아래에 써서 보내세요."] : mood(cur)?.k === "back" ? ["s-run", "진행 중", `뒤에서 실행 중: ${cur.ans.back.t}`] : t?.live ? ["s-done", "준비됨", t.note] : ["n", "꺼짐", t?.note || "명령을 보내면 Claude Code를 엽니다." + (short && ` ${short} 없어 일부 기능이 빠집니다.`)];
   const go = !t?.ask && !t?.q && $("line").value.startsWith("/docket:"); // 채워 둔 명령은 Enter를 눌러야 나간다
-  put("st", `<span class="tag ${c}" role="status">${n}${n === "진행 중" ? DOTS : ""}</span><span class="t${go ? "" : " dim"}">${go ? "<b>Enter를 누르면 보냅니다.</b>" : esc(x)}</span>${t?.q ? `<button id="qdrop">취소</button>` : ""}${short && n === "꺼짐" && !t?.note && !cur.need ? `<button id="lackb">자세히</button>` : ""}${cur.ans?.text ? `<button id="ansb" aria-expanded="${!!cur.show}" aria-controls="ans">${cur.show ? "답 접기" : "답 보기"}</button>` : ""}${[[cur.p && redo(cur.p)?.at ? "문서 고치고 시작" : cur.p?.cur?.flow === "단계 이어서" ? "이어서 진행" : "다음 작업", "/docket:next"], ["현황", "/docket:status"], ["피드백", "/docket:feedback"], ["단계 정리", "/docket:phase-end"]].filter(([n]) => cur.p && (n === "현황" || cur.p.phases.some(h => h.cards.length))).map(([n, c]) => n === "피드백" ? `<button data-fill="${c} " title="입력창에 넣고 내용을 이어서 씁니다">${n}</button>` : `<button data-run="${c}" title="${c}">${n}</button>`).join("")}`); commits();
+  put("st", `<span class="tag ${c}" role="status">${n}${n === "진행 중" ? DOTS : ""}</span><span class="t${go ? "" : " dim"}">${go ? "<b>Enter를 누르면 보냅니다.</b>" : esc(x)}</span>${t?.q ? `<button id="qdrop">취소</button>` : ""}${short && n === "꺼짐" && !t?.note && !cur.need ? `<button id="lackb">자세히</button>` : ""}${cur.ans?.text && !t?.ask ? `<button id="ansb" aria-expanded="${!!cur.show}" aria-controls="ans">${cur.show ? "답 접기" : "답 보기"}</button>` : ""}${[[cur.p && redo(cur.p)?.at ? "문서 고치고 시작" : cur.p?.cur?.flow === "단계 이어서" ? "이어서 진행" : "다음 작업", "/docket:next"], ["현황", "/docket:status"], ["피드백", "/docket:feedback"], ["단계 정리", "/docket:phase-end"]].filter(([n]) => cur.p && (n === "현황" || cur.p.phases.some(h => h.cards.length))).map(([n, c]) => n === "피드백" ? `<button data-fill="${c} " title="입력창에 넣고 내용을 이어서 씁니다">${n}</button>` : `<button data-run="${c}" title="${c}">${n}</button>`).join("")}`); commits();
 }
 function bar() {
   const on = able(), t = cur?.t, see = on && tab === "term" && !!(cur.p || cur.fresh); $("cmd").hidden = !on; document.body.classList.toggle("cmd", on);
@@ -1029,7 +1031,8 @@ function bar() {
   put("termacts", (t?.live ? `<button id="stop">멈추기</button>` : t?.busy ? "" : `<button id="resume">이어서 열기</button>`) + `<button id="fresh">새 대화</button>`);
   const ask = !see && t?.live && t.ask, ch = ask ? choices(ask) : [], mn = ask && !ch.length ? menu(ask) : [], trust = mn.some(x => /trust this folder/.test(x.t)), login = ask && /login method|paste code here|browser didn.t open|text style that looks best/i.test(ask); $("ask").hidden = !ask;
   const fm = ask && !t.plan && form(look(t)); if (ask) t.sheet = fm?.id; const paper = ask && t.doc ? `<div class="pl">${doc(t.doc)}</div>` : "";
-  if (ask && t.plan) put("ask", `<p class="qq">계획을 확인해 주세요.</p>${paper || `<pre>${esc(ask)}</pre>`}<div class="acts pin"><button class="go" data-plan="start">이대로 시작</button><button data-plan="say">고칠 점 쓰기</button><button data-plan="shut">계획 닫기</button><button data-tab="term">터미널에서 보기</button>${t.miss ? `<p role="alert">${esc(t.miss)}</p>` : ""}</div>`);
+  const said = ask && fresher(cur), sheet1 = paper || `<pre>${esc(ask || "")}</pre>`, was1 = $("ask").dataset.a, say1 = said && waiting(cur) ? picks(cur.ans.text, "") : [];
+  if (ask && t.plan) { put("ask", `${said ? `<div class="pl">${doc(cur.ans.text)}</div><details class="plv"><summary>계획 보기</summary>${sheet1}</details>` : `<p class="qq">계획을 확인해 주세요.</p>${sheet1}`}<div class="acts pin">${say1.map(([n, x]) => `<button data-say="${esc(x)}">${esc(n)}</button>`).join("")}${say1.length ? `<button data-plan="start" title="그동안 나눈 이야기가 아니라 처음 보인 계획대로 시작합니다">초안대로 시작</button>` : `<button class="go" data-plan="start">이대로 시작</button>`}<button data-plan="say">고칠 점 쓰기</button><button data-plan="shut">계획 닫기</button><button data-tab="term">터미널에서 보기</button>${t.miss ? `<p role="alert">${esc(t.miss)}</p>` : ""}</div>`); const now = said ? String(cur.ans.askAt) : ""; if (now !== was1) { $("ask").dataset.a = now; $("ask").scrollTop = 0; } }
   else if (fm) { const a = document.activeElement, k = $("ask").contains(a) ? a.id === "qtx" ? "#qtx" : a.dataset.do && `[data-do="${a.dataset.do}"]` : "", was = $("ask").dataset.h; put("ask", sheet(fm, t) + (t.miss ? `<p role="alert">${esc(t.miss)}</p>` : "")); if (k && was !== $("ask").dataset.h) $("ask").querySelector(k)?.focus(); }
   else if (login) put("ask", `<p class="qq">Claude Code를 처음 쓰는 컴퓨터입니다.</p><p class="dim">화면 모양을 고르고 로그인해야 합니다. 터미널 탭에서 방향키와 Enter로 고르고 브라우저에서 로그인하세요. 마치면 보내려던 말을 이어서 보냅니다.</p><div class="acts"><button class="go" data-tab="term">터미널에서 로그인하기</button></div>`);
   else if (ask) put("ask", `${paper}${trust ? `<p class="qq">처음 여는 폴더입니다. 이 폴더를 믿나요?</p><p class="dim">믿으면 Claude Code가 이 폴더의 설정과 파일을 쓰고 코드를 실행할 수 있습니다. 내가 만들었거나 아는 폴더일 때만 여세요.</p>` : ""}<pre>${esc(ask)}</pre><div class="acts${paper ? " pin" : ""}">${ch.length ? ch.map((c, i) => `<button data-key="${i + 1}">${i + 1}. ${esc(c)}</button>`).join("") : mn.length ? mn.map((x, i) => `<button data-menu="${i}">${esc(SAYS[x.t] || x.t)}</button>`).join("") : `<button data-key="\x1b[A" aria-label="위로">↑</button><button data-key="\x1b[B" aria-label="아래로">↓</button><button data-key="\r">선택(Enter)</button>`}${trust ? "" : `<button data-key="\x1b">취소(Esc)</button>`}<button data-tab="term">터미널에서 답하기</button></div>`);
@@ -1167,7 +1170,7 @@ addEventListener("click", async e => {
   else if (b.id === "inst") install();
   else if (s.run) { if (idle()) { $("dlg").close(); send(cur, s.run); } }
   else if (s.fill) fill(s.fill);
-  else if (s.say) { if (idle() && waiting(cur)) send(cur, s.say); }
+  else if (s.say) { if ((idle() || fresher(cur) && !cur.t.work && !cur.t.q && !cur.t.busy) && waiting(cur)) send(cur, s.say); }
   else if (b.id === "own") $("line").focus();
   else if (s.commit) { const l = s.commit.split(" "); if (idle()) send(cur, `${l.join(", ")}의 변경을 Docket 규칙에 맞는 메시지로 커밋해 주세요. 푸시는 하지 마세요.`); }
   else if (s.do) answer(cur.t, s.do);
