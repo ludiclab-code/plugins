@@ -62,7 +62,7 @@ a{color:var(--run)}
 .tools label{display:flex;gap:8px;align-items:center;min-height:44px}
 input[type=checkbox]{min-height:0;width:18px;height:18px;accent-color:var(--run)}
 /* 보드 */
-.board{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(160px,1fr);gap:12px;overflow-x:auto;padding-bottom:12px;align-items:start}
+.board{display:grid;grid-template-columns:var(--cols);gap:12px;overflow-x:auto;padding-bottom:12px;align-items:start}
 .work.two{display:grid;grid-template-columns:232px minmax(0,1fr);gap:20px;align-items:start}#view{min-width:0}
 #rail{position:sticky;top:14px;max-height:calc(100dvh - var(--bh,20px) - 30px);overflow-y:auto;border-right:1px solid var(--line);padding:0 14px 8px 0}/* 카드와 구분: 상자 없이 목록과 세로선으로 */
 #rail h2{font-size:15px;font-weight:700;margin:0;padding:9px 9px 6px}
@@ -85,6 +85,30 @@ input[type=checkbox]{min-height:0;width:18px;height:18px;accent-color:var(--run)
 .card em{font-style:normal;display:block;margin-block:4px 9px}
 .tags{display:flex;flex-wrap:wrap;gap:5px}
 .dots{display:inline-block;font-style:normal;letter-spacing:1px;animation:dots 2.4s steps(7,jump-none) infinite}.dots::before{content:"......"}
+/* 작업 현황 카드: 지금 하는 작업 하나를 크게 보인다 */
+.live{background:var(--card);border:1px solid var(--c);border-radius:11px;padding:12px;margin-bottom:10px;box-shadow:0 2px 10px color-mix(in srgb,var(--c) 22%,transparent)}
+.live>.card{border:0;box-shadow:none;padding:0;margin:0;background:none}.live>.card em{font-size:16px;font-weight:700;margin-bottom:6px}.live>.card:hover em{color:var(--c)}
+.live .since{margin:8px 0 0;font-size:13px;color:var(--dim)}
+.steps{display:flex;gap:4px;list-style:none;margin:10px 0 0;padding:0;font-size:12px}.steps li{flex:1;min-width:0;border-top:4px solid color-mix(in srgb,var(--dim) 25%,transparent);padding-top:4px;color:var(--dim);white-space:nowrap}
+.steps .ok{border-color:var(--c)}.steps .on{border-color:var(--c);color:var(--c);font-weight:700}
+.live .slot .going{margin-top:10px}.live .slot p{margin:10px 0 0;font-size:13px;color:var(--dim)}
+.live h3{font-size:12px;font-weight:600;color:var(--dim);margin:12px 0 4px}
+.hist{list-style:none;margin:0;padding:0;font-size:13px;line-height:1.45}.hist li{display:flex;gap:8px;margin-bottom:4px}.hist time{flex:none;color:var(--dim);font-variant-numeric:tabular-nums}.hist span{min-width:0;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.todo>[data-hist]{background:var(--card);color:var(--ink);border-radius:7px;padding:8px 10px;margin-top:8px}.todo>[data-hist]:empty{display:none}.todo>[data-hist] h3{font-size:12px;font-weight:600;color:var(--dim);margin:0 0 4px}
+.live .foot{margin-top:12px;padding-top:9px;border-top:1px solid var(--line);font-size:13px;display:grid;gap:5px}.live .foot p{margin:0}.live .foot b{font-weight:600}.live .foot .add{color:var(--done)}.live .foot .del{color:var(--stop)}
+.live details{font-size:13px}.live summary{cursor:pointer;font-weight:600;min-height:26px}.live details ul{margin:2px 0 0;padding-inline-start:18px}.live details li{margin-bottom:5px;overflow-wrap:anywhere}
+.live>.go{width:100%;margin-top:12px;background:var(--c);color:var(--on);border:0;font-weight:700}
+.col.slim{padding-inline:7px}.col.slim>h2{gap:5px;font-size:14px}.col.slim>h2 span{padding:0 7px}
+/* 카드가 다른 열로 옮겨 가는 연출. 움직일 때만 이름을 붙인다 (hop) */
+html.hop{view-transition-name:none}html.hop #cmd{view-transition-name:cmdbar}
+::view-transition{pointer-events:none}
+::view-transition-group(*){animation-duration:.45s;animation-timing-function:cubic-bezier(.3,.7,.2,1)}
+::view-transition-group(.vc),::view-transition-group(.vk){overflow:clip;border-radius:11px}::view-transition-group(.vk){background:var(--card);box-shadow:0 1px 3px #0003}::view-transition-group(.mv){box-shadow:0 8px 26px #00000047;z-index:5}::view-transition-group(cmdbar){z-index:9}
+::view-transition-old(.vc),::view-transition-new(.vc),::view-transition-old(.vk),::view-transition-new(.vk){width:auto;height:auto;object-fit:none;object-position:0 0}
+::view-transition-image-pair(.mv){isolation:auto}::view-transition-old(.mv){animation:vout .22s .06s both}::view-transition-new(.mv){animation:vin .26s .06s both}
+@keyframes vout{to{opacity:0}}@keyframes vin{from{opacity:0}}
+.fin .ic path{stroke-dasharray:14;animation:draw .5s .05s ease-out both}@keyframes draw{from{stroke-dashoffset:14}}
+@media (prefers-reduced-motion:reduce){.fin .ic path{animation:none}}
 @keyframes dots{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
 @media (prefers-reduced-motion:reduce){.dots{animation:none}}
 .going{display:block;margin-top:9px;padding:7px 10px;border-radius:7px;font-size:13px;line-height:1.45;font-weight:500;color:var(--ink);background:color-mix(in srgb,var(--c) 14%,var(--card))}
@@ -157,7 +181,7 @@ dl div{padding:11px 16px;border-top:1px solid var(--line)}dl div:first-child{bor
 #dirs button{width:100%;border:0;border-radius:0;border-bottom:1px solid var(--line);text-align:start;display:flex;justify-content:space-between;gap:12px;align-items:center}#dirs li{margin:0}
 .path{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}.path input{flex:1 1 260px}
 @media(max-width:860px){body.has{display:block}#cmd{left:0}.projs{position:static;height:auto;flex-direction:row;flex-wrap:nowrap;overflow-x:auto;border:0;border-bottom:1px solid var(--line);padding:10px 16px}.projs .ttl{display:none}.projs button{flex:none}.projs #pick{margin:0}.projs .nm{white-space:nowrap}.page{padding-top:16px}}
-@media(max-width:600px){.board{grid-auto-flow:row;grid-template-columns:minmax(0,1fr)}.x{display:none}#tabs{width:100%}#tabs button{flex:1;padding:0 6px}td,th{padding-inline-start:14px}}
+@media(max-width:600px){.board{grid-template-columns:minmax(0,1fr)}.live [data-hist],.live .foot{display:none}.x{display:none}#tabs{width:100%}#tabs button{flex:1;padding:0 6px}td,th{padding-inline-start:14px}}
 </style>
 </head>
 <body>
@@ -183,7 +207,7 @@ dl div{padding:11px 16px;border-top:1px solid var(--line)}dl div:first-child{bor
 <script>
 {
 const $ = i => document.getElementById(i);
-const VERSION = "0.8.3"; // plugin.json의 version과 같아야 한다 (test_hooks.py가 확인)
+const VERSION = "0.9.0"; // plugin.json의 version과 같아야 한다 (test_hooks.py가 확인)
 document.title = `Docket 보드 ${VERSION}`;
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";");
 const store = {get(k, d) { try { return JSON.parse(localStorage.getItem("docket." + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem("docket." + k, JSON.stringify(v)); } catch {} }};
@@ -359,8 +383,41 @@ function openRec(i) {
   $("sheet").innerHTML = `<div class="acts"><button id="shut">닫기</button>${P.d.live ? `<button data-open="${esc(x.path)}">일지 열기</button>` : ""}</div><h2>${md(h, base)}</h2><div class="panel logs">${items(l, base)}</div>`;
   if (!$("dlg").open) $("dlg").showModal(); $("dlg").scrollTop = 0;
 }
-const cardBtn = c => { const w = waits(c);
-  return `<button class="card ${SC[c.state]}" data-card="${esc(c.id)}" data-phase="${esc(c.phase.path)}"><span class="id">${ico(c.state)}${esc(c.id)}</span><em>${md(c.name).replace(/<\/?(button|a)\b[^>]*>/g, "")}</em><span class="tags">${c.commit ? tag("커밋 대기", "s-done") : ""}${c.reason ? tag(c.reason, "s-stop") : ""}${c.warn ? tag(c.warn, "s-stop") : ""}${c.state === "대기" && field(c, "다시 볼 것") ? tag("다시 볼 것", "s-check") : ""}${running(cur)?.id === c.id ? tag("문서 고치는 중", JOBS.revise.c) : locks(c).length ? tag("개정 먼저", "s-check") : ""}${kind(c)}${size(c)}${batch(c)}${took(c) ? tag(took(c)) : ""}${w.length ? tag(`${w[0]}${w.length > 1 ? ` 외 ${w.length - 1}개` : ""} 먼저`) : ""}${c.old ? tag("옛 형식") : ""}</span></button>`; };
+const cardBtn = (c, big = false) => { const w = waits(c);
+  return `<button class="card ${SC[c.state]}" data-card="${esc(c.id)}" data-phase="${esc(c.phase.path)}"><span class="id">${ico(c.state)}${esc(c.id)}</span><em>${md(c.name).replace(/<\/?(button|a)\b[^>]*>/g, "")}</em><span class="tags">${c.commit ? tag("커밋 대기", "s-done") : ""}${c.reason ? tag(c.reason, "s-stop") : ""}${c.warn ? tag(c.warn, "s-stop") : ""}${c.state === "대기" && field(c, "다시 볼 것") ? tag("다시 볼 것", "s-check") : ""}${running(cur)?.id === c.id ? tag("문서 고치는 중", JOBS.revise.c) : locks(c).length ? tag("개정 먼저", "s-check") : ""}${kind(c)}${size(c)}${batch(c)}${took(c) && big !== true ? tag(took(c)) : ""}${w.length ? tag(`${w[0]}${w.length > 1 ? ` 외 ${w.length - 1}개` : ""} 먼저`) : ""}${c.old ? tag("옛 형식") : ""}</span></button>`; };
+/* 작업 현황 카드: 진행 중인 작업 하나를 크게 보인다. 바뀌는 곳은 pulse가 채운다. 단계는 확실한 신호로만 넘긴다: 바뀐 파일, 리뷰를 부른 때와 끝난 때, 커밋을 기다리는 카드 */
+const STEP = ["읽기", "구현", "리뷰", "마무리", "커밋"];
+const began = c => { const m = (field(c, "다시 시작") || field(c, "시작")).match(/(\d{4})-(\d\d)-(\d\d) (\d\d):(\d\d)/); return m ? +new Date(+m[1], m[2] - 1, +m[3], +m[4], +m[5]) : 0; };
+function stepOf(o, c) { const s = began(c), rev = s ? o.tr?.rev.filter(r => r.at >= s).at(-1) : null, seen = !!rev; return {seen, n: c.commit ? 4 : rev ? rev.done ? 3 : 2 : o.diff?.id === c.id && o.diff.work ? 1 : 0}; }
+const span = ms => { const n = Math.max(0, Math.floor(ms / 60000)); return n < 1 ? "1분 안 됨" : n < 60 ? `${n}분째` : n < 1440 ? `${Math.floor(n / 60)}시간 ${n % 60}분째` : `${Math.floor(n / 1440)}일째`; };
+const star = l => l.length ? [...l].sort((a, b) => (P.when?.get(b.file) || 0) - (P.when?.get(a.file) || 0))[0] : null; // 여럿이면 가장 최근에 움직인 것만 크게
+const goals = c => { const v = field(c, "완료 기준"); return v ? (/^\(1\)/.test(v) ? v.split(/\s*\(\d+\)\s+/) : v.split(/\n\s*-\s+/)).map(x => x.trim()).filter(Boolean) : []; };
+function after(c) { // 이 작업이 끝나면 할 일
+  const b = c.batch && c.phase.batches.find(b => b.id === c.batch), rest = b ? c.phase.cards.filter(x => x !== c && b.ids.includes(x.id)) : []; if (b && rest.length && !rest.some(x => x.state !== "검증대기" && x.state !== "완료") && rest.some(x => x.state === "검증대기")) return `묶음 ${esc(b.id)} 검증`;
+  const n = nextOf(P); return n && n.state === "대기" ? `${esc(n.id)} ${esc(plain(n.name))}` : c.phase.cards.some(x => x !== c && x.state !== "완료") ? "" : "단계 정리"; }
+function bigCard(c) {
+  const g = goals(c), open = cur.ui.crit === c.id, nx = after(c), base = dirOf(c.file);
+  return `<article class="live s-run" data-live="${esc(c.id)}">${cardBtn(c, true)}<p class="since"></p><ol class="steps" aria-label="작업 과정"></ol>${c.commit ? act({commit: safe([c]) ? c.id : ""}) : ""}<div class="slot"></div><div data-hist="${began(c)}"></div><div class="foot"><p class="files" hidden></p>${g.length ? `<details data-crit="${esc(c.id)}"${open ? " open" : ""}><summary>완료 기준${g.length > 1 ? ` ${g.length}가지` : ""}</summary><ul>${g.map(x => `<li>${md(x, base)}</li>`).join("")}</ul></details>` : ""}${nx ? `<p><b>끝나면</b> ${nx}</p>` : ""}</div></article>`;
+}
+const fill1 = (e, h) => { if (e && e.dataset.h !== h) e.innerHTML = e.dataset.h = h; };
+function pulse() { // 0.5초마다. 달라진 조각만 바꾼다
+  if (!P || !cur || tab !== "board") return; const el = $("view"), m = mood(cur), hm = t => new Date(t).toTimeString().slice(0, 5);
+  for (const h of el.querySelectorAll("[data-hist]")) { const l = lately(cur.tr?.l || [], +h.dataset.hist || cur.ans?.cmdAt || cur.t?.cmdAt || Infinity, plain(m?.act || "")); fill1(h, l.length ? `<h3>최근</h3><ul class="hist">${l.map(x => `<li><time>${hm(x.at)}</time><span>${esc(x.t)}</span></li>`).join("")}</ul>` : ""); }
+  const box = el.querySelector("[data-live]"); if (!box) return; const c = live(P).find(c => c.id === box.dataset.live); if (!c) return; tally(cur, c);
+  const s = began(c), {n, seen} = stepOf(cur, c), d = cur.diff?.id === c.id ? cur.diff : null;
+  fill1(box.querySelector(".since"), s ? `${esc(took(c))}${c.commit ? "" : " · " + span(Date.now() - s)}` : "");
+  fill1(box.querySelector(".steps"), STEP.map((t, i) => { const skip = i < n && (i === 2 || i === 3) && !seen; return `<li class="${i === n ? "on" : i < n && !skip ? "ok" : ""}"${i === n ? ` aria-current="step"` : ""}${skip ? ` title="기록에서 리뷰를 찾지 못했습니다"` : ""}>${t}${i < n && !skip ? " ✓" : ""}</li>`; }).join(""));
+  const slot = box.querySelector(".slot"); if (!slot.querySelector(".going")) fill1(slot, c.commit ? `<p>커밋하면 ${esc(c.commit)}로 넘어갑니다.</p>` : m ? "" : `<p>이 보드에서는 지금 일하고 있지 않습니다. 카드를 누르면 이어서 할 수 있습니다.</p>`);
+  const f = box.querySelector(".files"), t = d?.n ? `<b>바뀐 파일</b> ${d.n}개 <span class="add">+${d.add.toLocaleString()}</span> <span class="del">−${d.del.toLocaleString()}</span>` : ""; f.hidden = !t; fill1(f, t);
+}
+async function tally(o, c) { // 아직 커밋하지 않은 변경의 크기. 읽기만 한다
+  if (!o.d.git || o.tallying || o.diff?.id === c.id && Date.now() - o.diff.at < 8000) return; o.tallying = true;
+  try {
+    const [a, b] = await Promise.all([o.d.git(["diff", "HEAD", "--numstat", "--no-ext-diff", "--no-textconv", "--no-renames", "--relative"]), o.d.git(["ls-files", "--others", "--exclude-standard"])]), own = new Set([o.p.L.status, c.file, c.phase.path]);
+    const l = (a || "").split("\n").filter(Boolean).map(x => x.split("\t")), u = (b || "").split("\n").filter(Boolean), names = [...l.map(x => x[2]), ...u], sum = i => l.reduce((n, x) => n + (+x[i] || 0), 0);
+    o.diff = {id: c.id, at: Date.now(), n: names.length, add: sum(0), del: sum(1), work: names.some(x => !own.has(x) && !x.startsWith(o.p.L.log + "/"))};
+  } catch { o.diff = {id: c.id, at: Date.now(), n: 0, add: 0, del: 0, work: false}; } finally { o.tallying = false; }
+}
 /* 특수 카드: 작업이 아니지만 할 때가 있고 진행되는 일. 대기(할 때가 됨) → 진행 → 완료 열의 기록 한 줄. 개수와 진행률에는 넣지 않는다 (conventions §6) */
 const JOBS = {revise: {t: "문서 개정", c: "h1", i: '<path d="M10.5 2.5l3 3L6 13l-3.5.5L3 10z"/>'}, restructure: {t: "구조 점검", c: "h4", i: '<circle cx="7" cy="7" r="4.3"/><path d="M10.3 10.3L14 14"/>'}, verify: {t: "묶음 검증", c: "s-check", i: '<path d="M2 4.5l1.3 1.3L5.6 3.4M2 11l1.3 1.3 2.3-2.4M8.5 5H14M8.5 11.5H14"/>'}};
 const jico = k => `<svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${JOBS[k].i}</svg>`;
@@ -414,7 +471,7 @@ function doing(p, r, g) { // 진행 열의 특수 카드
   const base = dirOf(p.L.status), of = /^[\w가-힣 .,/§-]+$/.test(r.of) ? r.of : "", t = r.k === "verify" ? g?.t || r.of : r.id ? `${r.id} 시작 전` : r.of === "고칠 문서" ? "고칠 문서 정리" : r.of;
   const why = r.stop ? "시작했지만 지금 이 보드에서 움직이는 Claude가 없습니다. 하던 데부터 이어서 할 수 있습니다." : r.k === "verify" ? "느린 검증을 한 번에 하고 있습니다. 통과한 작업은 커밋하면 완료로 넘어갑니다." : r.k === "restructure" ? "코드 구조를 살펴보고 있습니다. 결과를 처리하고 커밋하면 완료 열에 기록이 남습니다." : r.id ? "문서를 고치고 있습니다. 개정안을 승인하면 커밋하고 이어서 시작합니다." : "문서를 고치고 있습니다. 개정안을 승인하고 커밋하면 완료 열에 기록이 남습니다.";
   const cmd = !r.stop ? "" : r.id && /^[A-Za-z0-9-]+$/.test(r.id) ? `/docket:next ${r.id}` : `/docket:${r.k}${of ? " " + of : r.k === "revise" ? " 하던 개정 이어서" : ""}`;
-  return box({job: g?.job || r.k, hot: JOBS[r.k].c + (r.stop ? " stopped" : ""), t: (t || "") + (r.stop ? `${t ? " — " : ""}멈춤` : ""), why, cmd, go: "이어서 하기"}, g ? `<div class="in">${g.cards.map(cardBtn).join("")}</div>` : r.l?.length ? `<details><summary>고칠 것 보기</summary><ul>${r.l.map(x => `<li>${md(x, base)}</li>`).join("")}</ul></details>` : "");
+  return box({job: g?.job || r.k, hot: JOBS[r.k].c + (r.stop ? " stopped" : ""), t: (t || "") + (r.stop ? `${t ? " — " : ""}멈춤` : ""), why, cmd, go: "이어서 하기"}, (r.stop ? "" : `<div data-hist=""></div>`) + (g ? `<div class="in">${g.cards.map(cardBtn).join("")}</div>` : r.l?.length ? `<details><summary>고칠 것 보기</summary><ul>${r.l.map(x => `<li>${md(x, base)}</li>`).join("")}</ul></details>` : ""));
 }
 const waiting = o => !!o?.ans?.wait && o.ans.askAt > (o.t?.sent || 0); // 답을 보낸 뒤에는 새 질문만 센다
 function mood(o) { // Claude가 지금 무엇을 하는가: ask 답을 기다림, run 일하는 중, back 뒤에서 도는 리뷰나 명령을 기다림
@@ -441,15 +498,15 @@ function spot(o) { // 지금 하는 일이 어느 카드의 것인가. 카드와
   const c = live(P).find(c => ws.includes(c.id)) || (n && n !== "next" ? null : on); return c && face(c);
 }
 function going() { // 카드에 진행 표시를 붙인다. 글자만 바꿔 화면을 다시 그리지 않는다
-  const m = cur && (P || cur.fresh) && (tab === "board" || tab === "list") ? mood(cur) : null, at = m && spot(cur); let e = $("view").querySelector(".going");
+  pulse(); const m = cur && (P || cur.fresh) && (tab === "board" || tab === "list") ? mood(cur) : null, on = m && spot(cur), big = on?.closest(".live")?.querySelector(".slot"), at = big || on; let e = $("view").querySelector(".going");
   if (e && e.parentNode !== at) { e.remove(); e = null; } if (!at) return;
-  if (!e) { e = document.createElement("span"); e.innerHTML = `<span class="tm"></span><b></b><span class="ac"></span>`; at.classList.contains("todo") ? at.querySelector("p").after(e) : at.append(e); }
-  const c = "going " + (m.k === "ask" ? "s-check" : "s-run"), h = {ask: "응답 대기 중", run: "진행 중", back: "뒤에서 진행 중"}[m.k], n = Math.max(0, Math.floor((Date.now() - (m.at || Date.now())) / 1000)), tm = n < 60 ? n + "초" : n < 3600 ? `${Math.floor(n / 60)}분 ${n % 60}초` : `${Math.floor(n / 3600)}시간 ${Math.floor(n % 3600 / 60)}분`;
-  if (e.className !== c) e.className = c; if (e.dataset.k !== m.k) { e.dataset.k = m.k; e.querySelector("b").innerHTML = h + DOTS; }
+  if (!e) { if (big) fill1(big, ""); e = document.createElement("span"); e.innerHTML = `<span class="tm"></span><b></b><span class="ac"></span>`; at.classList.contains("todo") ? at.querySelector("p").after(e) : at.append(e); }
+  const c = "going " + (m.k === "ask" ? "s-check" : "s-run"), h = {ask: "응답 대기 중", run: at.matches(".card.s-wait") && told(cur)[1] === "next" ? "시작하는 중" : "진행 중", back: "뒤에서 진행 중"}[m.k], n = Math.max(0, Math.floor((Date.now() - (m.at || Date.now())) / 1000)), tm = n < 60 ? n + "초" : n < 3600 ? `${Math.floor(n / 60)}분 ${n % 60}초` : `${Math.floor(n / 3600)}시간 ${Math.floor(n % 3600 / 60)}분`;
+  if (e.className !== c) e.className = c; if (e.dataset.k !== h) { e.dataset.k = h; e.querySelector("b").innerHTML = h + DOTS; }
   if (e.children[0].textContent !== tm) e.children[0].textContent = tm; if (e.children[2].textContent !== m.act) e.children[2].textContent = m.act;
 }
 setInterval(() => { if (document.hidden) return; // 특수 작업을 시작하거나 멈추면 카드를 다시 놓는다
-  const b = P && tab === "board" && $("view").querySelector(".board"), off = !!b && b.dataset.k !== sign(cur); const e = earlyNow(); if (off || (e !== early && !cur)) draw(); else { if (e && e !== early && P) $("now").innerHTML = e; going(); } early = e; }, 500);
+  const b = P && tab === "board" && $("view").querySelector(".board"), off = !!b && b.dataset.k !== sign(cur); const e = earlyNow(); if (off) show(); else if (e !== early && !cur) draw(); else { if (e && e !== early && P) $("now").innerHTML = e; going(); } early = e; }, 500);
 const held = o => mood(o)?.k === "back" && o.ans.back.at > (o.ans.said || 0); // 마지막에 시킨 일이 뒤에서 도는 동안. 그 뒤에 말을 했다면(켜 둔 서버 등) 막지 않는다
 const idle = () => { const t = cur?.t; return able() && !(t?.live && (t.ask || t.work)) && !t?.q && !t?.busy && !held(cur); }; // 새 일을 보내도 되는가
 function commits() { // 바로 보내는 단추는 Claude의 상태에 따라 켜고 끈다
@@ -491,19 +548,23 @@ function newborn(f) { // 아직 Docket을 시작하지 않은 폴더. 코드가 
   return `<div class="box"><p class="dim">${esc(cur.root)}</p>${f.code ? `<section class="panel lead" data-stage="adopt"><h2>이미 있는 프로젝트에 도입하기</h2><p>이 폴더에는 코드가 있습니다. 있는 문서와 코드를 살펴 Docket에 맞추고, 그다음부터 작업 카드로 진행합니다.</p><button class="go" data-run="/docket:adopt">Docket 도입하기</button></section><h2>또는 처음부터 시작하기</h2>` : `<h2>새 프로젝트 시작하기</h2>`}<p class="dim">버튼을 누르면 Claude가 아래에서 질문합니다. 처음 여는 폴더라면 이 폴더를 믿는지 먼저 물을 수 있습니다.</p>${road(STEPS.map(([cmd, name, , text], i) => ({cmd, name, text, now: !i, form: kick})))}</div>`;
 }
 const body = () => (tab === "board" || tab === "list") && planned() || (views[tab]?.() ?? "");
+const roomy = () => cur.ran || Date.now() - (cur.emptyAt || 0) < 6000; // 진행 열은 일이 있을 때만 넓다
 const views = {
   board() {
     const cs = shown(), cols = STATES.filter(s => s !== "막힘" || cs.some(c => c.state === s));
     if (!all().length) return `<div class="box"><h2>작업 카드를 만들기까지</h2><p class="dim">한 단계를 마치고 확정하면 다음 단계의 버튼이 켜집니다. 질문은 아래에 나옵니다.</p>${road(P.stages)}</div>`;
     const r = running(cur), gs = groups(P), now = r?.k === "verify" ? gs.filter(g => ours(r, g)) : [], pend = gs.filter(g => g.pend && !now.includes(g)), has = new Set(cs), inCol = l => l.map(g => ({...g, cards: g.cards.filter(c => has.has(c))})).filter(g => g.cards.length), held = l => `<div class="in">${l.map(cardBtn).join("")}</div>`, moved = [...inCol(now), ...inCol(pend)], away = new Set(moved.flatMap(g => g.cards)); // 검증하는 묶음과 커밋만 남은 묶음은 진행 열에 둔다
-    return `<div class="board" data-k="${esc(sign(cur))}">` + cols.map(s => {
+    const html = cols.map(s => {
       let list = cs.filter(c => c.state === s && !away.has(c)), n = list.length + (s === "진행" ? away.size : 0), more = "", note = "", rec = s === "완료" ? records(list) : new Map(), row = c => (rec.get(c.id) || []).map(recBtn).join("") + cardBtn(c);
       if (s === "완료") { list = list.reverse(); if (n > cur.ui.done) { more = `<button id="more">${n - cur.ui.done}개 더 보기</button>`; list = list.slice(0, cur.ui.done); } else more = (rec.get("") || []).map(recBtn).join(""); }
       if (s === "검증대기") { const rest = new Set(list); for (const g of inCol(gs)) if (!moved.some(m => m.job === g.job)) { note += box(g, held(g.cards)); g.cards.forEach(c => rest.delete(c)); } list = [...rest]; }
       if (s === "진행") { if (r) note += r.k === "verify" && now.length ? inCol(now).map(g => doing(P, r, g)).join("") : doing(P, r); for (const g of inCol(pend)) note += box(g, held(g.cards));
-        for (const c of list.filter(c => c.commit)) note += box({hot: "s-run", t: "커밋만 남음", why: `커밋하면 ${c.commit}로 넘어갑니다.`, commit: safe([c]) ? c.id : ""}, `<div class="in">${cardBtn(c)}</div>`); list = list.filter(c => !c.commit); }
+        const b = star(list); if (b) { note += bigCard(b); for (const c of list) if (c !== b && c.commit) note += box({hot: "s-run", t: "커밋만 남음", why: `커밋하면 ${c.commit}로 넘어갑니다.`, commit: safe([c]) ? c.id : ""}, `<div class="in">${cardBtn(c)}</div>`); list = list.filter(c => c !== b && !c.commit); }
+        if (list.length || note) { cur.ran = true; } else if (cur.ran) { cur.ran = false; cur.emptyAt = Date.now(); setTimeout((o, p) => { if (cur === o && tab === "board") show(true); }, 6100, cur); } } // 비면 조금 뒤에 열을 좁힌다. 바로 다음 작업이 이어질 수 있다
       const top = s !== "대기" ? "" : (r?.k === "restructure" ? "" : review(P)) + (r?.k === "revise" ? "" : revising(P));
-      return `<section class="col ${SC[s]}"><h2>${ico(s)}${s}<span>${n}</span></h2>${top}${note}${list.map(row).join("") || (top || note || more ? "" : `<p class="dim small">없음</p>`)}${more}</section>`; }).join("") + `</div>`;
+      const slim = s === "진행" && !roomy();
+      return `<section class="col ${SC[s]}${slim ? " slim" : ""}" data-col="${s}"><h2>${ico(s)}${s}<span>${n}</span></h2>${top}${note}${list.map(row).join("") || (top || note || more || slim ? "" : `<p class="dim small">없음</p>`)}${more}</section>`; }).join("");
+    return `<div class="board" data-k="${esc(sign(cur))}" style="--cols:${cols.map(s => s !== "진행" ? `minmax(${roomy() ? 138 : 150}px,1fr)` : roomy() ? "minmax(256px,1.8fr)" : "118px").join(" ")}">${html}</div>`;
   },
   list() {
     const cs = shown(); if (!cs.length) return `<div class="box"><p>조건에 맞는 작업이 없습니다.</p></div>`;
@@ -557,8 +618,27 @@ const overview = () => `<div class="cols">` + [...projs.values()].map(o => { con
   return `<section class="ov panel"><h2>${face(o)}<button class="lnk" data-proj="${esc(o.root)}">${esc(label(o))}</button>${badge(o)}</h2>${o.err ? `<p class="msg">${esc(o.err)}</p>` : ""}`
     + (g ? `${g.bar}<div class="now">${g.now}</div>` : o.err ? "" : `<p class="dim">${o.fresh ? "아직 Docket을 시작하지 않은 폴더입니다. 열어서 시작할 수 있습니다." : "읽는 중입니다."}</p>`) + `</section>`; }).join("") + `</div>`;
 const tabBtn = ([k, t]) => `<button role="tab" id="tab-${k}" aria-selected="${tab === k}" data-tab="${k}">${t}</button>`;
+/* 카드가 다른 열로 옮겨 갔으면 움직여 보인다. 저절로 다시 그릴 때만 쓰고, 사람이 누른 것은 바로 그린다 */
+let hopping = null, late = false;
+const cols = el => new Map([...el.querySelectorAll("[data-card]")].map(b => [b.dataset.phase + "|" + b.dataset.card, b.closest(".col")?.dataset.col || ""]));
+function moves(was, now) { const l = []; for (const [k, c] of now) if (was.has(k) && was.get(k) !== c) l.push([k, was.get(k), c]); return l.length && l.length <= 8 && l.every(x => x[1] === l[0][1] && x[2] === l[0][2]) ? l : []; } // 갈래가 여럿이면 어지러워 바로 그린다
+function show(force = false) {
+  if (hopping) { late = true; return; }
+  const old = $("view").querySelector(".board"), p = cur?.p, still = matchMedia("(prefers-reduced-motion:reduce)").matches || document.hidden || $("dlg").open || !document.startViewTransition;
+  if (still || !old || !p || tab !== "board" || drawn !== cur.root + "|board" || planned()) return draw();
+  const was = cols(old), t = document.createElement("template"), keep = P; let l = []; P = p; P.track = track(P); try { t.innerHTML = body(); l = moves(was, cols(t.content)); } catch { } P = keep;
+  if (!l.length && !force) return draw();
+  const gone = new Map(l.map((x, i) => [x[0], i])), num = new Map(), css = [], seen = e => { const b = e.getBoundingClientRect(); return b.width && b.bottom > 0 && b.top < innerHeight - ($("cmd").hidden ? 0 : $("cmd").offsetHeight); };
+  const name = first => { const b = $("view").querySelector(".board"); if (!b) return; for (const c of b.querySelectorAll(".col")) { c.style.viewTransitionName = "vc" + STATES.indexOf(c.dataset.col); c.style.viewTransitionClass = "vc"; }
+    for (const e of b.querySelectorAll("[data-card]")) { const k = e.dataset.phase + "|" + e.dataset.card, x = e.closest(".live") || e, i = gone.get(k); if (first ? !seen(x) : !num.has(k) && i === undefined) continue; if (!num.has(k)) num.set(k, num.size); x.style.viewTransitionName = "vk" + num.get(k); x.style.viewTransitionClass = i === undefined ? "vk" : "vk mv";
+      if (!first && i) css.push(`::view-transition-group(vk${num.get(k)}){animation-delay:${i * 70}ms}`); if (!first && i !== undefined && l[i][2] === "완료") { e.classList.add("fin"); const h = P.phases.find(h => h.path === e.dataset.phase); if (h?.cards.every(c => c.state === "완료" && !c.commit)) e.closest(".col").querySelector("h2").classList.add("fin"); } } };
+  const root = document.documentElement, sheet = document.createElement("style"); document.head.append(sheet); root.classList.add("hop"); name(true);
+  const v = hopping = document.startViewTransition(() => { draw(true); name(false); sheet.textContent = css.join(""); }); v.ready.catch(() => {}); v.updateCallbackDone.catch(() => {});
+  v.finished.catch(() => {}).finally(() => { if (hopping !== v) return; hopping = null; sheet.remove(); root.classList.remove("hop"); for (const e of $("view").querySelectorAll("[style*=view-transition]")) { e.style.viewTransitionName = ""; e.style.viewTransitionClass = ""; } if (late) { late = false; show(); } });
+}
 let drawn = "";
-function draw() {
+function draw(own = false) {
+  if (hopping && !own) hopping.skipTransition();
   bar();
   P = cur?.p || null; say(P ? cur.err : ""); $("acts").hidden = false; $("close").hidden = !cur; $("reload").hidden = !desktop?.fs; $("inst").hidden = !canInstall;
   $("name").textContent = cur ? label(cur) : "전체 프로젝트"; $("head").hidden = !P;
@@ -590,7 +670,7 @@ function refresh(o) {
       if (p.mark && p.mark.split(",").some(m => parseFloat(m) >= t0 - 100)) { p.mark = ""; setTimeout(poll, 700, o !== cur); } // 읽는 동안 바뀐 파일이 있으면 곧 다시 읽는다. 카드와 STATUS는 잇달아 바뀐다
       o.p = p; o.err = ""; o.name = p.name; } catch (e) { o.err = why(e); } } while (o.arc !== arc);
     o.job = null; if (projs.get(o.root) !== o) return; // 읽는 동안 탭을 닫음
-    save(); strip(); if (!cur || cur === o) draw();
+    save(); strip(); if (cur === o) show(); else if (!cur) draw();
   })();
 }
 function select(root) {
@@ -722,7 +802,7 @@ async function plan(t, what) { // 계획 창의 단추. 입력칸이 비어 있�
   } finally { t.hand = false; }
 }
 const asked1 = t => { const ls = t.split("\n").map(plain).filter(Boolean), last = ls.at(-1) || ""; return /[?？]["'”’)]*\s/.test(last) ? last : ls.slice(-3).filter(x => /[?？]["'”’)]*$/.test(x)).pop() || ""; }; // 질문이 든 줄. 마지막 줄은 질문 뒤에 한마디가 붙어도 된다
-const plain = t => t.replace(/[*`_#]/g, "").trim();
+const plain = t => t.replace(/\[([^\]]+)\]\([^)\s]*\)?/g, "$1").replace(/[*`_#]/g, "").trim();
 const ADV = {revise: "문서 개정하기", decide: "결정 기록하기", plan: "계획하기", verify: "검증하기", restructure: "구조 점검하기", "phase-end": "단계 정리하기", prd: "기획하기", "tech-stack": "기술 스택 정하기", spec: "설계하기", next: "다음 작업 하기"};
 function advised(text) { // 답의 끝부분에서 권한 다음 명령. 뒤에 붙은 말은 작업·묶음 번호와 "고칠 문서"만 받는다
   const tail = String(text || "").replace(/```[\s\S]*?```/g, "").trim().split(/\n\s*\n/).slice(-3).join("\n"), m = new Map();
@@ -816,13 +896,34 @@ async function step(o) { // 0.3초마다: 상태를 살피고, 보낼 말이 있
 }
 setInterval(() => { for (const o of projs.values()) step(o); }, 300);
 
+/* 작업 현황 카드에 보일 자취: 기록에 늘어난 줄만 읽어 최근 한 일과 코드 리뷰의 시작·끝을 모은다 */
+const korean = /[가-힣]/;
+function trail(o, f, ls) {
+  let r = o.tr; const end = ls.length - 1; if (r?.f !== f || r.n > end) r = o.tr = {f, n: 0, l: [], rev: []}; // 마지막 줄은 아직 쓰는 중일 수 있다
+  for (let i = r.n; i < end; i++) {
+    const s = ls[i], v = r.rev.at(-1), open = v && !v.done && (s.includes(v.id) || v.agent && s.includes(`<task-id>${v.agent}<`)), call = s.includes("code-reviewer"); if (i < end - 600 && !open && !call) continue;
+    let d; try { d = JSON.parse(s); } catch { continue; } const at = Date.parse(d.timestamp) || 0, c = d.message?.content; if (d.isSidechain) continue;
+    if (open && d.type !== "assistant") { if (Array.isArray(c) && c.some(b => b.type === "tool_result" && b.tool_use_id === v.id)) { if (d.toolUseResult?.status === "async_launched") v.agent = d.toolUseResult.agentId; else v.done = at; } else if (v.agent && s.includes(`<task-id>${v.agent}<`)) v.done = at || v.at; }
+    if (d.type !== "assistant" || !Array.isArray(c)) continue;
+    for (const b of c) {
+      if (b.type === "tool_use" && /code-reviewer$/.test(b.input?.subagent_type || "")) r.rev.push({id: b.id, at, done: 0});
+      const t = b.type === "text" ? plain((b.text.trim().split("\n")[0].match(/^.*?[.!?](?=\s|$)/) || [b.text.trim().split("\n")[0]])[0]) : b.type === "tool_use" ? b.input?.description || (/^(Edit|Write|MultiEdit)$/.test(b.name) && b.input?.file_path ? b.input.file_path.split(/[\\/]/).pop() + " 고침" : "") : "";
+      if (t && t.length > 1) r.l.push({at, t: t.length > 110 ? t.slice(0, 110) + "…" : t, ko: b.type === "text" && korean.test(t)}); }
+  }
+  r.n = end; if (r.l.length > 80) r.l = r.l.slice(-80); if (r.rev.length > 20) r.rev = r.rev.slice(-20);
+}
+function lately(l, since, now = "") { // 최근 한 일 셋. 한국어로 남긴 설명을 먼저 쓰고, 그 앞뒤가 빈 곳만 명령의 설명으로 채운다
+  const on = l.filter(x => x.at >= since && !now.startsWith(x.t.replace(/…$/, "").slice(0, 60))), ko = on.filter(x => x.ko), out = [];
+  for (const x of on.reverse()) { if (out.length === 3) break; if (out.some(y => y.t === x.t) || !x.ko && (ko.some(k => Math.abs(k.at - x.at) < 180000) || out.length && out.at(-1).at - x.at < 20000)) continue; out.push(x); }
+  return out;
+}
 /* Claude의 마지막 답: 세션 기록에서 읽는다. 형식이 바뀌어 읽지 못하면 보이지 않을 뿐이고 터미널은 그대로 쓸 수 있다 */
 const asks = t => !!asked1(t); // 끝에서 글로 묻고 멈췄는가
 async function reply(o) {
   if (!desktop?.fs || !o.d.live || !logNames(o).length || o.reading || Date.now() < (o.rest || 0)) return; o.reading = true; const t0 = Date.now();
   try {
     const f = await logFile(o), m = (await desktop.fs.stat(f)).mtimeMs; if (o.ans?.f === f && o.ans.m === m) return;
-    let text = "", asked = "", act = "", actAt = 0, askAt = 0, cmd = "", cmdAt = 0, back = null, said = 0; const over = new Set(); const ls = (await desktop.fs.readFile(f, "utf8")).split("\n");
+    let text = "", asked = "", act = "", actAt = 0, askAt = 0, cmd = "", cmdAt = 0, back = null, said = 0; const over = new Set(); const ls = (await desktop.fs.readFile(f, "utf8")).split("\n"); try { trail(o, f, ls); } catch { }
     for (let i = ls.length - 1; i >= 0; i--) {
       if (ls[i].includes("<task-id>")) for (const x of ls[i].matchAll(/<task-id>([\w-]+)</g)) over.add(x[1]);
       if (ls[i].includes("Successfully stopped task")) for (const x of ls[i].matchAll(/"task_id":\s*"([\w-]+)"/g)) over.add(x[1]);
@@ -836,7 +937,7 @@ async function reply(o) {
       if (me && d.type === "user" && (typeof c === "string" ? !c.startsWith("<local-command") : Array.isArray(c) && c.some(b => b.type === "text"))) said = at;
       if (sl && d.type === "user" && typeof c === "string") { const x = c.match(/<command-name>(\/docket:[\w-]+)/); if (x) { cmd = `${x[1]} ${c.match(/<command-args>([^<]*)/)?.[1] || ""}`.trim(); cmdAt = at; } }
       if (stop) continue;
-      if (d.type === "assistant" && Array.isArray(c)) { const u = c.filter(b => b.type === "tool_use").pop(); if (u && !act) actAt = at, act = u.input?.description || u.input?.file_path?.split(/[\\/]/).pop() || u.name; const x = c.filter(b => b.type === "text").map(b => b.text).join("\n\n").trim(); if (x) { text = x; askAt = at; actAt ||= at; act ||= x.split("\n")[0].replace(/[*`#]/g, "").slice(0, 90); } }
+      if (d.type === "assistant" && Array.isArray(c)) { const u = c.filter(b => b.type === "tool_use").pop(); if (u && !act) actAt = at, act = u.input?.description || u.input?.file_path?.split(/[\\/]/).pop() || u.name; const x = c.filter(b => b.type === "text").map(b => b.text).join("\n\n").trim(); if (x) { text = x; askAt = at; actAt ||= at; act ||= plain(x.split("\n")[0]).slice(0, 90); } }
       else if (d.type === "user" && (typeof c === "string" ? !c.startsWith("<local-command") : Array.isArray(c) && c.some(b => b.type === "text"))) asked = "아직 답이 없습니다.";
     }
     const wait = asks(text); o.ans = {f, m, text: text || asked, wait, askAt, act, actAt, cmd, cmdAt, back, said}; if (wait) o.show = true; strip(); ring(o);
@@ -942,6 +1043,7 @@ function fill(text) { const l = $("line"); l.focus(); l.select(); if (!document.
 async function stopTerm(o) { const t = o.t; if (t?.live) { t.live = false; t.ask = null; t.work = false; t.q = ""; t.note = "멈췄습니다. 대화는 이어서 열 수 있습니다."; await t.p.kill().catch(() => {}); strip(); } }
 function sure(b, live, text) { if (!live || b.dataset.sure) return true; const was = b.textContent; b.dataset.sure = 1; b.textContent = text; setTimeout(() => { if (b.isConnected) { delete b.dataset.sure; b.textContent = was; } }, 4000); return false; }
 const seen = new ResizeObserver(() => { document.body.style.setProperty("--bh", $("cmd").offsetHeight + "px"); if (cur?.t && !$("term").classList.contains("off")) refit(cur.t); }); seen.observe($("term")); seen.observe($("cmd"));
+addEventListener("toggle", e => { const d = e.target.dataset?.crit; if (d && cur) { if (e.target.open) cur.ui.crit = d; else if (cur.ui.crit === d) cur.ui.crit = ""; } }, true);
 addEventListener("input", e => { if (e.target.id === "idea" && cur) cur.ui.idea = e.target.value; });
 $("line").oninput = () => { if (cur) { cur.ui.line = $("line").value; if (able()) status(); } };
 $("ask").oninput = e => { if (e.target.id === "qtx") cur.t.draft = {id: cur.t.sheet, v: e.target.value}; };

@@ -9,7 +9,7 @@ Docket is a Claude Code plugin. Say "I want to start a new project" and it inter
 
 > **Language:** Docket's skills, documents and screens are in Korean. This page keeps the Korean labels you will see on screen and in files, with their meaning in English.
 
-> **Status: 0.8.3, in personal use.** It has 17 skills, 3 agents, 3 hooks and a desktop app, Docket Board. It is used on Windows. It is built to run on macOS too, but **has not yet been tried on a real Mac**. The design and build order are in [`docs/docket/plan.md`](../../docs/docket/plan.md) (Korean).
+> **Status: 0.9.0, in personal use.** It has 17 skills, 3 agents, 3 hooks and a desktop app, Docket Board. It is used on Windows. It is built to run on macOS too, but **has not yet been tried on a real Mac**. The design and build order are in [`docs/docket/plan.md`](../../docs/docket/plan.md) (Korean).
 
 ## Requirements
 
@@ -211,7 +211,12 @@ Updating the plugin does not change a board you already made. After updating the
 
 - The phase list is on the left of the board and list tabs, grouped into in progress, waiting, on hold, backlog and done. Choose a phase to see its cards, or its goal and done criteria if it has no cards yet. In a narrow window it moves above the cards. If there is no list, a `단계 목록 맞추기` (build the phase list) button appears.
 - The screen changes within seconds when documents change.
-- A finished task does not move to done until it is committed. It stays in the in-progress column marked `커밋만 남음` (only the commit is left), and verified tasks stay there in their batch card.
+- The task in progress becomes a large **work status card**. While nothing is in progress, that column stays narrow.
+  - It shows the start time and elapsed time, the step it is at (`읽기` read, `구현` implement, `리뷰` review, `마무리` finish, `커밋` commit), what Claude is doing now, its last few actions, the number of files changed since the last commit, the done criteria, and what comes next.
+  - Steps move only on clear signs: a changed file, the code review starting and ending, and the card waiting for its commit. There is no percentage or time estimate.
+  - Everything is read from the documents, the Claude Code transcript and Git, so it uses no tokens. A narrow window shows only the steps and the current action.
+- When a card changes state, it moves to its new column in a short animation. It does not animate if your system is set to reduce motion.
+- A finished task does not move to done until it is committed. It stays in the in-progress column at the `커밋` step with a `커밋하기` (commit) button, and verified tasks stay there in their batch card.
 - Document revision (pink), structure review (purple) and batch verification (orange) appear as **special cards** with an icon. They are not tasks, so they do not count toward totals or progress.
   - When due, revision and structure review appear at the top of the waiting column, and batch verification in the awaiting-verification column.
   - Once started, the card moves to the in-progress column. `응답 대기 중` is added while Claude waits for your answer. A batch card takes its task cards along.
@@ -272,7 +277,7 @@ The exact terms are in [LICENSE](LICENSE).
 
 "새 프로젝트를 시작할 거야"라고 하면 인터뷰로 개요를 잡고, 기획·기술 스택·설계·개발 계획 문서를 차례로 만든 뒤, 작업 하나씩 개발하는 흐름을 이끄는 Claude Code 플러그인이다. 개발하면서 문서는 리비전을 올려 가며 고치고, 결정과 경과는 모두 저장소의 `docs/`에 남는다.
 
-> **상태: 0.8.3, 개인 사용 중.** 스킬 17개, 에이전트 3개, 훅 3개와 데스크톱 앱인 Docket 보드가 있다. Windows에서 쓰고 있으며, 맥에서도 동작하도록 만들었지만 **맥에서는 아직 실제로 확인하지 않았다**. 만드는 순서와 설계는 저장소의 [`docs/docket/plan.md`](../../docs/docket/plan.md)에 있다.
+> **상태: 0.9.0, 개인 사용 중.** 스킬 17개, 에이전트 3개, 훅 3개와 데스크톱 앱인 Docket 보드가 있다. Windows에서 쓰고 있으며, 맥에서도 동작하도록 만들었지만 **맥에서는 아직 실제로 확인하지 않았다**. 만드는 순서와 설계는 저장소의 [`docs/docket/plan.md`](../../docs/docket/plan.md)에 있다.
 
 ## 필요한 것
 
@@ -470,7 +475,12 @@ Claude Code를 다시 시작하거나 `/reload-plugins`를 실행하면 `/docket
 
 - 보드와 목록의 왼쪽에 단계 목록이 진행 중, 대기, 보류, 백로그, 완료로 나뉘어 나온다. 고르면 그 단계의 카드가 나오고, 아직 카드가 없는 단계는 목표와 완료 기준이 나온다. 창이 좁으면 카드 위로 올라간다. `docs/plan/roadmap.md`와 `backlog.md`를 읽으므로, 목록이 없으면 `단계 목록 맞추기` 버튼이 나온다.
 - 문서가 바뀌면 몇 초 안에 화면도 바뀐다.
-- 끝낸 작업은 커밋할 때까지 `완료`로 가지 않는다. 일반 작업은 `진행` 열에 `커밋만 남음`으로, 검증한 작업은 `진행` 열의 묶음 카드에 남는다.
+- 진행 중인 작업은 큰 **작업 현황 카드**로 나온다. 하는 일이 없으면 `진행` 열은 좁게 남는다.
+  - 시작 시각과 지난 시간, 지금 단계(`읽기`, `구현`, `리뷰`, `마무리`, `커밋`), 지금 하는 일과 최근 한 일, 마지막 커밋 뒤 바뀐 파일 수, 완료 기준, 끝나면 할 일을 보여 준다.
+  - 단계는 파일이 바뀜, 코드 리뷰의 시작과 끝, 커밋을 기다리는 카드처럼 확실한 신호로만 넘어간다. 진행률(%)이나 남은 시간은 보이지 않는다.
+  - 문서, Claude Code의 대화 기록, Git에서 읽으므로 토큰을 쓰지 않는다. 좁은 창에서는 단계와 지금 하는 일만 보인다.
+- 카드의 상태가 바뀌면 다른 열로 옮겨 가는 모습이 짧게 보인다. 컴퓨터 설정에서 움직임을 줄였으면 바로 바뀐다.
+- 끝낸 작업은 커밋할 때까지 `완료`로 가지 않는다. 일반 작업은 `진행` 열에서 `커밋` 단계로 `커밋하기` 버튼과 함께, 검증한 작업은 `진행` 열의 묶음 카드에 남는다.
 - 문서 개정(분홍), 구조 점검(보라), 묶음 검증(주황)은 아이콘이 붙은 **특수 카드**로 나온다. 작업이 아니므로 개수와 진행률에는 넣지 않는다.
   - 할 때가 되면 문서 개정과 구조 점검은 `대기` 열 맨 위에, 묶음 검증은 `검증대기` 열에 나온다.
   - 시작하면 `진행` 열로 옮겨진다. Claude가 답을 기다리면 `응답 대기 중`이 붙는다. 묶음 검증은 검증하는 작업 카드를 품고 함께 옮겨진다.

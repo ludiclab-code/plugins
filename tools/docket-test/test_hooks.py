@@ -106,6 +106,35 @@ class BoardNext(unittest.TestCase):
         self.assertEqual(json.loads(r.stdout.decode("utf-8")), [c[2] for c in self.CASES])
 
 
+class BoardSteps(unittest.TestCase):
+    """작업 현황 카드의 단계와 최근 한 일. 대화 기록의 확실한 신호로만 넘어간다."""
+
+    def test_steps(self):
+        with open(os.path.join(HERE, "..", "..", "plugins", "docket", "board", "index.html"), encoding="utf-8") as f:
+            page = f.read()
+
+        def cut(a, b):
+            i = page.index(a)
+            return page[i:page.index(b, i)] + "\n"
+        code = cut("const field =", "const kind =") + cut("const plain =", "\n") + cut("const korean =", "/* Claude의 마지막 답")
+        code += cut("const STEP =", "const span =") + """
+            const T = Date.parse("2026-12-24T10:00:00"), at = m => new Date(T + m * 60000).toISOString(), l = [], o = {}, out = [];
+            const say = (m, b) => l.push(JSON.stringify({type: "assistant", timestamp: at(m), message: {content: [b]}}));
+            const back = (m, content, toolUseResult) => l.push(JSON.stringify({type: "user", timestamp: at(m), message: {content}, toolUseResult}));
+            const agent = (m, id) => say(m, {type: "tool_use", id, name: "Agent", input: {subagent_type: "docket:code-reviewer"}});
+            const c = {id: "T-001", fields: [["시작", "2026-12-24 10:00"]]}, see = () => { trail(o, "f", [...l, ""]); const s = stepOf(o, c); out.push(STEP[s.n] + (s.seen ? "+" : "")); };
+            agent(-30, "old"); back(-29, [{type: "tool_result", tool_use_id: "old"}], {status: "completed"}); see();  // 앞 작업의 리뷰는 세지 않는다
+            o.diff = {id: "T-001", work: false}; see(); o.diff.work = true; see();
+            say(1, {type: "tool_use", id: "t1", name: "Bash", input: {description: "Run tests"}}); say(5, {type: "text", text: "[시험](a.md)이 통과했습니다. 다음은 리뷰입니다."});
+            agent(6, "rv"); back(6, [{type: "tool_result", tool_use_id: "rv"}], {status: "async_launched", agentId: "ag"}); see();
+            back(9, "<task-notification><task-id>ag</task-id>"); see(); c.commit = "완료"; see();
+            console.log(JSON.stringify([out, lately(o.tr.l, T).map(x => x.t), lately(o.tr.l, T, "시험이 통과했습니다. 다음은 리뷰입니다.").map(x => x.t)]));"""
+        r = subprocess.run(["node", "-"], input=code.encode("utf-8"), capture_output=True, timeout=30)
+        self.assertEqual(r.returncode, 0, r.stderr.decode("utf-8", "replace"))
+        self.assertEqual(json.loads(r.stdout.decode("utf-8")), [
+            ["읽기", "읽기", "구현", "리뷰+", "마무리+", "커밋+"], ["시험이 통과했습니다.", "Run tests"], ["Run tests"]])
+
+
 class NotDocket(Base):
     def test_all_hooks_silent(self):
         for name, data in [("session-start", {}),
