@@ -9,7 +9,7 @@
 카드 파일이 한 장씩 맞는지, 목록과 카드의 상태가 같은지, 단계 파일 안에 남은 옛 카드 본문,
 단계 목록(roadmap.md가 있는지, 단계 파일마다 줄이 있는지, 상태 값),
 묶음 검증 줄 `- 묶음 B1 (T-012, T-013): <느린 검증> — 대기`의 형식·카드·위치·상태).
-종료 코드 0 = 문제 없음, 1 = 문제 있음, 2 = Docket 저장소가 아님. 표준 라이브러리만 쓴다.
+종료 코드 0 = 문제 없음, 1 = 문제 있음(.docket.json의 잘못된 값 포함), 2 = Docket 저장소가 아님. 표준 라이브러리만 쓴다.
 """
 import fnmatch
 import os
@@ -18,7 +18,7 @@ import sys
 from collections import defaultdict
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from docket_paths import load_marker, Layout, marker_path  # noqa: E402
+from docket_paths import load_marker, Layout, marker_path, report_problems  # noqa: E402
 
 DOC_STATES = {"초안", "검토됨", "확정"}
 ADR_STATES = {"제안", "채택"}
@@ -68,8 +68,7 @@ class Check:
         self.problems = defaultdict(list)
         self.marker = load_marker(root)
         self.lay = Layout(self.marker)
-        limits = self.marker.get("limits") or {}
-        self.doc_lines = int(limits.get("docLines", 300))
+        self.doc_lines = self.lay.doc_lines
         self.docs = {}
         for dp, _, fns in os.walk(os.path.join(root, "docs")):
             for fn in fns:
@@ -396,6 +395,8 @@ def main(argv):
     if not marker_path(root):
         print(f"Docket 저장소가 아닙니다 (docs/.docket.json 없음): {root}")
         return 2
+    if report_problems(root, "Docket precheck"):
+        return 1
     return Check(root).run()
 
 

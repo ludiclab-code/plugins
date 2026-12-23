@@ -14,7 +14,7 @@ import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from docket_paths import load_marker, Layout, marker_path  # noqa: E402
+from docket_paths import load_marker, Layout, marker_path, report_problems  # noqa: E402
 
 KINDS = ("문서 개정", "구조 점검", "묶음 검증")
 KIND_RE = re.compile(r"^(" + "|".join(KINDS) + r")(?:\s*\(([^)]*)\))?$")
@@ -56,6 +56,8 @@ def main(argv):
     if not marker_path(root):
         print("Docket job: Docket 저장소가 아닙니다 (docs/.docket.json 없음).", file=sys.stderr)
         return 2
+    if report_problems(root, "Docket job"):
+        return 1
     rel = Layout(load_marker(root)).paths["status"]
     path = os.path.join(root, rel)
     if not os.path.isfile(path):

@@ -16,6 +16,7 @@ import fnmatch
 import json
 import os
 import re
+import sys
 
 DEFAULTS = {
     "overview": "docs/overview.md",
@@ -48,16 +49,43 @@ def marker_path(root):
     return None
 
 
-def load_marker(root):
+def _read_marker(root):
+    """(표시 파일의 값, 읽을 수 없는 이유 또는 None)."""
     path = marker_path(root)
     if not path:
-        return {}
+        return {}, None
     try:
-        with open(path, encoding="utf-8") as f:
+        with open(path, encoding="utf-8-sig") as f:
             data = json.load(f)
-        return data if isinstance(data, dict) else {}
-    except (OSError, ValueError):
-        return {}
+    except (OSError, ValueError) as e:
+        return {}, f"파일 전체: JSON으로 읽을 수 없음 ({e})"
+    if not isinstance(data, dict):
+        return {}, "파일 전체: { }로 묶인 객체가 아님"
+    return data, None
+
+
+def load_marker(root):
+    return _read_marker(root)[0]
+
+
+def marker_problems(root):
+    """표시 파일의 잘못된 값: (명령이 멈춰야 하는 것, 기본값으로 읽고 알리기만 할 것). 각각 ["taskPattern: 이유", ...]."""
+    data, broken = _read_marker(root)
+    lay = Layout(data)
+    return ([broken] if broken else []) + lay.problems, lay.notes
+
+
+def report_problems(root, name):
+    """잘못된 값을 stderr에 알린다. 문서 위치나 작업 ID를 알 수 없으면 True: 명령은 엉뚱한 곳에 쓰지 않도록 멈춘다."""
+    probs, notes = marker_problems(root)
+    rel = "docs/" + os.path.basename(marker_path(root) or MARKERS[0])
+    for title, items in ((f"{rel}에 잘못된 값이 있어 멈췄습니다. 아무것도 바꾸지 않았습니다.", probs),
+                         (f"{rel}의 잘못된 값은 기본값으로 읽었습니다.", notes)):
+        if items:
+            print(f"{name}: {title}", file=sys.stderr)
+            for x in items:
+                print("- " + x, file=sys.stderr)
+    return bool(probs)
 
 
 def _norm(p):
@@ -76,8 +104,30 @@ def _as_list(v):
 
 
 class Layout:
+    """표시 파일의 값과 기본값을 합친 것. 잘못된 값은 기본값으로 두고 problems(명령이 멈출 것)나 notes(알리기만 할 것)에 적는다."""
+
     def __init__(self, marker):
+        self.problems, self.notes = [], []
         paths = marker.get("paths") or {}
+        if not isinstance(paths, dict):
+            self.problems.append("paths: { }로 묶인 객체가 아님")
+            paths = {}
+        for k, v in paths.items():
+            if v is None or isinstance(v, str):
+                continue
+            if k in DEFAULTS:
+                self.notes.append(f"paths.{k}: 글자가 아님")
+            elif k in ("phases", "records") and not (isinstance(v, list) and all(isinstance(x, str) for x in v)):
+                self.notes.append(f"paths.{k}: 글자 목록이 아님")
+        self.limits = marker.get("limits") or {}
+        if not isinstance(self.limits, dict):
+            self.notes.append("limits: { }로 묶인 객체가 아님")
+            self.limits = {}
+        try:
+            self.doc_lines = int(self.limits.get("docLines", 300))
+        except (TypeError, ValueError, OverflowError):
+            self.notes.append("limits.docLines: 숫자가 아님")
+            self.doc_lines = 300
         self.paths = {}
         for k, d in DEFAULTS.items():
             v = paths.get(k)
@@ -87,11 +137,32 @@ class Layout:
         self.phases = [_norm(g) for g in _as_list(paths.get("phases"))] or [plan + "phase-*.md"]
         self.records = [_norm(r) for r in _as_list(paths.get("records"))]
         prefix = marker.get("taskPrefix") or "T-"
+        if not isinstance(prefix, str):
+            self.problems.append("taskPrefix: 글자가 아님")
+            prefix = "T-"
         pattern = marker.get("taskPattern")
+        default = re.escape(prefix) + r"\d{3,}[a-z]?"
+        if pattern and not isinstance(pattern, str):
+            self.problems.append("taskPattern: 글자가 아님")
         if not (isinstance(pattern, str) and pattern.strip()):
-            pattern = re.escape(prefix) + r"\d{3,}[a-z]?"
+            pattern = default
+        try:
+            self.task_re = self._task_re(pattern)
+        except (re.error, OverflowError) as e:
+            self.problems.append(f"taskPattern: 쓸 수 없는 정규식 '{pattern}' ({e})")
+            pattern = default
+            self.task_re = self._task_re(pattern)
         self.task_pattern = pattern
-        self.task_re = re.compile(r"(?<![A-Za-z0-9-])(?:" + pattern + r")(?![A-Za-z0-9])")
+
+    @staticmethod
+    def _task_re(pattern):
+        # 다른 정규식 안에 끼워 쓰므로 앞의 플래그와 번호가 매겨지는 묶음은 쓸 수 없다
+        if re.match(r"\(\?[a-zA-Z]+\)", pattern):
+            raise re.error("(?i) 같은 플래그는 쓸 수 없음")
+        rx = re.compile(r"(?<![A-Za-z0-9-])(?:" + pattern + r")(?![A-Za-z0-9])")
+        if rx.groups:
+            raise re.error("묶음은 ( ) 대신 (?: )로 적을 것")
+        return rx
 
     def dir_of(self, key):
         p = self.paths[key]

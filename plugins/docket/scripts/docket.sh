@@ -47,7 +47,7 @@ if [ -z "$py" ]; then
   case "$mode" in
     hook)
       # 세션 시작 때만 한 줄 알리고, 나머지 훅은 조용히 넘어간다.
-      [ "$1" = session-start ] && echo "Docket: Python 3을 찾지 못해 Docket 훅이 동작하지 않습니다. 현황은 docs/STATUS.md를 직접 읽으세요."
+      [ "$1" = session-start ] && echo "Docket: Python 3을 찾지 못해 Docket 훅이 동작하지 않습니다. 현황은 STATUS.md를 직접 읽으세요 (위치는 docs/.docket.json의 paths.status, 없으면 docs/STATUS.md)."
       exit 0 ;;
     *)
       echo "Docket: Python 3을 찾지 못했습니다 (python3, python, py -3)." >&2

@@ -17,7 +17,7 @@ import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from docket_paths import load_marker, Layout, marker_path  # noqa: E402
+from docket_paths import load_marker, Layout, marker_path, report_problems  # noqa: E402
 
 NEW_PLAN = "docs/plan/"
 PLAN_FILES = {"roadmap.md", "debt.md", "backlog.md"}
@@ -263,6 +263,8 @@ def main(argv):
     if not marker_path(root):
         print(f"Docket 저장소가 아닙니다 (docs/.docket.json 없음): {root}")
         return 2
+    if report_problems(root, "Docket relocate"):
+        return 1
     return Move(root).run("--apply" in argv)
 
 

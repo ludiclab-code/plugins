@@ -15,7 +15,7 @@
   묶음 줄        `- 묶음 B1 (T-012, T-013): <느린 검증> — 대기`: 묶음의 카드가 모두 완료이면 완료,
                  아니면 대기 (conventions §6 묶음 검증).
 진행으로 바꿀 때 STATUS `## 고칠 문서`에 `<ID> 전에`인 줄이 있으면 아무것도 고치지 않고 멈춘다 (conventions §9).
-종료 코드 0 = 고침, 3 = 문서를 먼저 고쳐야 함, 1 = 고칠 수 없음 (카드를 못 찾음 등), 2 = Docket 저장소가 아님 또는 사용법 오류.
+종료 코드 0 = 고침, 3 = 문서를 먼저 고쳐야 함, 1 = 고칠 수 없음 (카드를 못 찾음, .docket.json의 잘못된 값 등), 2 = Docket 저장소가 아님 또는 사용법 오류.
 표준 라이브러리만 쓴다.
 """
 import glob
@@ -25,7 +25,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from docket_job import join_run, split_run  # noqa: E402
-from docket_paths import load_marker, Layout, marker_path, must_revise  # noqa: E402
+from docket_paths import load_marker, Layout, marker_path, must_revise, report_problems  # noqa: E402
 from docket_time import stamp_card  # noqa: E402
 
 STATES = ("대기", "진행", "검증대기", "완료", "막힘")
@@ -223,6 +223,8 @@ def main(argv):
     if not marker_path(root):
         print("Docket card: Docket 저장소가 아닙니다 (docs/.docket.json 없음).", file=sys.stderr)
         return 2
+    if report_problems(root, "Docket card"):
+        return 1
     lay = Layout(load_marker(root))
     if not re.fullmatch(lay.task_pattern, tid):
         print(f"Docket card: '{tid}'는 이 저장소의 작업 ID 형식이 아닙니다.", file=sys.stderr)
@@ -287,7 +289,7 @@ def main(argv):
             notes.append(f"묶음 {bid}의 카드({', '.join(ids)})가 모두 커밋됨 → /docket:verify {bid}")
 
     waiting = pending(root, lay, phases)
-    limit = (load_marker(root).get("limits") or {}).get("pendingVerify", 5)
+    limit = lay.limits.get("pendingVerify", 5)
     if state == "검증대기" and isinstance(limit, int) and len(waiting) >= limit:
         notes.append(f"검증대기 카드가 {len(waiting)}개 (기준 {limit}) → 다음 작업 전에 /docket:verify")
     if os.path.isfile(spath):

@@ -13,7 +13,7 @@ import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from docket_paths import Layout, load_marker, marker_path  # noqa: E402
+from docket_paths import Layout, load_marker, marker_path, marker_problems  # noqa: E402
 
 STATUS_MAX_LINES = 120
 
@@ -45,12 +45,15 @@ def out(text):
 def session_start(data):
     root = project_root(data)
     status = Layout(load_marker(root)).paths["status"]
+    stops, notes = marker_problems(root)
+    bad = (f"표시 파일(docs/{os.path.basename(marker_path(root) or '.docket.json')})의 잘못된 값을 기본값으로 읽었다"
+           + (" (고치기 전에는 docket.sh 명령이 멈춘다)" if stops else "") + ": " + "; ".join(stops + notes) + "\n") if stops or notes else ""
     path = os.path.join(root, *status.split("/"))
     try:
         with open(path, encoding="utf-8") as f:
             lines = f.read().splitlines()
     except OSError:
-        out(f"Docket 프로젝트입니다 (docs/.docket.json). {status}가 없습니다. `/docket:status`로 확인하세요.\n")
+        out(f"Docket 프로젝트입니다 (docs/.docket.json). {status}가 없습니다. `/docket:status`로 확인하세요.\n{bad}")
         return 0
     cut = len(lines) > STATUS_MAX_LINES
     old = os.path.basename(marker_path(root) or "") == ".ld.json"
@@ -62,7 +65,7 @@ def session_start(data):
         f"Docket 프로젝트입니다 (docs/.docket.json). 지금 상태({status}, 1층 읽기):\n\n"
         f"{body}{note}\n\n"
         "작업은 `/docket:next`, 현황 점검은 `/docket:status`. 문서 규칙은 Docket 플러그인의 reference/conventions.md.\n"
-        f"{legacy}"
+        f"{legacy}{bad}"
     )
     return 0
 

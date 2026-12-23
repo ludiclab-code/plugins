@@ -188,6 +188,67 @@ class SessionStart(Base):
         self.assertIn("T-002", out)
 
 
+class BadMarker(Base):
+    """.docket.json의 값이 잘못되어도 훅은 기본값으로 동작하고, 명령은 어느 값인지 알리고 멈춘다."""
+    STOP = (({"taskPattern": "T-(\\d+"}, "taskPattern"), ({"taskPattern": "(?i)T-\\d+"}, "taskPattern"),
+            ({"taskPattern": "(T|P)-\\d+"}, "taskPattern"), ({"paths": ["docs/STATUS.md"]}, "paths"),
+            ({"taskPrefix": 7}, "taskPrefix"), ("{ 깨짐", "JSON"))
+    NOTE = {"paths": {"ui": 3, "phases": {}}, "limits": {"docLines": "많이"}}, ("paths.ui", "paths.phases", "limits.docLines")
+
+    def put(self, value):
+        self.path = os.path.join(self.proj, "docs", ".docket.json")
+        with open(self.path, "w", encoding="utf-8") as f:
+            f.write(value if isinstance(value, str) else json.dumps(value, ensure_ascii=False))
+
+    def test_hooks_keep_working(self):
+        for value, names in [(v, (n,)) for v, n in self.STOP] + [self.NOTE]:
+            with self.subTest(names=names):
+                self.put(value)
+                code, out, err = self.hook("session-start", {}, self.proj)
+                self.assertEqual((code, err), (0, ""))
+                for text in ("T-002 할 일 추가", *names):
+                    self.assertIn(text, out)
+        self.put(self.STOP[1][0])
+        code, _, err = self.hook("doc-missing", {"tool_input": {"command": "git commit -m 'T-002: x'"}}, self.proj)
+        self.assertEqual((code, err), (0, ""))
+
+    def test_commands_name_the_value(self):
+        # 네 명령이 같은 검사(report_problems)를 쓰므로 값은 card로 모두 보고, 나머지는 값 하나로 본다
+        card_args = ["card", "T-002", "진행", "--root", self.proj]
+        others = (["precheck", self.proj], ["job", "구조점검", "시작", "--root", self.proj], ["relocate", self.proj, "--apply"])
+        for value, name, args in [(v, n, card_args) for v, n in self.STOP] + [(*self.STOP[-1], a) for a in others]:
+            with self.subTest(value=value, command=args[0]):
+                self.put(value)
+                with open(self.path, encoding="utf-8") as f:
+                    before = f.read()
+                code, _, err = run(args)
+                self.assertEqual(code, 1, err)
+                self.assertIn(name, err)
+                self.assertNotIn("Traceback", err)
+                with open(self.path, encoding="utf-8") as f:
+                    self.assertEqual(before, f.read())
+
+    def test_harmless_values_do_not_stop(self):
+        """전부터 기본값으로 읽던 값은 알리기만 한다."""
+        value, names = self.NOTE
+        self.put(value)
+        write(self.proj, {"docs/STATUS.md": "# 현황\n\n- 진행 중: 없음\n"})
+        code, _, err = run(["job", "구조점검", "시작", "--root", self.proj])
+        self.assertEqual(code, 0, err)
+        for n in names:
+            self.assertIn(n, err)
+        out, err = run(["precheck", self.proj])[1:]
+        self.assertIn("문서 사전 점검", out)
+        self.assertNotIn("Traceback", err)
+
+    def test_bom_is_fine(self):
+        with open(os.path.join(self.proj, "docs", ".docket.json"), "w", encoding="utf-8-sig") as f:
+            json.dump({"paths": {"status": "docs/now.md"}}, f)
+        write(self.proj, {"docs/now.md": "# 현황\n\n- 진행 중: 없음\n"})
+        self.assertIn("docs/now.md, 1층 읽기", self.hook("session-start", {}, self.proj)[1])
+        self.assertEqual(run(["job", "구조점검", "시작", "--root", self.proj])[0], 0)
+
+
 class GuardSecrets(Base):
     def check(self, path):
         return self.hook("guard-secrets", {"tool_name": "Write", "tool_input": {"file_path": path}}, self.proj)
@@ -278,6 +339,7 @@ class Launcher(Base):
         code, out, _ = run(["hook", "session-start"], {}, env)
         self.assertEqual(code, 0)
         self.assertIn("Python 3을 찾지 못해", out)
+        self.assertIn("paths.status", out)
         code, out, err = run(["hook", "guard-secrets"], {"tool_input": {"file_path": ".env"}}, env)
         self.assertEqual((code, out), (0, ""))
         code, _, err = run(["precheck", self.proj], {}, env)
