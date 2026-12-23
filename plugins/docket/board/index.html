@@ -93,6 +93,7 @@ input[type=checkbox]{min-height:0;width:18px;height:18px;accent-color:var(--run)
 #more{width:100%}
 .todo{background:var(--c);color:var(--on);border-radius:9px;padding:12px;margin-bottom:10px;box-shadow:0 2px 8px color-mix(in srgb,var(--c) 45%,transparent)}
 .todo b{font-size:16px}.todo p{font-size:14px;margin:2px 0 10px}.todo .go{width:100%;background:var(--on);color:var(--c);border:0;font-weight:700;padding:4px 10px}.todo code{background:#0003}.todo .card{color:var(--ink)}.todo .in{margin-top:10px}.todo details{margin-top:8px;font-size:14px}.todo summary{cursor:pointer;font-weight:600;min-height:28px}.todo details ul{margin:4px 0 0;padding-inline-start:18px}.todo details li{margin-bottom:6px;overflow-wrap:anywhere}.todo details :is(a,button,code){color:inherit;background:none}.todo .in .card:last-child{margin:0}
+.later{border:1px dashed var(--line);border-radius:9px;padding:6px 10px;margin-bottom:10px;font-size:14px}.later>summary{cursor:pointer;color:var(--dim);font-weight:600;min-height:28px}.later ul{margin:4px 0 8px;padding-inline-start:18px}.later li{margin-bottom:6px;overflow-wrap:anywhere}.later p{margin:2px 0}.later>button{width:100%}
 .todo.cool{background:color-mix(in srgb,var(--c) 14%,var(--card));color:var(--ink);box-shadow:none}.todo.cool b{color:var(--c)}.todo.cool p{margin:0}
 /* 아래 입력창 */
 body.cmd .page{padding-bottom:calc(var(--bh,150px) + 28px)}
@@ -180,7 +181,7 @@ dl div{padding:11px 16px;border-top:1px solid var(--line)}dl div:first-child{bor
 <script>
 {
 const $ = i => document.getElementById(i);
-const VERSION = "0.7.0"; // plugin.json의 version과 같아야 한다 (test_hooks.py가 확인)
+const VERSION = "0.7.1"; // plugin.json의 version과 같아야 한다 (test_hooks.py가 확인)
 document.title = `Docket 보드 ${VERSION}`;
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";");
 const store = {get(k, d) { try { return JSON.parse(localStorage.getItem("docket." + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem("docket." + k, JSON.stringify(v)); } catch {} }};
@@ -353,7 +354,7 @@ function openRec(i) {
   if (!$("dlg").open) $("dlg").showModal(); $("dlg").scrollTop = 0;
 }
 const cardBtn = c => { const w = waits(c);
-  return `<button class="card ${SC[c.state]}" data-card="${esc(c.id)}" data-phase="${esc(c.phase.path)}"><span class="id">${ico(c.state)}${esc(c.id)}</span><em>${md(c.name).replace(/<\/?(button|a)\b[^>]*>/g, "")}</em><span class="tags">${c.commit ? tag("커밋 대기", "s-done") : ""}${c.reason ? tag(c.reason, "s-stop") : ""}${c.warn ? tag(c.warn, "s-stop") : ""}${c.state === "대기" && field(c, "다시 볼 것") ? tag("다시 볼 것", "s-check") : ""}${kind(c)}${size(c)}${batch(c)}${w.length ? tag(`${w[0]}${w.length > 1 ? ` 외 ${w.length - 1}개` : ""} 먼저`) : ""}${c.old ? tag("옛 형식") : ""}</span></button>`; };
+  return `<button class="card ${SC[c.state]}" data-card="${esc(c.id)}" data-phase="${esc(c.phase.path)}"><span class="id">${ico(c.state)}${esc(c.id)}</span><em>${md(c.name).replace(/<\/?(button|a)\b[^>]*>/g, "")}</em><span class="tags">${c.commit ? tag("커밋 대기", "s-done") : ""}${c.reason ? tag(c.reason, "s-stop") : ""}${c.warn ? tag(c.warn, "s-stop") : ""}${c.state === "대기" && field(c, "다시 볼 것") ? tag("다시 볼 것", "s-check") : ""}${locks(c).length ? tag("개정 먼저", "s-check") : ""}${kind(c)}${size(c)}${batch(c)}${w.length ? tag(`${w[0]}${w.length > 1 ? ` 외 ${w.length - 1}개` : ""} 먼저`) : ""}${c.old ? tag("옛 형식") : ""}</span></button>`; };
 /* 지금 해야 할 검증과 구조 점검: Docket이 권하는 때와 같은 기준 (conventions §6, §11) */
 const live = p => p.phases.filter(h => !h.archived).flatMap(h => h.cards), safe = l => l.every(c => /^[A-Za-z0-9-]+$/.test(c.id)), ids = l => l.map(c => c.id).join(" ");
 const holds = p => { const r = live(p).find(c => c.state === "진행"); return r ? `진행 중인 ${r.id}을(를) 먼저 마쳐야 합니다.` : ""; };
@@ -370,7 +371,7 @@ function groups(p) { // 검증대기 카드를 묶음마다 모은다
   }
   return out;
 }
-const act = x => x.commit ? `<button class="go" data-commit="${esc(x.commit)}">커밋하기</button>` : !x.cmd ? "" : able() ? `<button class="go" data-run="${esc(x.cmd)}" title="${esc(x.cmd)}"${x.hold ? " data-hold disabled" : ""}>${esc(x.t)}하기</button>` : `<code>${esc(x.cmd)}</code>`;
+const act = x => x.commit ? `<button class="go" data-commit="${esc(x.commit)}">커밋하기</button>` : !x.cmd ? "" : able() ? `<button class="go" data-run="${esc(x.cmd)}" title="${esc(x.cmd)}"${x.hold ? " data-hold disabled" : ""}>${esc(x.go || x.t + "하기")}</button>` : `<code>${esc(x.cmd)}</code>`;
 const box = (x, inner = "") => `<div class="todo ${x.hot || "cool " + x.c}"${x.job ? ` data-job="${esc(x.job)}"` : ""}><b>${esc(x.t)}</b><p>${esc(x.why)}${x.hot && x.hold ? " " + esc(x.hold) : ""}</p>${x.hot ? act(x) : ""}${inner}</div>`;
 function review(p) { const go = inspecting(cur), r = !go && live(p).find(c => c.state === "진행");
   return p.review.n < p.L.every ? "" : box({job: "restructure", hot: "h4", t: "구조 점검", why: go ? "구조 점검을 하고 있습니다. 결과를 처리하고 기록하면 이 카드는 사라집니다." : `${p.review.last ? `지난 점검(${p.review.last}) 뒤` : "아직 점검한 적 없이"} 작업 ${p.review.n}개를 마쳤습니다.${r ? ` ${r.id}이(가) 진행 중이라 마친 뒤에 하는 편이 좋습니다.` : ""}`, cmd: "/docket:restructure"}); }
@@ -378,12 +379,16 @@ const PACE = {"카드마다": "카드 하나를 끝낼 때마다 멈추고, 고�
 const DOTS = `<i class="dots" aria-hidden="true"></i>`;
 function redo(p) { // STATUS의 고칠 문서 (conventions §9). 예전 형식은 제목에 /docket:revise가 있는 목록이다
   const s = p.status.sec, k = Object.keys(s).find(k => /^고칠 문서/.test(k)) || Object.keys(s).find(k => k.includes("/docket:revise")), l = (k ? s[k] : []).filter(x => /^- /.test(x)).map(x => x.slice(2).trim()).filter(x => x && !/^(없음|\{\{)/.test(x)); if (!l.length) return null;
-  const open = live(p).filter(c => c.state !== "완료"), top = nextOf(p), due = l.filter(x => { const id = x.match(/([A-Za-z0-9]+-[A-Za-z0-9-]+)\s*전에/)?.[1]; return id && (id === top?.id || open.some(c => c.id === id && c.state === "막힘") || !open.some(c => c.id === id)); });
-  return {l, due, top};
+  const open = live(p).filter(c => c.state !== "완료"), top = nextOf(p), of = x => [...x.matchAll(/([A-Za-z0-9]+-[A-Za-z0-9-]+)\s*전에/g)].map(m => m[1]), must = id => l.filter(x => of(x).includes(id)); // docket_card.py의 must_revise와 같은 기준
+  const at = open.find(c => c.state === "막힘" && must(c.id).length) || (top && must(top.id).length ? top : null), due = at ? must(at.id) : [];
+  return {l, due, at, must};
 }
-function revising(p) {
-  const r = redo(p), go = inspecting(cur, "revise"); if (!r) return ""; const run = !go && live(p).find(c => c.state === "진행"), base = dirOf(p.L.status), late = r.l.filter(x => !r.due.includes(x));
-  return box({job: "revise", hot: r.due.length ? "s-check" : "h0", t: "문서 개정", why: go ? "문서를 고치고 있습니다. 고친 것은 이 목록에서 사라집니다." : `확정된 문서 중 고칠 것이 ${r.l.length}건 있습니다.${r.due.length ? ` ${r.due.length}건은 ${r.top ? r.top.id + "을(를) 시작하기 전에 " : "지금 "}고쳐야 합니다.` : ""}${run ? ` ${run.id}이(가) 진행 중이라 마친 뒤에 하는 편이 좋습니다.` : ""}`, cmd: "/docket:revise 고칠 문서"}, `<details><summary>고칠 것 보기</summary><ul>${[...r.due, ...late].map(x => `<li>${md(x, base)}</li>`).join("")}</ul></details>`);
+const locks = c => c.state === "대기" || c.state === "막힘" ? redo(P)?.must(c.id) || [] : []; // 이 작업을 시작하기 전에 고칠 문서
+function revising(p) { // 꼭 고칠 것은 눈에 띄는 카드로, 나중에 해도 되는 것은 접힌 한 줄로
+  const r = redo(p), go = inspecting(cur, "revise"); if (!r) return ""; const base = dirOf(p.L.status), ul = l => `<ul>${l.map(x => `<li>${md(x, base)}</li>`).join("")}</ul>`, late = r.l.filter(x => !r.due.includes(x)), all = "/docket:revise 고칠 문서";
+  if (go) return box({job: "revise", hot: "h0", t: "문서 개정", why: "문서를 고치고 있습니다. 고친 것은 이 목록에서 사라집니다."}, `<details><summary>고칠 것 보기</summary>${ul(r.l)}</details>`);
+  const must = r.at ? box({job: "revise", hot: "s-check", t: "작업 전에 꼭 고칠 문서", go: r.at.state === "막힘" ? "문서 고치고 이어서 하기" : "문서 고치고 시작", why: `${r.at.id}은(는) 문서 ${r.due.length}건을 고쳐야 시작할 수 있습니다. 개정안을 확인하면 이어서 시작합니다.`, cmd: `/docket:next ${r.at.id}`, hold: holds(p)}, `<details><summary>고칠 것 보기</summary>${ul(r.due)}</details>`) : "";
+  return must + (late.length ? `<details class="later" data-job="revise"><summary>나중에 고칠 문서 ${late.length}건</summary><p class="dim small">지금 작업을 막지 않습니다.</p>${ul(late)}${able() ? `<button data-run="${all}" title="${all}">모두 고치기</button>` : `<code>${all}</code>`}</details>` : "");
 }
 const waiting = o => !!o?.ans?.wait && o.ans.askAt > (o.t?.sent || 0); // 답을 보낸 뒤에는 새 질문만 센다
 function mood(o) { // Claude가 지금 무엇을 하는가: ask 답을 기다림, run 일하는 중, back 뒤에서 도는 리뷰나 명령을 기다림
@@ -811,7 +816,7 @@ const put = (id, h) => { const e = $(id); if (e.dataset.h !== h) e.innerHTML = e
 function status() {
   const t = cur.t, [c, n, x] = t?.ask ? ["s-check", "답 필요", t.plan ? "계획을 확인해 주세요. 고칠 점은 아래에 써서 보내면 됩니다." : "Claude가 묻고 있습니다. 위에서 답하세요."] : t?.q ? ["s-wait", "보내는 중", `${t.q}${t.full && !t.busy ? " — 터미널 입력칸에 쓰던 글이 있어 기다립니다." : ""}`] : t?.busy ? ["s-wait", "여는 중", t.note] : t?.work ? ["s-run", "진행 중", "더 보내면 이어서 처리합니다."] : waiting(cur) ? ["s-check", "답 필요", "답을 고르거나 아래에 써서 보내세요."] : mood(cur)?.k === "back" ? ["s-run", "진행 중", `뒤에서 실행 중: ${cur.ans.back.t}`] : t?.live ? ["s-done", "준비됨", t.note] : ["n", "꺼짐", t?.note || "명령을 보내면 Claude Code를 엽니다."];
   const go = !t?.ask && !t?.q && $("line").value.startsWith("/docket:"); // 채워 둔 명령은 Enter를 눌러야 나간다
-  put("st", `<span class="tag ${c}" role="status">${n}${n === "진행 중" ? DOTS : ""}</span><span class="t${go ? "" : " dim"}">${go ? "<b>Enter를 누르면 보냅니다.</b>" : esc(x)}</span>${t?.q ? `<button id="qdrop">취소</button>` : ""}${cur.ans?.text ? `<button id="ansb" aria-expanded="${!!cur.show}" aria-controls="ans">${cur.show ? "답 접기" : "답 보기"}</button>` : ""}${[[cur.p?.cur?.flow === "단계 이어서" ? "이어서 진행" : "다음 작업", "/docket:next"], ["현황", "/docket:status"], ["피드백", "/docket:feedback"], ["단계 정리", "/docket:phase-end"]].filter(([n]) => cur.p && (n === "현황" || cur.p.phases.some(h => h.cards.length))).map(([n, c]) => n === "피드백" ? `<button data-fill="${c} " title="입력창에 넣고 내용을 이어서 씁니다">${n}</button>` : `<button data-run="${c}" title="${c}">${n}</button>`).join("")}`); commits();
+  put("st", `<span class="tag ${c}" role="status">${n}${n === "진행 중" ? DOTS : ""}</span><span class="t${go ? "" : " dim"}">${go ? "<b>Enter를 누르면 보냅니다.</b>" : esc(x)}</span>${t?.q ? `<button id="qdrop">취소</button>` : ""}${cur.ans?.text ? `<button id="ansb" aria-expanded="${!!cur.show}" aria-controls="ans">${cur.show ? "답 접기" : "답 보기"}</button>` : ""}${[[cur.p && redo(cur.p)?.at ? "문서 고치고 시작" : cur.p?.cur?.flow === "단계 이어서" ? "이어서 진행" : "다음 작업", "/docket:next"], ["현황", "/docket:status"], ["피드백", "/docket:feedback"], ["단계 정리", "/docket:phase-end"]].filter(([n]) => cur.p && (n === "현황" || cur.p.phases.some(h => h.cards.length))).map(([n, c]) => n === "피드백" ? `<button data-fill="${c} " title="입력창에 넣고 내용을 이어서 씁니다">${n}</button>` : `<button data-run="${c}" title="${c}">${n}</button>`).join("")}`); commits();
 }
 function bar() {
   const on = able(), t = cur?.t, see = on && tab === "term" && !!(cur.p || cur.fresh); $("cmd").hidden = !on; document.body.classList.toggle("cmd", on);
@@ -848,9 +853,11 @@ function orders(c) {
   if (c.old) return {list: [["카드 파일로 바꾸기", fix[1]]]};
   if (c.state === "검증대기") { const b = c.phase.batches.find(b => b.id === c.batch), left = b ? c.phase.cards.filter(x => b.ids.includes(x.id) && x.state !== "검증대기" && x.state !== "완료") : [];
     return left.length ? {list: [fix], off: "묶음 검증", why: `묶음 ${c.batch}에 아직 끝나지 않은 작업이 있습니다: ${left.map(x => x.id).join(", ")}`} : {list: [["묶음 검증", "/docket:verify" + (b ? " " + b.id : "")], fix]}; }
-  if (c.state === "막힘") return {list: [["이어서 하기", `/docket:next ${c.id}`], ["문서 개정", `/docket:revise ${c.id}`], ["결정하기", `/docket:decide ${c.id}`], fix], why: "막힌 이유를 먼저 푸세요. 확정된 문서를 고쳐야 하면 문서 개정, 방법을 새로 골라야 하면 결정하기, 카드가 틀렸으면 카드 고치기입니다."};
+  const must = locks(c).length, first = `이 작업 전에 꼭 고칠 문서가 ${must}건 있습니다. 개정안을 보여 드리고, 확인하면 커밋한 뒤 이어서 시작합니다.`;
+  if (c.state === "막힘") return {list: [[must ? "문서 고치고 이어서 하기" : "이어서 하기", `/docket:next ${c.id}`], ["문서 개정", `/docket:revise ${c.id}`], ["결정하기", `/docket:decide ${c.id}`], fix], why: "막힌 이유를 먼저 푸세요. 확정된 문서를 고쳐야 하면 문서 개정, 방법을 새로 골라야 하면 결정하기, 카드가 틀렸으면 카드 고치기입니다."};
   if (c.state !== "대기") return {list: [["이어서 하기", `/docket:next ${c.id}`], fix]};
   if (other) return {list: [fix], off: "이 카드만", why: `${other.id}이(가) ${other.state} 상태입니다. Docket은 한 번에 한 작업만 하므로 그 작업을 먼저 마쳐야 합니다.`};
+  if (must) return {list: [["문서 고치고 시작", `/docket:next ${c.id}`], fix], why: w.length ? `먼저 끝낼 작업이 남아 있습니다: ${w.join(", ")}` : first};
   const more = c.phase.cards.filter(x => !x.old && x.state === "대기").length > 1, on = c.phase.flow === "단계 이어서", one = ["이 카드만", `/docket:next ${c.id}${on ? " 하나만" : ""}`], go = ["단계 끝까지", `/docket:next ${c.id} 단계 끝까지`];
   return {list: more ? on ? [go, one, fix] : [one, go, fix] : [["이 작업 시작", `/docket:next ${c.id}`], fix], why: w.length ? `먼저 끝낼 작업이 남아 있습니다: ${w.join(", ")}` : "", note: more ? `단계 끝까지: ${PACE["단계 이어서"]}` : ""};
 }

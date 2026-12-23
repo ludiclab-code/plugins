@@ -147,5 +147,23 @@ class Layout:
         return False
 
 
+def must_revise(status_text, task_id):
+    """STATUS `## 고칠 문서`에서 `<작업 ID> 전에`인 줄 (conventions §9). 옛 STATUS는 제목에 /docket:revise가 있는 절."""
+    secs, name, code = {}, None, False
+    for line in status_text.splitlines():
+        if line.lstrip().startswith("```"):
+            code = not code
+        if code:
+            continue
+        if line.startswith("## "):
+            name = line[3:].strip()
+            secs.setdefault(name, [])
+        elif name and line.startswith("- "):
+            secs[name].append(line[2:].strip())
+    key = next((k for k in secs if k.startswith("고칠 문서")), None) or next((k for k in secs if "/docket:revise" in k), None)
+    rx = re.compile(r"(?<![A-Za-z0-9-])" + re.escape(task_id) + r"\s*전에")
+    return [x for x in secs.get(key, []) if rx.search(x)]
+
+
 def layout(root):
     return Layout(load_marker(root))

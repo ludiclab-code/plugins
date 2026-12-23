@@ -15,7 +15,8 @@ Before starting, read `../../reference/conventions.md` (relative to this skill's
 1. If neither `docs/.docket.json` nor the older `docs/.ld.json` (conventions §2) exists, say only: "이 저장소는 Docket을 쓰지 않습니다. `/docket:kickoff` 또는 `/docket:adopt`로 시작하세요." and stop.
 2. Read `docs/STATUS.md`, `docs/.docket.json` (paths, conventions §2), `plan/roadmap.md` if it exists, and the phase file (from the argument or STATUS, among `paths.phases`) with the states of its card files (`plan/phase-N/*.md`, conventions §6; the card file is the source, the list line must agree). A named track (`phase-track.md`) closes the same way when the user asks. In an adopted project, checklist lines count too: `- [x]` is 완료, `- [ ]` is 대기.
 3. Every card must be `완료`. If some are `검증대기`, stop and recommend `/docket:verify` first (a phase is not closed on unverified work). If some are `대기`, list them and ask: finish them first (`/docket:next`), or carry them to the next phase. Carried cards move unchanged (same IDs, `상태: 대기`): `git mv` each card file into `plan/phase-(N+1)/`, and move its list line into `plan/phase-(N+1).md` under `## 넘겨받은 작업 (단계 N)` with the link fixed; create that file from the phase template as `상태: 초안` if it does not exist (`/docket:plan` completes it later), and remove the lines from phase N with a history row. Do not close a phase with a `진행` or `막힘` card.
-4. `git status --short` must be clean (all task commits made). If not, stop and say what is uncommitted.
+4. `고칠 문서` in STATUS (conventions §9): if lines are left, recommend `/docket:revise 고칠 문서` before closing the phase, so the document review reads corrected documents. Go on if the user prefers to keep them.
+5. `git status --short` must be clean (all task commits made). If not, stop and say what is uncommitted.
 
 ## 1. Document review
 

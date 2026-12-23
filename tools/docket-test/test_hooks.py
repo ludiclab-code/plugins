@@ -629,6 +629,32 @@ class CardCommand(Base):
             self.card_cmd(t, "완료")
         self.assertIn("- 다음 작업: phase-1 작업 끝 → /docket:phase-end", self.read("docs/STATUS.md"))
 
+    def test_must_revise_locks_start(self):
+        status = self.read("docs/STATUS.md")
+        def put(title, *lines):
+            write(self.proj, {"docs/STATUS.md": status + f"\n## {title}\n\n" + "".join(f"- {x}\n" for x in lines)})
+        must = "spec/a.md §2: 빈 값 — D-001, T-002 전에: 빈 이름이 저장됨"
+        for title in ("고칠 문서", "후속 작업 (`/docket:revise`, 단계 1)"):
+            put(title, must, "spec/a.md §3: 예시 — R-2, 다음 개정 때")
+            before = self.read("docs/plan/phase-1.md"), self.read("docs/STATUS.md")
+            code, _, err = self.card_cmd("T-002", "진행")
+            self.assertEqual(code, 3, title)
+            self.assertIn(must, err)
+            self.assertNotIn("다음 개정 때\n", err.split("개정하고")[0])
+            self.assertEqual(before, (self.read("docs/plan/phase-1.md"), self.read("docs/STATUS.md")))
+            self.assertIn("- 상태: 대기", self.read("docs/plan/phase-1/T-002.md"))
+        # 다른 작업의 줄, 나중 줄, 내린 줄, 비슷한 번호는 막지 않는다
+        put("고칠 문서", "a.md: x — R-1, T-003 전에: y", "b.md: x — R-2, 다음 개정 때 (T-002에서 내림: 무관)", "c.md: x — R-3, T-0021 전에: y")
+        self.assertEqual(self.card_cmd("T-002", "진행")[0], 0)
+        # 이미 진행 중인 카드는 다시 불러도 된다. 마치면 다음 작업에 걸린 줄을 알린다
+        self.assertEqual(self.card_cmd("T-002", "진행")[0], 0)
+        code, out, _ = self.card_cmd("T-002", "완료")
+        self.assertEqual(code, 0)
+        self.assertIn("T-003 전에 고칠 문서 1건", out)
+        # 막힌 카드를 다시 시작할 때도 막는다
+        self.card_cmd("T-003", "막힘", "스펙이", "틀림")
+        self.assertEqual(self.card_cmd("T-003", "진행")[0], 3)
+
     def test_errors(self):
         self.assertEqual(self.card_cmd("T-009", "진행")[0], 1)       # 목록에 없음
         self.assertEqual(self.card_cmd("T-002", "막힘")[0], 2)       # 이유 없음

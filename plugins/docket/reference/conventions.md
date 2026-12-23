@@ -192,9 +192,12 @@ Changing documents during development:
 - Out of scope, or changing an approved decision (PRD scope, architecture dependency rules, against an ADR): set the task to `막힘`, stop, explain what and why, and after approval revise with a separate `DOC:` commit via `revise`. Replace ADRs, never edit them. Mark affected tasks `다시 볼 것`.
 - Documents to revise (고칠 문서): an approved document that is known to need a change, but is not being changed now, gets one line under `## 고칠 문서` in STATUS, whichever skill found it (`next`, `restructure`, `decide`, `feedback`, `adopt`, `phase-end`, `verify`). Put it in that skill's own commit. The Docket board shows this list as a card with a button.
   - Format: `- <문서와 절>: <고칠 내용> — <출처>, <때>`, e.g. `- spec/architecture.md §9: 드라이버 허용 목록에 공조 6종 — 구조 점검 2026-12-23 R-2, T-014 전에`.
-  - `<때>` is `<ID> 전에` when that card relies on the corrected text, otherwise `다음 개정 때`.
+  - `<때>` is one of two:
+    - `<ID> 전에: <그 작업에서 틀어지는 것>` (must): only when that card, built from the text as it stands, would come out wrong. Name the first such card and what would go wrong, e.g. `T-014 전에: 허용 목록에 없어 공조 명령이 거부됨`. This locks the card: `docket.sh card <ID> 진행` refuses (exit code 3) while the line is there.
+    - `다음 개정 때` (later): everything else. A document that only lags behind finished code is later, even when a coming card is in the same area. When unsure, look at the card's 근거, 읽을 것 and 완료 기준; if none relies on the text, it is later.
+  - A choice still to be made (keep or change an ID format, which of two rules holds) is not a revision: it goes to `미정 사항` as a `Q-`, and becomes a line here only when the answer needs a document change.
   - `/docket:revise` takes the lines, and removes each one in the commit that settles it (also when the user decides to leave the document as it is). An empty list keeps the heading with `- 없음`.
-  - `next` checks it before a card starts: a line due `<that ID> 전에` is revised first.
+  - `next` settles a must line before its card starts: it drafts the revision, asks once, commits it as `DOC:` and goes on with the card. Without the user's yes the card does not start. A line that turns out not to matter for the card is moved to later with the reason: `다음 개정 때 (T-014에서 내림: <이유>)`. Never remove or reword a line just to get past the lock.
 - When code and documents disagree: ask which is right. Wrong document → `DOC:` commit; wrong code → new task card.
 - When unsure, treat it as out of scope.
 - Changing the content of a `확정` document always needs user approval. A +1.0 change gets a doc review again.
@@ -299,7 +302,7 @@ Stops in `단계 이어서`. Finish what is safe, leave the documents in a true 
 1. Before anything that cannot be undone: burning eFuses, deleting or overwriting data that has no backup, deploying, sending something out, spending money. Being named in a card does not lift this. Flashing a development board as an approved card or batch line says is not such an act, unless `멈출 곳` or the project's `CLAUDE.md` says to ask.
 2. A place in `멈출 곳`.
 3. A card with an open `정할 것`, or missing information (`정할 것` of later cards can be asked in the same question).
-4. A `고칠 문서` line due before the next card (§9), or Blocking (`next`): a file outside the card, a change to an approved document or decision, a structure that only fits with a workaround.
+4. A must line of `고칠 문서` for the next card (§9): show the drafted revision and ask; after the yes the run goes on. Or Blocking (`next`): a file outside the card, a change to an approved document or decision, a structure that only fits with a workaround.
 5. The same check still fails after three different fixes, or a `차단`/`높음` finding remains after the second review, or stays `불확실`.
 6. A check only a person can do that the card cannot wait for. One that can wait is the card's `느린 검증`: the card becomes `검증대기` and the run goes on.
 7. A batch is fully committed, or `검증대기` cards reach `limits.pendingVerify`: run `/docket:verify` inside the run when commands alone can judge it, and go on when every card passes; otherwise show the checklist for the user and stop.

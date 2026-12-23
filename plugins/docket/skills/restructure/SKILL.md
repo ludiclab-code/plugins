@@ -34,7 +34,7 @@ Show the report as it is (기존 부채, 지적, 요약). Then, for each finding
 - **정리 작업:** becomes a cleanup card now.
 - **부채:** goes to `plan/debt.md`. Needs a real reason and a time to pay (a phase or a task). "나중에" alone is not a reason.
 - **기능 보완:** the code falls short of a confirmed spec (`[스펙 미달]`, or any fix that changes behavior): a `기능` card written with the `plan` rules (근거 the spec section and the finding), not a cleanup card.
-- **문서 개정:** the code is right and the document is behind (`[문서]` findings): a line in `고칠 문서` in STATUS (conventions §9), due before the first card that relies on it, then `/docket:revise` afterwards.
+- **문서 개정:** the code is right and the document is behind (`[문서]` findings): a line in `고칠 문서` in STATUS (conventions §9), then `/docket:revise 고칠 문서`. Since the code is right, it is usually `다음 개정 때`; write `<ID> 전에: …` only when a coming card would be built wrong from the old text.
 - **지적 아님:** the user disagrees; record the reason in the log entry so the next review shows it as `보류됨`.
 
 Never offer 정리 작업 for a fix that changes behavior. Ask in one message listing all findings; accept answers such as "R-1, R-2는 정리, 나머지는 부채". If the user gives no reason for 부채, ask once.

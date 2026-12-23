@@ -1,6 +1,6 @@
 {
   "name": "docket",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "description": "문서 주도 개발: 착수 인터뷰 → 문서 → 작업 단위 개발 → 문서 개정. 모든 결정과 경과를 저장소 docs/에 남긴다.",
   "author": {
     "name": "ludiclab-code",
