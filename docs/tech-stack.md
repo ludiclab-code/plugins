@@ -1,17 +1,17 @@
 # Docket 플러그인 기술 스택
 
-- 리비전: 1.0   - 상태: 확정   - 최근 개정: 2026-12-24
-- 근거: [plan.md](docket/plan.md) 6.3절·8.4절, [README.md](../README.md) 개발 중 시험, `plugins/docket/`의 코드
+- 리비전: 1.1   - 상태: 확정   - 최근 개정: 2026-12-24
+- 근거: [제작 계획](archive/docket/plan.md) 6.3절·8.4절, [README.md](../README.md) 개발 중 시험, `plugins/docket/`의 코드
 - 표기: [가정] 아직 확인 안 됨(확인 방법 적음), [미정] 아직 안 정함
 
 ## 선택
 
 | 분야 | 선택 | 버전 | 이유 | 결정 |
 | --- | --- | --- | --- | --- |
-| 형식 | Claude Code 플러그인 (스킬, 에이전트, 훅) | 해당 없음 | 배포와 설치를 Claude Code가 맡는다 | [plan.md](docket/plan.md) 6절 |
-| 훅·점검 스크립트 | Python, 표준 라이브러리만 | 3.8 이상 | 사용자가 따로 설치할 패키지가 없다 | [plan.md](docket/plan.md) 6.3절 |
-| 실행기 | POSIX `sh` (`scripts/docket.sh`) | 해당 없음 | Windows(Git Bash), macOS, Linux에서 같은 명령을 쓴다 | [plan.md](docket/plan.md) 6.3절 |
-| 보드 | HTML 파일 하나 (`board/index.html`) | 해당 없음 | 설치 의존성이 없다 | [plan.md](docket/plan.md) 이력 1.7 |
+| 형식 | Claude Code 플러그인 (스킬, 에이전트, 훅) | 해당 없음 | 배포와 설치를 Claude Code가 맡는다 | [제작 계획](archive/docket/plan.md) 6절 |
+| 훅·점검 스크립트 | Python, 표준 라이브러리만 | 3.8 이상 | 사용자가 따로 설치할 패키지가 없다 | [제작 계획](archive/docket/plan.md) 6.3절 |
+| 실행기 | POSIX `sh` (`scripts/docket.sh`) | 해당 없음 | Windows(Git Bash), macOS, Linux에서 같은 명령을 쓴다 | [제작 계획](archive/docket/plan.md) 6.3절 |
+| 보드 | HTML 파일 하나 (`board/index.html`) | 해당 없음 | 설치 의존성이 없다 | [제작 계획](archive/docket/plan.md) 이력 1.7 |
 | 보드의 터미널 | xterm.js와 addon-fit (jsDelivr, 무결성 값으로 확인) | 5.5.0, 0.10.0 | 기록 없음 | 기록 없음 |
 | 시험 | Python `unittest` | 해당 없음 | 표준 라이브러리만 쓴다 | 기록 없음 |
 
@@ -33,6 +33,8 @@
 | 전체 테스트 | `python tools/docket-test/test_hooks.py` (약 1분) |
 | 링크 검사 | `python tools/docket-test/check_links.py .` |
 | 문서 사전 점검 | `sh plugins/docket/scripts/docket.sh precheck` |
+| 스킬 시험 (Claude 사용량이 듦) | `python tools/docket-test/run_turns.py <대본.txt> <연습 저장소> <결과.txt>` (대본은 `tools/docket-test/scripts/`) |
+| `adopt` 시험용 저장소 만들기 | `python tools/docket-test/make_adopt_fixture.py <새 폴더>` |
 | 통합 시험 (느림, Claude 사용량이 듦) | `sh tools/docket-test/run_e2e.sh <연습 저장소 폴더> <결과 폴더>` [가정] 도입할 때 실행하지 않음 |
 
 ## 외부 서비스와 비용·한도
@@ -53,3 +55,4 @@
 | 리비전 | 날짜 | 바뀐 내용 | 이유 |
 | --- | --- | --- | --- |
 | 1.0 | 2026-12-24 | 처음 작성 | Docket 도입 |
+| 1.1 | 2026-12-24 | 스킬 시험 명령 추가 | D-010 |

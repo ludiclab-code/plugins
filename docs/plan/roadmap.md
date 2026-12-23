@@ -1,7 +1,7 @@
 # Docket 플러그인 로드맵
 
 - 리비전: 1.0   - 상태: 확정   - 최근 개정: 2026-12-24
-- 근거: [overview.md](../docket/overview.md) 성공 기준, [plan.md](../docket/plan.md) 10절
+- 근거: [overview.md](../docket/overview.md) 성공 기준, [제작 계획](../archive/docket/plan.md) 10절
 - 표기: [가정] 아직 확인 안 됨(확인 방법 적음), [미정] 아직 안 정함
 
 ## 단계
