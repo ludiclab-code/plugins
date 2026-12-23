@@ -5,7 +5,7 @@ import re
 import subprocess
 import unittest
 
-from base import AdoptedBase, Base, DOCKET_SH, HERE, PHASE_HEAD, card, git, roadmap, run, write
+from base import AdoptedBase, Base, CardBase, DOCKET_SH, HERE, PHASE_HEAD, card, git, roadmap, run, write
 
 
 class Precheck(Base):
@@ -118,6 +118,16 @@ class Relocate(AdoptedBase):
         self.assertNotIn("깨진 링크", run(["precheck", self.proj])[1])
         code, out, _ = run(["relocate", self.proj])
         self.assertEqual((code, "옮길 것이 없습니다" in out), (0, True), out)
+
+    def test_code_block_untouched(self):
+        """코드 블록 안의 예시는 링크로 보지 않는다. 글에 적힌 경로는 바꾸지 않는 일지로 확인한다."""
+        rel, block = "docs/log/2026-12.md", "```\n[예시](../tasks/phase2.md)\n```\n"
+        write(self.proj, {rel: self.text(rel) + "\n" + block})
+        git(self.proj, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qam", "x")
+        code, out, err = run(["relocate", self.proj, "--apply"])
+        self.assertEqual(code, 0, out + err)
+        self.assertIn(block, self.text(rel))
+        self.assertIn("[단계](../plan/phase-2.md)", self.text(rel))
 
     def test_blocked(self):
         write(self.proj, {"docs/tasks/phase2/P2-08.md": card("P2-08", "새 카드", "진행")})
@@ -292,6 +302,64 @@ class CardFiles(Base):
         data = {"tool_name": "Bash", "tool_input": {"command": "git commit -m 'T-002: 할 일 추가'"}}
         _, out, _ = self.hook("doc-missing", data, self.proj)
         self.assertIn("일지(docs/log/)가 없습니다", json.loads(out)["systemMessage"])
+
+
+class PrecheckReading(CardBase):
+    """precheck가 카드 필드, 목록 줄, 묶음 줄, 코드 블록을 읽는 방식. card 쪽은 test_cards.py의 CardReading."""
+    PHASE = "docs/plan/phase-1.md"
+
+    def check(self, *lines, **cards):
+        """목록 뒤에 줄을, 카드 폴더에 카드를 더하고 점검한 (종료 코드, 출력)."""
+        write(self.proj, {self.PHASE: self.read(self.PHASE) + "".join(x + "\n" for x in lines),
+                          **{f"docs/plan/phase-1/{k.replace('_', '-')}.md": v for k, v in cards.items()}})
+        return run(["precheck", self.proj])[:2]
+
+    def test_state_word_and_rest_of_line(self):
+        text = self.read(self.PHASE).replace("뼈대 — 완료", "뼈대 — 완료, [일지](../STATUS.md)")
+        write(self.proj, {self.PHASE: text})
+        self.assertEqual(self.check()[0], 0)
+        _, out = self.check(T_002=card("T-002", "할 일 — 추가", "막힘(이유 — 하나)"))
+        self.assertIn("목록 상태 '대기'와 카드 상태 '막힘'가 다름", out)
+        _, out = self.check(T_001=card("T-001", "뼈대", "완료 (메모)"))
+        self.assertIn("상태 값 '완료 (메모)'", out)
+
+    def test_repeated_field_uses_last(self):
+        """같은 필드가 두 번 있으면 마지막 줄을 쓴다 (card는 첫 줄)."""
+        _, out = self.check(T_002=card("T-002", "할 일 — 추가") + "- 상태: 완료\n")
+        self.assertIn("목록 상태 '대기'와 카드 상태 '완료'가 다름", out)
+
+    def test_inline_code(self):
+        """줄 안의 코드 표시는 지우고 읽으며, 한 줄로 여닫은 ``` 뒤는 본문으로 본다 (card와 다름)."""
+        _, out = self.check("- 묶음 B1 (T-004): `make all` — 대기", "", "```x```", "- [T-009](phase-1/T-009.md) 예시 — 대기")
+        self.assertIn("묶음 B1 — 느린 검증 절차가 없음", out)
+        self.assertIn("T-009 — 카드 파일 docs/plan/phase-1/T-009.md이 없음", out)
+
+    def test_code_block_is_not_a_list(self):
+        code, out = self.check("", "```", "- [T-009](phase-1/T-009.md) 예시 — 이상함", "- 묶음 형식이 아님", "```")
+        self.assertEqual(code, 0, out)
+
+    def test_unclosed_code_block(self):
+        """닫지 않은 코드 블록 뒤는 본문으로 본다 (card와 다름)."""
+        _, out = self.check("", "```", "- [T-009](phase-1/T-009.md) 예시 — 대기")
+        self.assertIn("T-009 — 카드 파일 docs/plan/phase-1/T-009.md이 없음", out)
+
+    def test_multiline_field(self):
+        """값이 비고 아래에 들여 쓴 줄이 있으면 값으로 읽는다. 빈 줄이나 들여 쓰지 않은 줄에서 멈춘다."""
+        full = card("T-003", "지우기") + "- 종류: 기능\n- 근거: a\n- 검증 방법: b\n- 읽을 것: c\n- 바뀔 것 같은 문서: 없음\n- 크기: S\n"
+        code, out = self.check(T_003=full + "- 선행 작업:\n  - T-002\n")
+        self.assertEqual(code, 0, out)
+        for rest in ("\n  - T-002\n", "- 메모: T-002\n"):
+            _, out = self.check(T_003=full + "- 선행 작업:\n" + rest)
+            self.assertIn("'선행 작업' 없음", out)
+
+    def test_no_space_before_dash(self):
+        """`—` 앞에 공백이 없는 목록 줄과 묶음 줄도 읽는다."""
+        code, out = self.check("- [T-005](phase-1/T-005.md) 찾기— 대기", "- 묶음 B1 (T-005): 빌드— 대기", T_005=card("T-005", "찾기"))
+        self.assertEqual(code, 0, out)
+        _, out = self.check(T_005=card("T-005", "찾기", "완료"))
+        self.assertIn("목록 상태 '대기'와 카드 상태 '완료'가 다름", out)
+        _, out = self.check("- 묶음 B2 (T-004): 빌드— 완료")
+        self.assertIn("묶음 B2 — 묶음은 완료인데 완료가 아닌 카드: T-004", out)
 
 
 def has_browser():

@@ -281,5 +281,92 @@ class Batches(Base):
         self.assertIn("묶음 줄 형식", out)
 
 
+class CardReading(CardBase):
+    """card가 카드 필드, 목록 줄, 묶음 줄, 코드 블록을 읽는 방식. precheck 쪽은 test_docs.py의 PrecheckReading."""
+    PHASE = "docs/plan/phase-1.md"
+
+    def put_lines(self, *lines):
+        """카드 네 개가 있는 목록 뒤에 줄을 더한다."""
+        write(self.proj, {self.PHASE: self.read(self.PHASE) + "".join(x + "\n" for x in lines)})
+
+    def test_state_word_and_rest_of_line(self):
+        """상태는 첫 낱말만 읽고, 목록 줄에서는 상태 낱말만 바꾼다."""
+        text = self.read(self.PHASE).replace("뼈대 — 완료", "뼈대 — 완료, [일지](../log/2026-12.md)")
+        write(self.proj, {self.PHASE: text, "docs/plan/phase-1/T-001.md": card("T-001", "뼈대", "완료 (메모)")})
+        self.assertEqual(self.card_cmd("T-004", "완료")[0], 0)
+        self.assertIn("- 다음 작업: T-002 할 일 — 추가 (/docket:next)", self.read("docs/STATUS.md"))  # 선행 T-001을 완료로 읽음
+        self.assertEqual(self.card_cmd("T-001", "대기")[0], 0)  # 목록 줄의 뒷말은 그대로
+        self.assertIn("- [T-001](phase-1/T-001.md) 뼈대 — 대기, [일지](../log/2026-12.md)\n", self.read(self.PHASE))
+
+    def test_waiting_card_with_note(self):
+        write(self.proj, {"docs/plan/phase-1/T-002.md": card("T-002", "할 일 — 추가", "대기 (메모)")})
+        self.assertEqual(self.card_cmd("T-004", "완료")[0], 0)
+        self.assertIn("- 다음 작업: T-002 할 일 — 추가 (/docket:next)", self.read("docs/STATUS.md"))
+
+    def test_repeated_field_uses_first(self):
+        """같은 필드가 두 번 있으면 첫 줄을 쓴다 (precheck는 마지막 줄)."""
+        write(self.proj, {"docs/plan/phase-1/T-002.md": card("T-002", "할 일 — 추가") + "- 상태: 완료\n"})
+        self.assertEqual(self.card_cmd("T-004", "완료")[0], 0)
+        self.assertIn("- 다음 작업: T-002 할 일 — 추가 (/docket:next)", self.read("docs/STATUS.md"))
+
+    def test_code_block_in_status_and_old_form(self):
+        """코드 블록 안의 고칠 문서 줄은 시작을 막지 않고, 옛 형식 예시는 선행 작업을 막지 않는다."""
+        write(self.proj, {"docs/STATUS.md": self.read("docs/STATUS.md") + "\n## 고칠 문서\n\n```\n- a.md: 예시 — R-1, T-002 전에: 틀어짐\n```\n",
+                          "docs/plan/phase-1/T-003.md": card("T-003", "지우기") + "- 선행 작업: T-020, T-021\n"})
+        self.put_lines("", "```", "### T-020 예시", "- [ ] **T-021 예시**", "```")
+        self.assertEqual(self.card_cmd("T-002", "진행")[0], 0)
+        self.assertEqual(self.card_cmd("T-002", "완료")[0], 0)
+        self.assertIn("- 다음 작업: T-003 지우기 (/docket:next)", self.read("docs/STATUS.md"))
+
+    def test_time_lines(self):
+        """시작을 적지 않은 카드는 시각을 적지 않고, 끝낸 카드를 다시 시작하면 끝을 지운다."""
+        rel = "docs/plan/phase-1/T-002.md"
+        write(self.proj, {rel: card("T-002", "할 일 — 추가", "진행")})
+        self.assertEqual(self.card_cmd("T-002", "완료")[0], 0)
+        self.assertNotIn("- 끝:", self.read(rel))
+        for state in ("진행", "완료", "진행"):
+            self.assertEqual(self.card_cmd("T-002", state)[0], 0)
+        self.assertNotIn("- 끝:", self.read(rel))
+        self.assertIn("- 다시 시작:", self.read(rel))
+
+    def test_inline_code(self):
+        """줄 안의 코드 표시는 그대로 읽고, 한 줄로 여닫은 ``` 뒤는 모두 코드로 본다 (precheck와 다름)."""
+        write(self.proj, {"docs/plan/phase-1/T-009.md": card("T-009", "예시")})
+        self.put_lines("- 묶음 B1 (T-004): `make all` — 대기", "", "```x```", "- [T-009](phase-1/T-009.md) 예시 — 대기")
+        self.assertEqual(self.card_cmd("T-004", "완료")[0], 0)
+        self.assertIn("- 묶음 B1 (T-004): `make all` — 완료", self.read(self.PHASE))
+        self.assertEqual(self.card_cmd("T-009", "진행")[0], 1)
+
+    def test_code_block_is_not_a_list(self):
+        write(self.proj, {"docs/plan/phase-1/T-009.md": card("T-009", "예시")})
+        self.put_lines("", "```", "- [T-009](phase-1/T-009.md) 예시 — 대기", "- 묶음 B1 (T-004): 빌드 — 대기", "```")
+        self.assertEqual(self.card_cmd("T-009", "진행")[0], 1)
+        self.assertEqual(self.card_cmd("T-004", "완료")[0], 0)
+        self.assertIn("- 묶음 B1 (T-004): 빌드 — 대기", self.read(self.PHASE))
+
+    def test_unclosed_code_block(self):
+        """닫지 않은 코드 블록 뒤는 모두 코드로 본다 (precheck와 다름)."""
+        write(self.proj, {"docs/plan/phase-1/T-009.md": card("T-009", "예시")})
+        self.put_lines("", "```", "- [T-009](phase-1/T-009.md) 예시 — 대기")
+        self.assertEqual(self.card_cmd("T-009", "진행")[0], 1)
+
+    def test_multiline_prerequisite(self):
+        """아래 줄에 적은 선행 작업은 읽지 않는다 (precheck와 다름, T-026에서 맞춘다)."""
+        write(self.proj, {"docs/plan/phase-1/T-003.md": card("T-003", "지우기") + "- 선행 작업:\n  - T-002\n"})
+        self.assertEqual(self.card_cmd("T-002", "막힘", "이유")[0], 0)
+        self.assertEqual(self.card_cmd("T-004", "완료")[0], 0)
+        self.assertIn("- 다음 작업: T-003 지우기 (/docket:next)", self.read("docs/STATUS.md"))
+
+    def test_no_space_before_dash(self):
+        """`—` 앞에 공백이 없는 목록 줄과 묶음 줄은 찾지 못한다 (precheck와 다름, T-026에서 맞춘다)."""
+        write(self.proj, {"docs/plan/phase-1/T-005.md": card("T-005", "찾기")})
+        self.put_lines("- [T-005](phase-1/T-005.md) 찾기— 대기", "- 묶음 B1 (T-004): 빌드— 대기")
+        code, _, err = self.card_cmd("T-005", "진행")
+        self.assertEqual(code, 1)
+        self.assertIn("T-005를 찾지 못했습니다", err)
+        self.assertEqual(self.card_cmd("T-004", "완료")[0], 0)
+        self.assertIn("- 묶음 B1 (T-004): 빌드— 대기", self.read(self.PHASE))
+
+
 if __name__ == "__main__":
     unittest.main()
