@@ -1,7 +1,6 @@
 """Docket 문서 사전 점검: 기계적으로 잡을 수 있는 문제를 문서 리뷰 전에 찾는다.
 
 사용법: sh <plugin>/scripts/docket.sh precheck [저장소 폴더]
-        python docket_precheck.py [저장소 폴더]
 
 점검: 머리말(리비전·상태), 남은 자리표시 {{ }}, 깨진 상대 링크, 줄 수 기준 초과,
 중복 ID와 정의가 없는 ID 참조(REQ/NFR, 작업 카드, ADR 번호, FB 번호. Q/D/A는 쓰인

@@ -19,7 +19,7 @@ Every Docket skill and agent follows these rules. Skills point here instead of r
 
 - Docket is active in a repository only when its marker file `docs/.docket.json` exists.
 - Old name: the plugin was called LD up to 0.3.2. A repository that has only `docs/.ld.json` is active too: that file is its marker, with the same content, wherever `.docket.json` is named in these files. Read `/ld:<skill>` in its documents as `/docket:<skill>`, and write `/docket:<skill>` in new text. Do not create a second marker; `/docket:adopt` moves the names when the user asks.
-- When it does not exist, every skill except `kickoff` and `adopt` only says: "이 저장소는 Docket을 쓰지 않습니다. `/docket:kickoff` 또는 `/docket:adopt`로 시작하세요." Hooks do nothing.
+- When it does not exist, every skill except `kickoff`, `adopt` and `board` only says: "이 저장소는 Docket을 쓰지 않습니다. `/docket:kickoff` 또는 `/docket:adopt`로 시작하세요." Hooks do nothing.
 - Hooks (only where the marker exists): at session start `docs/STATUS.md` is added to the context; editing `.env`, key and certificate files is blocked (ask the user to enter secret values themselves); a task commit with code but no log entry gets a warning (option `docMissingWarning`, default on): add the missing log entry and STATUS update instead of ignoring it. Hooks need `sh` and Python 3; without them they skip, so skills still read STATUS themselves.
 - `.docket.json` holds machine-read values only:
 
@@ -140,7 +140,7 @@ Do not read layer 3 or 4 documents whole when a search answers the question.
 - Every card is its own file. A phase file holds no card bodies:
   - Phase file `plan/phase-N.md` (template `templates/docs/plan/phase.md`): header, goal and done criterion, readiness check, the card list, history. The card list under `## 작업` has one line per card, in working order: `- [T-001](phase-1/T-001.md) <이름> — <상태>`.
   - Card file `plan/phase-N/<ID>.md` in the folder named after the phase file: `# <ID> <이름>`, then the field lines. The file name is the ID. A card file has no document header: it belongs to its phase file, whose revision and history row cover any change to a card's content (a change of only the `상태` line bumps nothing, as before).
-  - Status lives in both places; the card file is the source. The list line repeats only the state word (`대기` / `진행` / `완료` / `막힘`, without the reason). Whoever changes a card's state changes the list line in the same edit. Progress (`status`) is counted from the card files. The pre-check reports a state mismatch, a card file missing from the list, a list line without a card file, and a file name that differs from the card's ID.
+  - Status lives in both places; the card file is the source. The list line repeats only the state word (`대기` / `진행` / `검증대기` / `완료` / `막힘`, without the reason). Whoever changes a card's state changes the list line in the same edit. Progress (`status`) is counted from the card files. The pre-check reports a state mismatch, a card file missing from the list, a list line without a card file, and a file name that differs from the card's ID.
   - Relative links in a card file are relative to its own folder (`../../spec/auth.md`).
   - Splitting `T-012` into `T-012a` and `T-012b` creates both card files, removes `T-012.md`, and replaces its list line with two.
   - Merging cards keeps the first ID; its card file gets `- 합친 작업: T-013, T-014` and the other card files and list lines are removed (`/docket:plan`).
@@ -236,7 +236,7 @@ Changing documents during development:
 ## 12. Size and archive
 
 - A document over `limits.docLines` (default 300) lines is split. Card files count too; a card that long is split into `a`/`b` cards.
-- At the end of a phase: each list line of the phase file gets a log link (`- [T-012](phase-2/T-012.md) <이름> — 완료, [일지](../../log/YYYY-MM.md)`); then the phase file and its card folder move unchanged to `archive/plan/` (`git mv`, so the list links keep working and card bodies stay whole for search). Replaced ADRs, finished feedback and checklist items now enforced by tools also move to `archive/` (same structure as `docs/`).
+- At the end of a phase: each list line of the phase file gets a log link (`- [T-012](phase-2/T-012.md) <이름> — 완료, [일지](../../log/YYYY-MM.md)`); then the phase file and its card folder move to `archive/plan/` (`git mv`, so the list links keep working and card bodies stay whole for search). In the moved files only relative links are changed: they are one level deeper now. Replaced ADRs, finished feedback and checklist items now enforced by tools also move to `archive/` (same structure as `docs/`).
 - Before archiving, move constraints that still apply into the spec or the checklist.
 - Specs hold the current what and how; the why lives in ADRs.
 

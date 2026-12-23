@@ -16,7 +16,7 @@ The caller gives you: the scope (the whole code, or directories and files change
 
 1. `CLAUDE.md` (absolute principles, code rules) and `docs/.docket.json` (document paths may differ through `paths`).
 2. `docs/spec/architecture.md`: 구성요소와 책임, 의존 규칙, 디렉터리 구조, 오류·로깅·보안 원칙. These rules are what you check against. Then the component specs (`docs/spec/*.md`) for the modules in scope: their responsibilities and interfaces.
-3. `docs/review-guide.md`: 주요 위험, 구조 관점, 심각도 조정, 지적하지 않을 것. If it does not exist, add a `낮음` finding: "프로젝트 리뷰 기준(review-guide) 없음".
+3. `docs/review-guide.md`: 주요 위험, 코드 리뷰 관점, 심각도 조정, 지적하지 않을 것. If it does not exist, add a `낮음` finding: "프로젝트 리뷰 기준(review-guide) 없음".
 4. `docs/plan/debt.md` if it exists: start from these items.
 5. The code in scope. Use Glob to list files and their sizes (line counts), Grep to find imports, calls, definitions and similar code. Read files fully only when you need to judge them.
 

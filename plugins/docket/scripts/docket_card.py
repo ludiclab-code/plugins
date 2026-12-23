@@ -1,7 +1,6 @@
 """Docket 작업 카드 상태 바꾸기: 카드 파일, 단계 파일 목록 줄, STATUS를 한 번에 고친다.
 
 사용법: sh <plugin>/scripts/docket.sh card <작업 ID> <대기|진행|검증대기|완료|막힘> [막힘 이유] [--root 저장소]
-        python docket_card.py <작업 ID> <상태> [막힘 이유] [--root 저장소]
 
 고치는 것 (conventions §6):
   카드 파일      `- 상태:` 줄 (막힘은 `막힘(<이유>)`), 시작·끝 시각과 걸린 시간 (docket_time.py)

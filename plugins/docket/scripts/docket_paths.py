@@ -1,6 +1,6 @@
 """Docket 문서 위치와 작업 ID 규칙: docs/.docket.json을 읽어 기본값과 합친다.
 
-docket_precheck.py와 docket_hooks.py가 함께 쓴다. 경로는 모두 저장소 기준 상대 경로이며
+docket_hooks.py, docket_precheck.py, docket_card.py, docket_job.py, docket_relocate.py가 함께 쓴다. 경로는 모두 저장소 기준 상대 경로이며
 `/`로 쓴다. 표준 라이브러리만 쓴다.
 
 .docket.json에서 읽는 값 (conventions §2):
