@@ -28,7 +28,7 @@ Before starting, read `../../reference/conventions.md` (relative to this skill's
 
 Propose phases from the PRD's release scope and the architecture. Each phase has one goal and an observable done criterion (what a user or program can see when the phase is done). Phase 1 is the smallest end-to-end slice that runs; first-release REQs are covered by the end of the planned phases. Usually 2-4 phases; do not detail later phases now, only goal and done criterion.
 
-Show the proposed phases as one draft and ask what to change (conventions §15), with your recommendation and one line on the effect of each alternative split. Save `plan/roadmap.md` from the template, `상태: 초안`, every phase row `대기` (conventions §6, Phase list). A phase the user adds later gets its row here before its phase file is written.
+Show the proposed phases as one draft and ask what to change (conventions §15), with your recommendation and one line on the effect of each alternative split. Record the answers of steps 1-3 in `docs/interview/plan.md`, one section per planned phase (conventions §15), and mark the stage as started in STATUS with the first save. Save `plan/roadmap.md` from the template, `상태: 초안`, every phase row `대기` (conventions §6, Phase list). A phase the user adds later gets its row here before its phase file is written.
 
 ## 2. Phase cards
 
@@ -97,5 +97,5 @@ For a single card: change only its card file as asked (or split it into `a`/`b` 
 1. Check that no `{{` placeholder remains (phase file and card files) and that every `읽을 것` and `근거` reference resolves to an existing file and section.
 2. Update `docs/STATUS.md`: 단계 `개발 단계 N`, 진행 중 `없음`, 다음 작업 `<첫 작업 ID> <이름> (/docket:next)`, 미정 사항, 최근 결정.
 3. Add rows for `plan/roadmap.md` and `plan/phase-N.md` to the docs map `docs/README.md` if missing.
-4. List the files changed and propose the commit `DOC: 계획 — 단계 N` (or `DOC: 계획 개정 — <작업 ID>`) with exactly those files (the phase file, its card files, the roadmap, the backlog if it changed, STATUS, the docs map). Commit only after the user says yes. Do not push.
+4. List the files changed and propose the commit `DOC: 계획 — 단계 N` (or `DOC: 계획 개정 — <작업 ID>`) with exactly those files (the phase file, its card files, the roadmap, the backlog if it changed, the interview record, STATUS, the docs map). Commit only after the user says yes. Do not push.
 5. Tell the user the next step, with the clear hint (conventions §14): `/docket:next` starts the first task, and in a `단계 이어서` phase goes on through the cards.

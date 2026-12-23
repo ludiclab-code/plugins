@@ -32,7 +32,7 @@ Every Docket skill and agent follows these rules. Skills point here instead of r
 }
 ```
 
-- `paths` maps a document kind to a location (relative to the repository root) when it differs from the default below (set by `adopt`). The plan is not a matter of choice: phase files, card folders, `roadmap.md`, `debt.md` and `backlog.md` live in `docs/plan/`, finished phases in `archive/plan/`, and `adopt` moves them there. `plan` and `phases` are still read for a project that has not been moved yet. Keys: `overview`, `prd`, `techStack`, `spec`, `decisions`, `plan`, `log`, `checklist`, `reviewGuide`, `status`, `archive`, `feedback`, `ui`, and two lists:
+- `paths` maps a document kind to a location (relative to the repository root) when it differs from the default below (set by `adopt`). The plan is not a matter of choice: phase files, card folders, `roadmap.md`, `debt.md` and `backlog.md` live in `docs/plan/`, finished phases in `archive/plan/`, and `adopt` moves them there. `plan` and `phases` are still read for a project that has not been moved yet. Keys: `overview`, `prd`, `techStack`, `spec`, `decisions`, `interview`, `plan`, `log`, `checklist`, `reviewGuide`, `status`, `archive`, `feedback`, `ui`, and two lists:
   - `phases`: glob patterns of phase files (default `["docs/plan/phase-*.md"]`). A phase file is numbered (`phase-2`) or named (`phase-track`, a separate track that runs beside the numbered phases). STATUS says which one is current. Its task cards are files in the folder of the same name beside it (`plan/phase-2.md` → `plan/phase-2/T-012.md`, §6); this folder is never configured separately.
   - `records`: files and folders kept as they were before Docket (finished-task records, research notes, test reports). They are read like `archive/`: search only, no header or length rules, their task IDs count as defined, their references are not checked.
 - `taskPattern` (optional): a regular expression for a whole task ID when the project's IDs are not `taskPrefix` + three digits, e.g. `(?:P\d+|TRK)-[A-Z]?\d+[a-z0-9]*` for `P3-16a`, `P3-F3a`, `TRK-01`. Without it a task ID is `taskPrefix` + three or more digits + an optional split letter (`T-012a`).
@@ -50,6 +50,7 @@ docs/
 ├── tech-stack.md
 ├── spec/architecture.md, spec/<name>.md
 ├── decisions/README.md, decisions/NNNN-<title>.md
+├── interview/<stage>.md 단계별 문답 요약 (§15)
 ├── plan/roadmap.md, plan/phase-N.md, plan/debt.md, plan/backlog.md
 ├── plan/phase-N/<ID>.md 작업 카드 (카드마다 파일 하나)
 ├── log/YYYY-MM.md
@@ -106,7 +107,8 @@ and ends with:
 
 Exceptions:
 
-- ADR: never edited after `채택`. A new ADR replaces it; the old one becomes `대체됨 → ADR-NNNN`.
+- ADR: never edited once it is `채택` and committed. A new ADR replaces it; the old one becomes `대체됨 → ADR-NNNN`. An ADR that was never committed is still a draft: when the choice changes, rewrite that file under the same number (rename it if the title no longer fits, and fix its index row and links), put the dropped choice into its alternatives table, and note the change in the stage's interview record (§15).
+- Interview records (`interview/<stage>.md`, §15): append only, no revision, no history.
 - Log: append only.
 - STATUS: overwritten freely, no revision, no history.
 - `decisions/README.md`: a plain index, no revision.
@@ -117,7 +119,7 @@ Exceptions:
 1. Always, at session start: `CLAUDE.md`, `docs/STATUS.md`.
 2. Per task: the task card (its card file only, not the other cards), the sections its `읽을 것` lists, checklist items whose tags overlap the card's `바뀔 파일`.
 3. When a judgment needs it: `decisions/README.md` → the ADR, `prd.md`, `spec/architecture.md`.
-4. Search only: `archive/`, `log/`, `research/`, `test-reports/`, `git log`, chat transcripts (last resort).
+4. Search only: `archive/`, `log/`, `interview/`, `research/`, `test-reports/`, `git log`, chat transcripts (last resort).
 
 Do not read layer 3 or 4 documents whole when a search answers the question.
 
@@ -146,6 +148,7 @@ Do not read layer 3 or 4 documents whole when a search answers the question.
 - An adopted project may keep tasks in its older form (a checklist line such as `- [ ] **P3-31 제목**`, or a `### P3-31` section in a phase file, with its own fields). Such a task is converted to a Docket card file (`/docket:plan <ID>`), its line or section replaced by a list line, before `next` starts it; finished ones stay as they are.
 - Only one task may be `진행`. STATUS shows it and it works as a lock: `next` refuses to start another. This holds in both paces (§18).
 - A task's state lives in three places that change together: the card file's `상태`, its list line in the phase file, STATUS (진행 중, 막힌 것, 검증대기, and 다음 작업 on 검증대기/완료). `sh "${CLAUDE_PLUGIN_ROOT}/scripts/docket.sh" card <ID> <대기|진행|검증대기|완료|막힘> [이유]` changes all three at once (and the batch line when the last card of a batch becomes `완료`); edit by hand only when it cannot run.
+- Time spent: the card command also writes `시작`, `끝` and `걸린 시간` under the card's `상태` line (from the first `진행` to `완료` or `검증대기`; a card that was `막힘` or reopened adds up its parts). The time spent leaves out waiting for the user's answers, taken from the Claude Code transcripts on this PC, and is rough. Leave these lines to the command: do not fill or estimate them by hand, and they bump no revision. In the commit summary give `걸린 시간` in one phrase.
 - Verification batches (묶음 검증), for projects whose full check is slow (a long build, flashing a device, a check on hardware):
   - A card's `검증 방법` is the fast check run every time (host tests, lint, a quick compile). Its optional `느린 검증` field names the slow check (full build, flash, device check), or `없음`.
   - `plan` groups consecutive cards that share the same slow check into a batch, marked by one line in the phase file's list right after the batch's last card: `- 묶음 B1 (T-012, T-013, T-014): <느린 검증 절차> — 대기`. Batch IDs `B1`, `B2` … are numbered within the phase file. A batch holds at most `limits.pendingVerify` cards (default 5). Planning rules: split so that what fast checks can show is apart from what needs the slow one; put risky cards (unconfirmed assumptions, a new hardware path) alone or first and verify them right away; end a batch before a card that relies on an earlier card's behavior being proven by the slow check; avoid two cards of one batch changing the same file.
@@ -257,6 +260,17 @@ Document stages (`kickoff`, `prd`, `tech-stack`, `spec`, `plan`) gather answers 
 - Sketches, photos and screenshots the user gives are opened and read directly, not worked from a description. When several sources (images, documents, the user's words) disagree, list what does not match and ask which is right.
 - The user may pick, edit or answer freely. What the user does not know or wants to decide later becomes a `Q-NNN` in the document's `미정 사항`.
 - Save the draft file after every answer, keeping `상태: 초안`, so the interview can resume.
+- Stage start in STATUS: with the first save of the draft, set STATUS to 단계 `<단계 이름> 진행 중` (`기획`, `기술 스택`, `설계`; for `plan` `개발 단계 N 계획 중`), 진행 중 `<문서 이름> 초안`, 다음 작업 `/docket:<skill>` 이어서 하기. The stage's last step sets them to the finished values. Skip this in `kickoff` (STATUS does not exist yet), when revising a confirmed document, and while a task is `진행`.
+
+Interview record: each stage keeps a summary of what was asked and answered in `docs/interview/<stage>.md` (`paths.interview`; `<stage>` is `kickoff`, `prd`, `tech-stack`, `spec` or `plan`), so the user can see later why the document says what it says. Template `templates/docs/interview/stage.md`.
+
+- Update it in the same step as the draft, after every answer, from the first one. A stage run again (a revision, the next phase's plan) adds a new `## <date> <what>` section at the end; earlier sections stay as they are.
+- One row per answer that decided something: a choice between candidates, a correction or addition to your draft, something the user cut. The third column gives the reason the user stated and the candidates not taken; write `이유를 말하지 않음` rather than guess one. Draft items accepted without comment share one row (`나머지 초안: 그대로`). Approvals to commit or to go on get no row.
+- When a later answer in the same stage changes an earlier one, keep the earlier row and add a new one that says what it changes.
+- `### 설명한 것`: things the user asked you to explain (a term, why something is needed), one or two sentences each. Leave the heading out when there are none.
+- A summary in your own words, not the transcript: no word-for-word chat, no passwords, keys or personal remarks that decide nothing.
+- It is a record, not a source of rules: what holds now is in the stage's document. Later work does not read it (§5, layer 4), the doc reviewer does not review it, and it is committed with its stage.
+- When a stage starts and an earlier stage has a document but no record, say so once in one line: "이전 단계의 문답 기록이 없습니다. '지난 문답도 정리해줘'라고 하시면 이 PC에 남은 대화에서 요약합니다." Read the session transcripts only after the user asks. Take from them only that stage's questions and answers, mark the section `(대화 기록에서 나중에 정리)`, and say which stages could not be found.
 
 Showing a draft for approval: show a summary, not the whole document: the file link, what changed this time (for a new document, its main points in a few lines), the counts the stage has (REQ/NFR, ADRs, cards), and the open `Q-` items. Show the whole document only when the user asks.
 

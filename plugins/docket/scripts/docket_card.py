@@ -4,7 +4,7 @@
         python docket_card.py <작업 ID> <상태> [막힘 이유] [--root 저장소]
 
 고치는 것 (conventions §6):
-  카드 파일      `- 상태:` 줄 (막힘은 `막힘(<이유>)`)
+  카드 파일      `- 상태:` 줄 (막힘은 `막힘(<이유>)`), 시작·끝 시각과 걸린 시간 (docket_time.py)
   단계 파일      목록 줄 `- [ID](...) 이름 — <상태>`의 상태 낱말
   STATUS         `- 진행 중:` (진행·막힘이면 `<ID> (<상태>)`, 아니면 `없음`),
                  `## 막힌 것` (막힘이면 `- <ID>: <이유>`, 풀리면 그 줄을 빼고 비면 `- 없음`),
@@ -25,6 +25,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from docket_paths import load_marker, Layout, marker_path, must_revise  # noqa: E402
+from docket_time import stamp_card  # noqa: E402
 
 STATES = ("대기", "진행", "검증대기", "완료", "막힘")
 USAGE = "사용법: docket.sh card <작업 ID> <대기|진행|검증대기|완료|막힘> [막힘 이유] [--root 폴더]"
@@ -216,12 +217,17 @@ def main(argv):
             return 3
 
     word = f"막힘({reason})" if state == "막힘" else state
-    write(card_path, re.sub(r"^- 상태:.*$", lambda m: "- 상태: " + word, text, count=1, flags=re.M))
+    old = card_state(root, lay, phase, tid)
+    text = re.sub(r"^- 상태:.*$", lambda m: "- 상태: " + word, text, count=1, flags=re.M)
+    text, spent = stamp_card(text, old, state, root, tid)
+    write(card_path, text)
     ppath = os.path.join(root, phase)
     plines = read(ppath).split("\n")
     plines[n] = plines[n][:a] + state + plines[n][b:]
     write(ppath, "\n".join(plines))
     changed = [f"{card_rel}: 상태 {word}", f"{phase}: 목록 줄 — {state}"]
+    if spent:
+        changed.insert(1, f"{card_rel}: {spent}")
     notes = []
 
     # 묶음 줄: 묶음의 카드가 모두 완료이면 완료, 아니면 대기

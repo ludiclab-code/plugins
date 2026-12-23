@@ -37,7 +37,7 @@ Items, in order:
 7. 절대 원칙 — what must never be broken (security, privacy, safety, data loss, legal).
 8. 성공 기준 — in observable form (something a person or program can see).
 
-Save after every answer. On the first answer, copy `../../templates/docs/overview.md` to `docs/overview.md` and fill what you know; after each later answer, update the file. Keep `상태: 초안`. This lets the interview resume if the session ends.
+Save after every answer. On the first answer, copy `../../templates/docs/overview.md` to `docs/overview.md` and fill what you know; after each later answer, update the file. Keep `상태: 초안`. This lets the interview resume if the session ends. In the same step, add the answer to the interview record `docs/interview/kickoff.md` (conventions §15).
 
 ## 2. Wrap-up and approval
 
@@ -53,7 +53,7 @@ After approval:
 2. `docs/.docket.json`: copy `../../templates/docs/.docket.json` unchanged.
 3. `docs/STATUS.md`: from the template. 단계: `착수 완료 → 다음은 기획(PRD)`, 진행 중: 없음, 다음 작업: `/docket:prd로 기획 문서 작성`. Fill 미정 사항 with the open `Q-` items (link to overview), 최근 결정 with the kickoff date. Remove rows and lines that do not apply yet (no tasks yet).
 4. `docs/decisions/README.md`: from the template, with the example row removed (empty table).
-5. `docs/README.md` (docs map): from the template. Keep only rows for documents that exist now (STATUS, overview, decisions). Later skills add rows as they create documents.
+5. `docs/README.md` (docs map): from the template. Keep only rows for documents that exist now (STATUS, overview, decisions, interview). Later skills add rows as they create documents.
 6. `CLAUDE.md` at the repository root:
    - If none exists, create it from `../../templates/CLAUDE.md`: project name, one-line definition, the absolute principles from the overview. Leave 명령 and 코드 규칙 as `[미정] 기술 스택 단계에서 정함`.
    - If one exists, do not overwrite it. Show what Docket would add (a short Docket section and the absolute principles) and add it only if the user agrees.

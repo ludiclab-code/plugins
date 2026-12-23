@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import tempfile
 import unittest
+from datetime import datetime, timedelta
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DOCKET_SH = os.path.normpath(os.path.join(HERE, "..", "..", "plugins", "docket", "scripts", "docket.sh"))
@@ -551,6 +552,23 @@ class CardFiles(Base):
         self.assertEqual(code, 1)
         self.assertIn("여러 곳에서 정의", out)
 
+    def test_interview_record(self):
+        """문답 기록: 머리말과 줄 수를 보지 않고, 없앤 ID를 적어도 되지만 링크와 자리표시는 본다."""
+        d = os.path.join(self.proj, "docs", "interview")
+        os.makedirs(d)
+        p = os.path.join(d, "prd.md")
+        body = "# 기획 문답\n\n" + "| 물은 것 | REQ-999 |\n" * 320
+        with open(p, "w", encoding="utf-8") as f:
+            f.write(body)
+        out = run(["precheck", self.proj])[1]
+        self.assertNotIn("interview/prd.md", out)
+        self.assertNotIn("REQ-999", out)
+        with open(p, "w", encoding="utf-8") as f:
+            f.write(body + "[없음](../none.md) {{답}}\n")
+        out = run(["precheck", self.proj])[1]
+        self.assertIn("깨진 링크 ../none.md", out)
+        self.assertIn("자리표시", out)
+
     def test_orphan_card_folder(self):
         write(self.proj, {"docs/plan/phase-2/T-009.md": card("T-009", "단계 파일 없음")})
         code, out, _ = run(["precheck", self.proj])
@@ -620,6 +638,51 @@ class CardCommand(Base):
         # T-003은 선행 T-002가 이제 완료, 목록 순서상 T-004보다 앞
         self.assertIn("- 다음 작업: T-003 지우기 (/docket:next)", st)
         self.assertIn("- [T-002](phase-1/T-002.md) 할 일 — 추가 — 완료", self.read("docs/plan/phase-1.md"))
+        self.assertEqual(run(["precheck", self.proj])[0], 0)
+
+    def test_time_spent(self):
+        """시작·끝을 적고, 대화 기록에서 답을 기다린 시간과 대화가 없던 시간을 뺀다."""
+        rel = "docs/plan/phase-1/T-002.md"
+        conf = os.path.join(self.tmp, "conf")
+        slug = re.sub(r"[^A-Za-z0-9]", "-", os.path.abspath(self.proj))
+        now = datetime.now().astimezone()
+
+        def talk(name, *rows):  # (몇 분 전, 종류, 내용, 나머지 값)
+            os.makedirs(os.path.join(conf, "projects", slug), exist_ok=True)
+            with open(os.path.join(conf, "projects", slug, name + ".jsonl"), "w", encoding="utf-8") as f:
+                for ago, kind, content, *more in rows:
+                    f.write(json.dumps({"type": kind, "timestamp": (now - timedelta(minutes=ago)).isoformat(),
+                                        "message": {"content": content}, **(more[0] if more else {})}, ensure_ascii=False) + "\n")
+
+        def go(state, *more):
+            code, out, err = run(["card", "T-002", state, *more, "--root", self.proj], env={"CLAUDE_CONFIG_DIR": conf, "CLAUDE_CODE_SESSION_ID": ""})
+            self.assertEqual(code, 0, err)
+            return self.read(rel)
+
+        def back(minutes, key):  # 시작한 때를 앞으로 옮긴다
+            old = self.read(rel)
+            at = (datetime.now() - timedelta(minutes=minutes)).strftime("%Y-%m-%d %H:%M")
+            write(self.proj, {rel: re.sub(rf"^- {key}: .*$", f"- {key}: {at}", old, flags=re.M)})
+
+        text = go("진행")
+        self.assertRegex(text, r"- 상태: 진행\n- 시작: \d{4}-\d\d-\d\d \d\d:\d\d\n")
+        self.assertEqual(go("진행"), text, "이미 진행이면 시작을 다시 쓰지 않음")
+        back(60, "시작")
+        ask = [{"type": "tool_use", "id": "q1", "name": "AskUserQuestion", "input": {}}]
+        talk("a", (60, "user", "T-002 해줘"), (50, "assistant", "질문"), (40, "user", "답", {"origin": {"kind": "human"}}),
+             (30, "assistant", ask), (20, "user", [{"type": "tool_result", "tool_use_id": "q1", "content": "x"}]),
+             (15, "assistant", "뒤에서 빌드"), (5, "user", "<task-notification>", {"promptSource": "system", "origin": {"kind": "task-notification"}}),
+             (0, "assistant", "끝"))
+        talk("b", (60, "user", "다른 일"), (0, "assistant", "다른 작업을 계속함"))  # 이 작업을 다루지 않은 대화
+        text = go("막힘", "이유")
+        self.assertRegex(text, r"- 걸린 시간: (39|40|41)분 \(답 기다림 (19|20|21)분 제외\)")
+        self.assertNotIn("- 끝:", text)
+        self.assertIn("- 다시 시작:", go("진행"))
+        back(30, "다시 시작")
+        shutil.rmtree(conf)
+        text = go("완료")
+        self.assertRegex(text, r"- 끝: .*\n- 걸린 시간: 1시간 (9|10|11)분 \(답 기다림 포함\)")
+        self.assertNotIn("다시 시작", text)
         self.assertEqual(run(["precheck", self.proj])[0], 0)
 
     def test_next_skips_unmet_and_phase_end(self):

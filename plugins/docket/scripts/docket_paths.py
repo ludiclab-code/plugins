@@ -23,6 +23,7 @@ DEFAULTS = {
     "techStack": "docs/tech-stack.md",
     "spec": "docs/spec/",
     "decisions": "docs/decisions/",
+    "interview": "docs/interview/",
     "plan": "docs/plan/",
     "log": "docs/log/",
     "checklist": "docs/checklist.md",

@@ -23,7 +23,7 @@ Before starting, read `../../reference/conventions.md` (relative to this skill's
 
 ## 1. Architecture interview
 
-Follow the interview rules in conventions §15: draft the items below and show them in batches, asking only what to change; ask one at a time only for structural choices that get an ADR. Save the draft to `spec/architecture.md` after every answer (copy the template on the first answer), `상태: 초안`. Ground every proposal in the PRD (REQ/NFR), the tech stack and its ADRs, and say which ones drive it. Do not re-ask what those documents decided. Undecided points become `Q-NNN`.
+Follow the interview rules in conventions §15: draft the items below and show them in batches, asking only what to change; ask one at a time only for structural choices that get an ADR. Save the draft to `spec/architecture.md` after every answer (copy the template on the first answer), `상태: 초안`, and add the answer to the interview record `docs/interview/spec.md` (conventions §15; component specs in step 3 use the same file). The first save also marks the stage as started in STATUS (conventions §15). Ground every proposal in the PRD (REQ/NFR), the tech stack and its ADRs, and say which ones drive it. Do not re-ask what those documents decided. Undecided points become `Q-NNN`.
 
 New IDs follow conventions §3: unique across the project, next number = highest found anywhere under `docs/` + 1. Search before you add one.
 
@@ -65,7 +65,7 @@ Refine `review-guide.md` with what the architecture makes checkable: add the dep
 ## 5. Finish
 
 1. Check that no `{{` placeholder remains in any file you wrote, and that links between documents resolve.
-2. Update `docs/STATUS.md`: 단계 `설계 완료 → 다음은 개발 계획` (or, while specs are still being written, `설계 중: <남은 구성요소>`), 다음 작업 `/docket:plan` (or `/docket:spec <다음 구성요소>`), 미정 사항, 최근 결정 (ADRs).
-3. Add rows for `spec/architecture.md` and each spec to the docs map `docs/README.md` if missing.
+2. Update `docs/STATUS.md`: 단계 `설계 완료 → 다음은 개발 계획` (or, while specs are still being written, `설계 중: <남은 구성요소>`), 진행 중 `없음`, 다음 작업 `/docket:plan` (or `/docket:spec <다음 구성요소>`), 미정 사항, 최근 결정 (ADRs).
+3. Add rows for `spec/architecture.md`, each spec and `interview/` to the docs map `docs/README.md` if missing.
 4. List the files changed and propose the commit `DOC: 설계 — 아키텍처와 스펙 확정` (or `DOC: 스펙 <구성요소>` for a single spec) with exactly those files. Commit only after the user says yes. Do not push.
 5. Tell the user the next step, with the clear hint (conventions §14).

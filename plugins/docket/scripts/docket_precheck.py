@@ -91,6 +91,8 @@ class Check:
             return "archive"
         if path.startswith(lay.dir_of("log")):
             return "log"
+        if path.startswith(lay.dir_of("interview")):
+            return "interview"  # 단계별 문답 요약 (conventions §15): 일지처럼 덧붙이는 기록
         if path == lay.paths["status"]:
             return "status"
         dec = lay.dir_of("decisions")
@@ -137,7 +139,7 @@ class Check:
 
     def lines(self):
         for path, text in self.docs.items():
-            if self.kind_of(path) in ("log", "archive"):
+            if self.kind_of(path) in ("log", "archive", "interview"):
                 continue
             n = len(text.splitlines())
             if n > self.doc_lines:
@@ -201,8 +203,8 @@ class Check:
                 box = re.match(r"^\s*- \[[ xX]\]\s+\**(" + tp + r")(?![A-Za-z0-9])", line)
                 if box and kind == "phase":
                     defs[box.group(1)].append(path)
-            if path == "docs/README.md" or self.lay.is_record(path):
-                continue  # 문서 지도의 ID 예시 줄, 기록 전용 문서(검색만 함)
+            if path == "docs/README.md" or self.lay.is_record(path) or kind == "interview":
+                continue  # 문서 지도의 ID 예시 줄, 기록 전용 문서(검색만 함), 문답 기록(그 뒤 없앤 ID가 남을 수 있음)
             for i in id_re.findall(body):
                 refs[i].add(path)
             for m in task_re.finditer(body):

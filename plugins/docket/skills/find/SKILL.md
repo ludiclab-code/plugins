@@ -16,9 +16,10 @@ This skill only reads. It never edits files or commits. Search; do not read whol
    1. Decisions: `decisions/README.md` (adopted ADRs), then the ADR files; `D-` entries (Grep `D-[0-9]+` with the terms across `docs/`).
    2. Specs: `spec/` (current what and how).
    3. Log: `log/` entries (what was done, verification, deferred review findings, "다음 작업에 영향").
-   4. Commit history: `git log --oneline --grep <ID or term>` and, for when a line changed, `git log -S <term> --oneline -- <file>`.
-   5. Archive: `archive/` (finished phase files with their card folders `archive/plan/phase-N/<ID>.md`, replaced ADRs, old history rows, processed feedback) and the `paths.records` of an adopted project (finished-task records, research, test reports).
-   6. Chat transcripts, last resort and only if the above found nothing: tell the user the documents do not record it, and ask before searching local session transcripts.
+   4. Interview records: `interview/<stage>.md` (what was asked, the reason given, candidates not taken, explanations; conventions §15). For "왜" questions about the overview, PRD, stack or plan, look here before the log.
+   5. Commit history: `git log --oneline --grep <ID or term>` and, for when a line changed, `git log -S <term> --oneline -- <file>`.
+   6. Archive: `archive/` (finished phase files with their card folders `archive/plan/phase-N/<ID>.md`, replaced ADRs, old history rows, processed feedback) and the `paths.records` of an adopted project (finished-task records, research, test reports).
+   7. Chat transcripts, last resort and only if the above found nothing: tell the user the documents do not record it, and ask before searching local session transcripts.
 4. Check that the answer is current: a newer ADR may replace an older one (`대체됨 → ADR-NNNN`), a later revision may change a spec. Follow the chain to the latest and say if it changed over time (old → new, with dates and reason IDs).
 5. Answer in a few lines: the answer, then the sources as links with sections or IDs (`[ADR-0006](docs/decisions/0006-....md)`, `docs/spec/storage.md §저장`, `T-004` log entry, commit `abc1234`). Quote at most a short phrase from a source. Say how sure you are when sources disagree or only the log mentions it.
 6. If nothing is recorded, say so plainly and suggest recording it (`/docket:decide` for a decision, `/docket:revise` to add it to a spec).

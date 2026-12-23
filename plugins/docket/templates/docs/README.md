@@ -14,6 +14,7 @@
 | [tech-stack.md](tech-stack.md) | 기술 선택과 명령 |
 | [spec/architecture.md](spec/architecture.md) | 구조, 의존 규칙, 테스트 전략 |
 | [decisions/README.md](decisions/README.md) | 채택된 결정 목록 |
+| [interview/](interview/) | 단계마다 묻고 답한 것의 요약 |
 | [plan/roadmap.md](plan/roadmap.md) | 단계와 작업 계획 |
 | [log/](log/) | 작업마다 일지 항목 하나 |
 | [checklist.md](checklist.md) | 리뷰에서 배운 점검 항목 |

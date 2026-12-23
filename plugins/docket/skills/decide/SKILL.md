@@ -37,8 +37,9 @@ This skill is also the procedure other Docket skills follow when they write an A
 1. Number: highest ADR number found in `decisions/` and `archive/decisions/` + 1, four digits. File `decisions/NNNN-<kebab-case-english-title>.md`; cite it as `ADR-NNNN`.
 2. Fill the template: title in Korean, `상태: 채택` (or `제안`), date, 관련 (REQ/NFR, documents, the ADR it replaces), 배경, 결정, 대안과 버린 이유 table, 결과 (좋아지는 것, 감수하는 것, 바뀌는 문서와 작업). Remove the template's guidance line. No `{{` placeholder may remain.
 3. Index: add a row to `decisions/README.md` for an adopted ADR. Do not list `제안` ADRs as adopted; mention them in STATUS 미정 사항 instead.
-4. Replacement: in the old ADR change only the status line to `대체됨 → ADR-NNNN` (an ADR is never otherwise edited), and remove its row from the index. It moves to `archive/decisions/` at the end of the phase, not now.
-5. Follow-through: list the documents and task cards the decision affects (from 결과). Do not edit approved documents here; add the ones that need a change to `고칠 문서` in STATUS (conventions §9) and tell the user which they are (or, when called from `tech-stack`/`spec`, let that skill update its own document).
+4. An ADR that was never committed (`git log --oneline -- <file>` prints nothing) is not replaced: rewrite it under its number (conventions §4).
+5. Replacement of a committed ADR: in the old ADR change only the status line to `대체됨 → ADR-NNNN` (an ADR is never otherwise edited), and remove its row from the index. It moves to `archive/decisions/` at the end of the phase, not now.
+6. Follow-through: list the documents and task cards the decision affects (from 결과). Do not edit approved documents here; add the ones that need a change to `고칠 문서` in STATUS (conventions §9) and tell the user which they are (or, when called from `tech-stack`/`spec`, let that skill update its own document).
 
 ## 4. Finish
 
