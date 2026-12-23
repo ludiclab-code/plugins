@@ -1,14 +1,105 @@
-# LudicLab 플러그인 모음
+# LudicLab Plugins
 
-**한국어** | [English](README.en.md)
+<details name="lang">
+<summary><b>English</b></summary>
+
+**A collection of Claude Code plugins**
+
+A collection of [Claude Code](https://code.claude.com/docs/en/overview) plugins by LudicLab-code. The repository itself is the marketplace (`ludiclab`) and can hold several plugins.
+
+## Plugins
+
+| Name | What it does |
+| --- | --- |
+| **Docket** (`docket`) | Document-driven development. It interviews you to write the product, tech stack, design and plan documents, then implements, verifies, reviews and commits one task card at a time. Decisions and history stay in the repository's `docs/`. It includes **Docket Board**, a desktop app that shows the cards of several projects on one screen and lets you hand work to Claude ([details](plugins/docket/README.md)) |
+
+Docket's documents and screens are in Korean.
+
+## Install
+
+Install [Claude Code](https://code.claude.com/docs/en/setup) and log in first. Then run these in a terminal (PowerShell on Windows):
+
+```
+claude plugin marketplace add ludiclab-code/plugins
+claude plugin install docket@ludiclab
+```
+
+If Claude Code is already open, run `/reload-plugins` or restart it to see the commands.
+
+## Update
+
+Automatic updates are off by default for marketplaces you add yourself. Turn them on under `/plugin` → Marketplaces → `ludiclab`, or update by hand:
+
+```
+claude plugin marketplace update ludiclab
+claude plugin update docket@ludiclab
+```
+
+## Folder layout
+
+```
+plugins/                        repository root = marketplace
+├── .claude-plugin/
+│   └── marketplace.json        list of plugins in this repository
+├── plugins/                    published plugins, one folder each
+│   └── <name>/
+│       ├── .claude-plugin/
+│       │   └── plugin.json     name, version, description, user options
+│       ├── skills/             one folder per skill, with a SKILL.md
+│       ├── agents/             subagents
+│       ├── hooks/              hooks.json
+│       ├── scripts/            scripts run by hooks and skills
+│       ├── reference/          shared rules the skills read
+│       ├── templates/          document templates copied into your project
+│       └── README.md           user guide (Korean and English)
+├── docs/                       development documents (not published)
+│   └── <name>/                 overview, plan, decisions and log per plugin
+└── tools/                      maintenance and test tools (not published)
+```
+
+Docket also has `board/`, which holds the board's page.
+
+## Rules
+
+- The folder name, `name` in `plugin.json` and `name` in the `marketplace.json` entry must match.
+- To add a plugin, create `plugins/<name>/` and add `{ "name": "<name>", "source": "./plugins/<name>", "description": "..." }` to `plugins` in `marketplace.json`. Add a row to the plugin table above too.
+- A plugin uses only files inside its own folder. Installing copies just that folder, so it cannot refer to other plugins or to files at the repository root. If several plugins need the same file, each keeps its own copy.
+- Development documents go in `docs/<name>/`. Anything inside `plugins/<name>/` is copied on install.
+- Each README holds both Korean and English; click a language name to switch. Korean is the original. When it changes, update the English in the same commit.
+- Commit messages start with the plugin name (for example `docket: T-001 ...`). Changes to the whole repository start with `repo:`.
+- Each plugin folder has its own `LICENSE`, and `plugin.json` states the `license`, because only that folder is copied on install.
+- To deliver a change to users, raise `version` in `plugin.json`. Commits that do not raise it never reach installed copies.
+
+## Testing during development
+
+```
+claude plugin validate .
+claude plugin validate plugins/<name>
+claude --plugin-dir plugins/<name>
+python tools/docket-test/test_hooks.py
+python tools/docket-test/check_links.py .
+```
+
+You can also add your local clone as a marketplace: `claude plugin marketplace add <path to your clone>`. After a change, reload with `/reload-plugins`.
+
+## License
+
+Copyright (c) 2026 LudicLab-code. Unless stated otherwise, the contents of this repository are licensed under [CC BY-ND 4.0](LICENSE). A plugin may grant additional permissions; see its README.
+
+</details>
+
+<details name="lang" open>
+<summary><b>한국어</b></summary>
+
+**LudicLab 플러그인 모음**
 
 LudicLab-code가 만드는 [Claude Code](https://code.claude.com/docs/en/overview) 플러그인을 모아 둔 저장소다. 저장소 자체가 마켓플레이스(`ludiclab`)이고, 플러그인 여러 개를 함께 담는다.
 
 ## 플러그인
 
-| 이름 | 하는 일 | 설명 |
-| --- | --- | --- |
-| **Docket** (`docket`) | 문서 주도 개발. 인터뷰로 기획·기술 스택·설계·계획 문서를 만들고, 작업 카드 하나씩 구현·검증·리뷰·커밋한다. 결정과 경과는 저장소의 `docs/`에 남는다. 여러 프로젝트의 카드를 한 화면에서 보고 일을 시키는 데스크톱 앱 **Docket 보드**가 들어 있다 | [한국어](plugins/docket/README.md) · [English](plugins/docket/README.en.md) |
+| 이름 | 하는 일 |
+| --- | --- |
+| **Docket** (`docket`) | 문서 주도 개발. 인터뷰로 기획·기술 스택·설계·계획 문서를 만들고, 작업 카드 하나씩 구현·검증·리뷰·커밋한다. 결정과 경과는 저장소의 `docs/`에 남는다. 여러 프로젝트의 카드를 한 화면에서 보고 일을 시키는 데스크톱 앱 **Docket 보드**가 들어 있다 ([설명](plugins/docket/README.md)) |
 
 Docket의 문서와 화면은 한국어다.
 
@@ -48,8 +139,7 @@ plugins/                        저장소 루트 = 마켓플레이스
 │       ├── scripts/            훅과 스킬이 돌리는 스크립트
 │       ├── reference/          스킬이 함께 읽는 공통 규칙
 │       ├── templates/          사용자의 프로젝트에 복사하는 문서 틀
-│       ├── README.md           사용자를 위한 설명 (한국어)
-│       └── README.en.md        사용자를 위한 설명 (영어)
+│       └── README.md           사용자를 위한 설명 (한국어·영어)
 ├── docs/                       개발 문서 (배포되지 않음)
 │   └── <이름>/                 플러그인마다 개요, 계획, 결정, 일지
 └── tools/                      저장소 관리 스크립트와 시험 도구 (배포되지 않음)
@@ -63,7 +153,7 @@ Docket에는 보드 화면을 담은 `board/`가 더 있다.
 - 새 플러그인은 `plugins/<이름>/`을 만들고 `marketplace.json`의 `plugins`에 `{ "name": "<이름>", "source": "./plugins/<이름>", "description": "..." }`를 더한다. 위의 플러그인 표에도 한 줄 더한다.
 - 플러그인은 자기 폴더 안의 파일만 쓴다. 설치하면 그 폴더만 복사되므로 다른 플러그인이나 저장소 루트의 파일을 참조할 수 없다. 여러 플러그인에 같은 파일이 필요하면 각 폴더에 복사본을 둔다.
 - 개발 문서는 `docs/<이름>/`에 둔다. `plugins/<이름>/` 안에 두면 설치할 때 함께 복사된다.
-- README는 한국어(`README.md`)가 원본이다. 고치면 영어판(`README.en.md`)도 같은 커밋에서 고친다.
+- README 하나에 한국어와 영어를 함께 두고, 제목을 눌러 바꿔 본다. 한국어가 원본이고, 고치면 영어도 같은 커밋에서 고친다.
 - 커밋 메시지는 플러그인 이름으로 시작한다 (예: `docket: T-001 ...`). 저장소 공통 변경은 `repo:`로 시작한다.
 - 플러그인 폴더에도 `LICENSE`를 두고 `plugin.json`에 `license`를 적는다. 설치하면 그 폴더만 복사된다.
 - 사용자에게 변경을 보내려면 `plugin.json`의 `version`을 올린다. 버전을 올리지 않은 커밋은 설치된 쪽에 전달되지 않는다.
@@ -83,3 +173,5 @@ python tools/docket-test/check_links.py .
 ## 라이선스
 
 Copyright (c) 2026 LudicLab-code. 따로 표시하지 않으면 이 저장소의 내용은 [CC BY-ND 4.0](LICENSE)을 따른다. 플러그인마다 추가 허락이 있을 수 있으니 각 플러그인의 README를 본다.
+
+</details>

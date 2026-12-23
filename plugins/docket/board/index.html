@@ -183,7 +183,7 @@ dl div{padding:11px 16px;border-top:1px solid var(--line)}dl div:first-child{bor
 <script>
 {
 const $ = i => document.getElementById(i);
-const VERSION = "0.8.2"; // plugin.json의 version과 같아야 한다 (test_hooks.py가 확인)
+const VERSION = "0.8.3"; // plugin.json의 version과 같아야 한다 (test_hooks.py가 확인)
 document.title = `Docket 보드 ${VERSION}`;
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";");
 const store = {get(k, d) { try { return JSON.parse(localStorage.getItem("docket." + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem("docket." + k, JSON.stringify(v)); } catch {} }};
@@ -520,7 +520,7 @@ const views = {
   feedback() { return `<section class="sec panel h0"><h2>피드백${tag(P.fb.length, "")}</h2>${P.fb.length ? `<ul>${P.fb.map(f => `<li>${tag(f.state || "상태 없음", f.state === "처리됨" ? "s-done" : f.state === "열림" ? "s-run" : "n")} ${P.d.live ? `<button class="lnk" data-open="${esc(f.path)}">${esc(f.title)}</button>` : esc(f.title)}</li>`).join("")}</ul>` : `<p class="dim">기록된 피드백이 없습니다.</p>`}</section>`; },
 };
 const TABS = [["board", "보드"], ["list", "목록"], ["status", "현황"], ["docs", "문서"], ["feedback", "피드백"], ["term", "터미널"]];
-function nextOf(p) { const n = p.status.next, wait = (p.cur?.cards || []).filter(c => c.state === "대기"); return wait.find(c => n.startsWith(c.id) && !/[\w-]/.test(n[c.id.length] || "")) || wait.find(c => !waits(c, p).length) || wait[0]; }
+function nextOf(p) { const n = p.status.next, wait = (p.cur?.cards || []).filter(c => c.state === "대기"); return wait.find(c => n.startsWith(c.id) && !/[\w-]/.test(n[c.id.length] || "")) || wait.find(c => waits(c, p).every(i => p.cur.cards.some(x => x.id === i && x.state === "진행"))) || wait[0]; } // 지금 하는 작업은 끝난 것으로 보고 그다음을 고른다
 function before(p) { // 카드가 생기기 전의 요약. STATUS는 단계를 마칠 때만 바뀌므로 단계 문서와 지금 시킨 명령을 본다
   const l = p.stages, o = [...projs.values()].find(o => o.p === p), m = o && mood(o), run = m && l.find(x => x.cmd === told(o)[1]), x = run || l.find(x => x.now), i = l.indexOf(x), draft = x.state === "초안", busy = run || draft, y = l[i + 1];
   const big = t => `<p class="big">${t}</p>`, small = t => `<small>${t}</small>`;

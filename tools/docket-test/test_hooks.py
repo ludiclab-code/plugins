@@ -85,6 +85,27 @@ class BoardPicks(unittest.TestCase):
                 self.assertEqual(got, want)
 
 
+class BoardNext(unittest.TestCase):
+    """보드의 '다음 작업'. 지금 하는 작업은 끝난 것으로 보고 고른다."""
+    CASES = [  # (STATUS의 다음 작업, [(ID, 상태, 선행 작업)], 기대)
+        ("T-001 가", [("T-001", "진행", "없음"), ("T-002", "대기", "T-001"), ("T-003", "대기", "T-002"), ("T-004", "대기", "없음")], "T-002"),
+        ("T-001 가", [("T-001", "진행", "없음"), ("T-003", "대기", "T-002"), ("T-004", "대기", "없음"), ("T-002", "대기", "T-001")], "T-004"),
+        ("없음", [("T-001", "막힘", "없음"), ("T-002", "대기", "T-001"), ("T-004", "대기", "없음")], "T-004"),
+        ("T-004 나", [("T-001", "완료", "없음"), ("T-002", "대기", "T-001"), ("T-004", "대기", "없음")], "T-004"),
+    ]
+
+    def test_next(self):
+        with open(os.path.join(HERE, "..", "..", "plugins", "docket", "board", "index.html"), encoding="utf-8") as f:
+            page = f.read()
+        code = "let P;\n" + page[page.index("const field ="):page.index("const kind =")]
+        code += page[page.index("function nextOf(p)"):].split("\n", 1)[0]
+        code += """\nconsole.log(JSON.stringify(%s.map(([next, l]) => { const cards = l.map(([id, state, pre]) => ({id, state, fields: [["선행 작업", pre]]}));
+            return nextOf({status: {next}, L: {id: "T-[0-9]+"}, cur: {cards}, phases: [{cards}]}).id; })));""" % json.dumps([c[:2] for c in self.CASES])
+        r = subprocess.run(["node", "-"], input=code.encode("utf-8"), capture_output=True, timeout=30)
+        self.assertEqual(r.returncode, 0, r.stderr.decode("utf-8", "replace"))
+        self.assertEqual(json.loads(r.stdout.decode("utf-8")), [c[2] for c in self.CASES])
+
+
 class NotDocket(Base):
     def test_all_hooks_silent(self):
         for name, data in [("session-start", {}),
