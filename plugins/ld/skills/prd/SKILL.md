@@ -25,7 +25,7 @@ Follow the interview rules in conventions §15: draft the items below from the o
 
 New IDs (`REQ-`, `NFR-`, `D-`, `Q-`, `A-`, ADR numbers) follow conventions §3: unique across the project, next number = highest found anywhere under `docs/` + 1. Search before you add one.
 
-Base every candidate on the overview (core features, scope, constraints, principles, success criteria). Do not ask again what the overview already answers; build on it.
+Base every candidate on the overview (core features, scope, constraints, principles, success criteria). Do not ask again what the overview already answers; build on it. If the user gives sketches, photos or screenshots, read the images themselves and list what does not match the overview or each other (conventions §15).
 
 Items, in order:
 

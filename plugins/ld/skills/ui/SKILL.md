@@ -24,11 +24,13 @@ This skill runs only on an explicit request. Do nothing UI-related that the user
 
 ## 1. Mockups first (시안 먼저)
 
+If the user gives a sketch, photo or screenshot, open it and work from the image itself. List what does not match between it, the card and the UI spec, and ask which is right.
+
 1. List the screens in scope with their ID (`SCR-NNN` from the UI spec if it exists; otherwise a short English kebab name such as `home`, and say that IDs come with the UI spec). For each, one line on what it must show, from the card's 완료 기준 and the REQ acceptance criteria.
 2. Screen size: from the UI spec, the tech stack or the PRD (a device screen, a window, a phone width). If none says it, ask once and propose recording it in the UI spec.
 3. Write one self-contained HTML file per screen: `docs/ui/phase-N/<screen>.html`, with `<meta charset="utf-8">` and `<meta name="ld-size" content="WxH">`, inline CSS only, no network resources, realistic sample data, the states the card needs (normal, empty, error) as separate files `<screen>-empty.html` when they differ. Use the UI spec's design values; mark a new value with an HTML comment `<!-- 새 값 -->` so it can go into the spec. Make 2-3 variants (`<screen>-a.html`, `-b`) only when the user asks or a layout choice is genuinely open; recommend one.
 4. Render each: `sh "${CLAUDE_PLUGIN_ROOT}/scripts/ld.sh" shot docs/ui/phase-N/<screen>.html`. If it fails (no browser), keep the HTML, say the image could not be made and why, and go on.
-5. Show the result: the image files (open them so the user sees them, or give the paths), one line per screen on what it shows, and the new design values. Ask what to change ("고칠 곳만 알려 주세요"), apply, render again. Repeat until the user is satisfied.
+5. Show the result: the image files (open them so the user sees them, or give the paths), one line per screen on what it shows, and the new design values. Ask what to change ("고칠 곳만 알려 주세요"; the user may mark up the image and give it back, so open it and read the marks), apply only that, and render again. Whatever is not marked or named stays as it was. Repeat until the user is satisfied.
 6. Record:
    - `docs/ui/phase-N/README.md` (from the template if missing): one row per screen with links to HTML and PNG, the related task IDs, and the date. Keep earlier rows; a changed screen updates its row.
    - For a task: add the line `- 시안: [<screen>](<relative link to the PNG>)` to the card file (one line per screen). This is not one of the card's required fields and does not change its state.

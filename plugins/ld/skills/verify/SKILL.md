@@ -8,7 +8,7 @@ argument-hint: "[묶음 ID (예: B1) 또는 작업 ID들 (선택, 없으면 검�
 
 Language rule: write everything the user sees in Korean, every sentence of every reply included (the first line too, also after long tool work). Keep IDs, paths, code and commands in English.
 
-Before starting, read `../../reference/conventions.md` (relative to this skill's folder), especially §6 (verification batches), §8 and §11. The card command is `sh "${CLAUDE_PLUGIN_ROOT}/scripts/ld.sh" card` (run from the repository root).
+Before starting, read `../../reference/conventions.md` (relative to this skill's folder), especially §6 (verification batches), §8, §11 and §17. The card command is `sh "${CLAUDE_PLUGIN_ROOT}/scripts/ld.sh" card` (run from the repository root).
 
 ## 0. Readiness
 
@@ -20,7 +20,7 @@ Before starting, read `../../reference/conventions.md` (relative to this skill's
 ## 1. One slow run
 
 1. Build one plan: the slow verification of the batch line, or each card's `느린 검증`; when cards name the same procedure, run it once. Map each card's done-criterion items to what the run will show.
-2. Commands (build, flash, a test on hardware): run them once, in the background when long, and keep the full output. Record command, exit code, key result.
+2. Commands (build, flash, a test on hardware): run them once, in the background when long, and keep the full output. Say in one line what is starting. Run commands that do not depend on each other at the same time, unless they share a device, a port, a build folder or data. Record command, exit code, key result.
 3. Checks only a person can do (a screen on the device, hardware behavior): give the user one combined checklist for all cards in scope, grouped by card, each item an observable result taken from the card's done criterion, with the steps to get there (e.g. one flash, then the screens in order). The user's reported result is the evidence, marked as reported by the user.
 
 ## 2. Judge each card
@@ -31,7 +31,7 @@ For each card: `PASS` only when every done-criterion item is shown by the run or
 
 1. Find the cause: read the error and the failing item, compare with each card's 바뀔 파일 and its commit (`git log --grep <ID>`, `git show --stat`). If two cards could be the cause, say so; offer to build at the earlier commit to separate them (`git stash` is not needed: the tree is clean; use a temporary worktree, never reset the branch).
 2. Show the cause and the options; the user chooses:
-   - fix it now: change only the card's 바뀔 파일 (more files need the user's yes and a card update), run the card's fast verification, get a fresh-context review (`ld:code-reviewer`, conventions §11, one decision for the findings), and commit `<ID> 고침: <요약>` after the user says yes, with a short log entry `## <ID> 고침 — YYYY-MM-DD` (한 일, 검증, 리뷰) in the same commit; then run the slow verification again for the failing cards (and for cards whose files the fix touched);
+   - fix it now: change only the card's 바뀔 파일 and side files (conventions §6; other files need the user's yes and a card update), run the card's fast verification, get a fresh-context review (`ld:code-reviewer`, conventions §11: check each finding first, one decision), run the full test suite once on the final code (conventions §17), and commit `<ID> 고침: <요약>` after the user says yes, with a short log entry `## <ID> 고침 — YYYY-MM-DD` (한 일, 검증, 리뷰) in the same commit; then run the slow verification again for the failing cards (and for cards whose files the fix touched);
    - leave it: the card stays `검증대기` with the failure written in the log entry; or set it `막힘` with a one-sentence reason (`ld.sh card <ID> 막힘 <이유>`);
    - a new card for the fix (`/ld:plan`), when the fix is not small.
 3. Never revert or rewrite earlier commits.

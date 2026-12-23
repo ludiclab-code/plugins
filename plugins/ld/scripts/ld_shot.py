@@ -18,6 +18,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 USAGE = ("사용법: ld.sh shot <시안.html> [출력.png] [--size WxH]\n"
@@ -71,13 +72,43 @@ def png_size(path):
     return struct.unpack(">II", head[16:24])
 
 
+def png_done(path):
+    """PNG가 끝(IEND)까지 써졌는지."""
+    try:
+        with open(path, "rb") as f:
+            data = f.read()
+    except OSError:
+        return False
+    return data[:8] == b"\x89PNG\r\n\x1a\n" and data[-8:-4] == b"IEND"
+
+
+def wait_png(path, seconds=20):
+    """새 Edge는 실행 명령이 먼저 끝나고 이미지를 나중에 쓰므로 다 써질 때까지 기다린다."""
+    end = time.monotonic() + seconds
+    while not png_done(path):
+        if time.monotonic() > end:
+            return False
+        time.sleep(0.1)
+    return True
+
+
+def remove_profile(prof):
+    """브라우저가 아직 임시 프로필을 쓰고 있을 수 있어 몇 번 다시 지운다."""
+    for _ in range(20):
+        shutil.rmtree(prof, ignore_errors=True)
+        if not os.path.exists(prof):
+            return
+        time.sleep(0.25)
+
+
 def shoot(browser, html_path, out, size):
     out = os.path.abspath(out)
     if os.path.exists(out):
         os.remove(out)
     os.makedirs(os.path.dirname(out) or ".", exist_ok=True)
     w, h = size
-    with tempfile.TemporaryDirectory() as prof:
+    prof = tempfile.mkdtemp(prefix="ld-shot-")
+    try:
         args = [browser, "--headless=new", "--disable-gpu", "--hide-scrollbars", "--no-first-run",
                 "--no-default-browser-check", f"--user-data-dir={prof}", "--force-device-scale-factor=1",
                 f"--window-size={w},{h}", f"--screenshot={out}",
@@ -87,7 +118,10 @@ def shoot(browser, html_path, out, size):
         except (OSError, subprocess.TimeoutExpired) as e:
             print(f"LD shot: 브라우저를 실행하지 못했습니다: {e}", file=sys.stderr)
             return False
-    if not os.path.isfile(out) or os.path.getsize(out) == 0:
+        ok = wait_png(out)
+    finally:
+        remove_profile(prof)
+    if not ok:
         print(f"LD shot: 이미지가 만들어지지 않았습니다 ({browser}).", file=sys.stderr)
         return False
     return True

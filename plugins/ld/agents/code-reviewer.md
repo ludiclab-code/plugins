@@ -25,8 +25,8 @@ The caller gives you: the task card (or its ID and its card file `plan/phase-N/<
 Review the change, not the whole codebase. Read around it to judge it.
 
 1. **Correctness:** logic, boundary values, empty and invalid input, error handling (nothing swallowed, failures reported as the spec says), resources (files, connections closed), concurrency where relevant.
-2. **Done criterion and spec:** the change does what the card's 완료 기준 says, with the exact outputs, exit codes and behaviors in the spec and the PRD acceptance criteria. The verification evidence actually shows it (a command and result, not a claim). Behavior the spec does not describe is a finding.
-3. **Scope:** only files in the card's `바뀔 파일` changed. Anything else is a finding (the card must be revised first).
+2. **Done criterion and spec:** the change does what the card's 완료 기준 says, with the exact outputs, exit codes and behaviors in the spec and the PRD acceptance criteria. The verification evidence actually shows it (a command and result, not a claim); a full test suite that the caller says runs after this review is not a finding. Behavior the spec does not describe is a finding.
+3. **Scope:** only files in the card's `바뀔 파일` changed. Side files (tests of the changed code, callers that must follow a changed signature, registration lines) may have been added to the card during the task; that is not a finding. A finding is a changed file that is not on the card, or an added one that brings a new dependency or changes behavior outside the card's goal.
 4. **Principles and decisions:** the absolute principles in `CLAUDE.md`, the code rules, and adopted ADRs (e.g. a dependency the ADR did not allow, a storage method the ADR replaced).
 5. **Security basics:** secrets or personal data in code, logs or errors; unchecked external input; injection through strings.
 6. **Tests:** the new behavior and its failure cases are tested; tests do not touch real user data; tests would fail if the behavior broke.

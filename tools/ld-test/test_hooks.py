@@ -343,6 +343,29 @@ class CardFiles(Base):
         self.assertNotIn("T-002 —", out)
         self.assertNotIn("[머리말] docs/plan/phase-1/", out)  # 카드 파일에는 머리말이 없다
 
+    def test_merged_card(self):
+        """합친 카드: 없앤 ID는 `합친 작업` 줄이 있으면 정의된 것으로 보고, 카드 파일이 남아 있으면 중복."""
+        os.remove(os.path.join(self.ld, "docs/plan/phase-1/T-003.md"))
+        phase = (PHASE_HEAD + "- [T-001](phase-1/T-001.md) 뼈대 — 완료\n"
+                 "- [T-002](phase-1/T-002.md) 할 일 추가와 지우기 — 대기\n")
+        files = {
+            "docs/plan/phase-1.md": phase,
+            "docs/plan/phase-1/T-002.md": card("T-002", "할 일 추가와 지우기"),
+            "docs/log/2026-12.md": "# 2026-12\n\n## T-000 준비\n\n- 다음 작업에 영향: T-003 메모\n",
+        }
+        write(self.ld, files)
+        code, out, _ = run(["precheck", self.ld])
+        self.assertEqual(code, 1)
+        self.assertIn("T-003", out)
+        files["docs/plan/phase-1/T-002.md"] += "- 합친 작업: T-003\n"
+        write(self.ld, files)
+        code, out, _ = run(["precheck", self.ld])
+        self.assertEqual(code, 0, out)
+        write(self.ld, {"docs/plan/phase-1/T-003.md": card("T-003", "지우기")})
+        code, out, _ = run(["precheck", self.ld])
+        self.assertEqual(code, 1)
+        self.assertIn("여러 곳에서 정의", out)
+
     def test_orphan_card_folder(self):
         write(self.ld, {"docs/plan/phase-2/T-009.md": card("T-009", "단계 파일 없음")})
         code, out, _ = run(["precheck", self.ld])

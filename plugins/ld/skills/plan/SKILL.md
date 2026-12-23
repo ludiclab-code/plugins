@@ -1,6 +1,6 @@
 ---
 name: plan
-description: Plan development of an LD project. Splits the work into phases (plan/roadmap.md) and writes the current phase's task cards (plan/phase-N.md lists them, one card file each in plan/phase-N/), each one purpose, one session, one commit, with basis, observable done criterion, verification command, files to change and what to read; checks readiness before asking for approval. Use after the specs are approved, at the start of each phase, or when the user says "개발 계획", "작업 나누기", "다음 단계 계획", "/ld:plan".
+description: Plan development of an LD project. Splits the work into phases (plan/roadmap.md) and writes the current phase's task cards (plan/phase-N.md lists them, one card file each in plan/phase-N/), each one checkable result, one session, one commit, with basis, observable done criterion, verification command, files to change and what to read; checks readiness before asking for approval. Use after the specs are approved, at the start of each phase, or when the user says "개발 계획", "작업 나누기", "다음 단계 계획", "/ld:plan".
 argument-hint: "[단계 번호 또는 고칠 작업 ID (선택)]"
 ---
 
@@ -36,16 +36,17 @@ Write `plan/phase-N.md` from the phase template and one card file per task, `pla
 
 Splitting rules (conventions §6):
 
-- One purpose per task. If the goal reads "A and B", split it.
+- One result per task: something that can be checked at once. Split when a card has two results that are checked separately or could be shipped separately, not because it is big. Every card costs a review, a log entry and an approval, so do not cut finer than that.
+- Merge small neighbours: consecutive small cards that change the same files and pass by the same check become one card. Keep apart `기능` and `정리` (conventions §13), and a risky part that should be proven first.
 - Fits in one session: implement, verify, review and update documents. Code and its tests go in the same task.
 - Checkable: the done criterion is an observable result, reusing the PRD acceptance wording (exact output text, exit codes) where a REQ applies. "Tests exist" or "works well" is not a done criterion.
-- Size S / M / L. An L card is split unless the user decides otherwise.
+- Size S / M / L is information, not a reason to split. An L card stays whole when it gives one result and fits one session; split it when it does not. In the summary, say in one line why each L card is one card.
 - The first task of phase 1 usually sets up the skeleton so the build and test commands from `tech-stack.md` actually run.
 - Order follows the architecture's dependency rules (lower layers first) and NFR risk (verify risky assumptions early). `선행 작업` names real dependencies only.
 - Kind `기능` changes behavior; `정리` restructures without behavior change and needs tests that pass before and after.
 - Verification batches (conventions §6), when the project's full check is slow (a long build, flashing, a device or hardware check; see `tech-stack.md` and the test strategy). Plan them together with splitting and order:
   - split so that what a fast check (host tests, lint, quick compile) can show is apart from what only the slow check shows; a card whose done criterion can only be seen on the device says so in its `느린 검증`;
-  - group consecutive cards that share the same slow check into a batch of at most `limits.pendingVerify` (default 5), and put the batch line right after its last card: `- 묶음 B1 (T-012, T-013, T-014): <느린 검증 절차> — 대기`; write the procedure so one run checks all its cards (e.g. one build and flash, then a combined device checklist);
+  - merge small cards first (above), then group consecutive cards that share the same slow check into a batch of at most `limits.pendingVerify` (default 5), and put the batch line right after its last card: `- 묶음 B1 (T-012, T-013, T-014): <느린 검증 절차> — 대기`; write the procedure so one run checks all its cards (e.g. one build and flash, then a combined device checklist);
   - risky cards (unconfirmed `[가정]`, a new hardware path, an NFR risk) are not hidden inside a batch: alone (no batch, verified fully) or first in a batch;
   - end a batch before a card that relies on an earlier card's behavior being proven by the slow check;
   - avoid two cards of one batch changing the same file, so a failure points to one card;
@@ -58,6 +59,7 @@ Before writing the cards, Grep the log for `단계 이후:` lines in `다음 작
 Every card has all template fields:
 
 - `근거`: REQ/NFR IDs and spec sections (`spec/storage.md §3`), ADR IDs where they constrain the work.
+- `목표` and `완료 기준` say what must be true, with a number where there is one (time, size, count). Do not prescribe how to implement it; constraints come from the spec and ADRs in `근거`.
 - `검증 방법`: the commands from `tech-stack.md` (or a manual check procedure when no command can show it), plus what output means pass. This is the fast check, run every time.
 - `느린 검증`: the slow check that may wait for the batch (full build, flash, device check), or `없음`.
 - `바뀔 파일`: concrete paths that follow the architecture's directory layout. Only these files may change during the task.
@@ -80,7 +82,7 @@ Every card has all template fields:
 
 For a task still in an adopted project's older form, a checklist line or a section in the phase file (conventions §6): convert it into a card file `<phase folder>/<ID>.md` and replace its line or section with the list line (same position), keeping its ID and every fact in its lines (its done condition becomes 완료 기준, its dependencies 선행 작업, notes such as 재정비 lines go under 목표 or 완료 기준 where they belong, and anything that fits no field into a short `- 메모:` line). Fill missing fields from the documents it names and ask about what you cannot find. Show the card and ask "이 카드로 바꿀까요?" before writing; the other lines of the phase file stay as they are.
 
-For a single card: change only its card file as asked (or split it into `a`/`b` cards that keep the original ID as prefix: two new card files, the old file removed, its list line replaced by two), keep the other cards, bump the phase file's revision with a history row naming the reason. A card that is `진행` is changed only with the user's explicit yes. Cards marked `다시 볼 것` by `revise` are re-checked against the changed documents here.
+For a single card: change only its card file as asked (or split it into `a`/`b` cards that keep the original ID as prefix: two new card files, the old file removed, its list line replaced by two), keep the other cards, bump the phase file's revision with a history row naming the reason. To merge `대기` cards: keep the first ID, combine the fields into its card file, remove the other card files and list lines, and point every reference to a removed ID (`선행 작업`, batch lines, notes, the REQ table) to the kept one; add the line `- 합친 작업: <removed IDs>` to the kept card (the pre-check then still knows them, and the numbers are not used again), and name them in the phase file's history row. Show the merged card and ask before writing. A card that is `진행` is changed only with the user's explicit yes. Cards marked `다시 볼 것` by `revise` are re-checked against the changed documents here.
 
 ## 5. Finish
 

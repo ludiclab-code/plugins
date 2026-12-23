@@ -86,7 +86,7 @@ ADRs: only check that the status line starts with `제안`, `채택` or `대체�
 
 ## 7. Records and commit
 
-1. `CLAUDE.md`: propose a short LD section (this project uses LD; read `docs/STATUS.md` first; tasks with `/ld:next`, one task = one commit = one log entry; task IDs follow `taskPattern`) and add it only with the user's yes. Do not change its other content.
+1. `CLAUDE.md`: propose a short LD section (this project uses LD; read `docs/STATUS.md` first; tasks with `/ld:next`, one task = one commit = one log entry; task IDs follow `taskPattern`; the 검증 범위 lines of `../../templates/CLAUDE.md`, unless the project already has its own rule on how much to test) and add it only with the user's yes. Do not change its other content.
 2. Log entry `## LD 도입 — YYYY-MM-DD` in `log/YYYY-MM.md`: 범위 (HEAD commit adopted), 짝짓기 (the mapping in short), 만든 문서, 머리말을 단 문서, 도구 정리 (deleted, kept, where moved rules went), 남은 문제 (follow-ups), 다음 작업.
 3. List all changed files and propose the commit `DOC: LD 도입` with exactly those files. Commit only after the user says yes. Do not push.
 4. Next step: `/ld:status` to check the state, then `/ld:next`. A next task still in the old checklist form is converted to an LD card first (`/ld:plan <ID>`, conventions §6).

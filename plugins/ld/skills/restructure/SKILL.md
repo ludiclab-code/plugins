@@ -51,7 +51,7 @@ For each finding chosen as 정리 작업, write a card following the `plan` skil
 - `검증 방법`: the test command before and after, and the grep/command for the structural result;
 - `바뀔 파일`: the locations in the finding; `읽을 것`: the architecture section and the specs of the modules touched;
 - `바뀔 것 같은 문서`: none, a spec, or the architecture (+ ADR) when the structure itself changes;
-- `크기`: from the finding; split an `L` unless the user decides otherwise.
+- `크기`: from the finding; split an `L` only when it holds results that are checked separately or does not fit one session (conventions §6).
 
 Extra cards, before the cleanup card when needed:
 

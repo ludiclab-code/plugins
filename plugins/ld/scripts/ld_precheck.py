@@ -187,6 +187,10 @@ class Check:
                 if card and (kind == "archive" or (kind == "card" and line.startswith("# "))
                              or (kind == "phase" and line.startswith("##"))):
                     target[card.group(1)].append(path)
+                # 합쳐서 없어진 카드: 남은 카드의 `- 합친 작업: T-013, T-014` 줄이 정의를 대신한다.
+                if kind in ("card", "archive") and line.startswith("- 합친 작업:"):
+                    for m in task_re.finditer(line):
+                        target[m.group(0)].append(path)
                 short = re.match(r"^- (" + tp + r")\s.*— 완료", line)
                 if short and kind == "archive":
                     target[short.group(1)].append(path)

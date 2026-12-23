@@ -123,7 +123,7 @@ Do not read layer 3 or 4 documents whole when a search answers the question.
 ## 6. Tasks
 
 - One task = one commit = one log entry. Plan tasks in this unit from the start.
-- A task has one purpose, fits in one session, and has a checkable done criterion. If it grows, split it (`a`/`b`) and revise the plan.
+- A task gives one result that can be checked at once, and fits in one session. Split by result, not by size: small steps that share files and the same check are one card, and an `L` card is fine when it gives one result. If a task grows a second result or no longer fits a session, split it (`a`/`b`) and revise the plan.
 - Card format: `templates/docs/plan/card.md`. Kinds: `기능` (behavior changes) and `정리` (no behavior change).
 - Every card is its own file. A phase file holds no card bodies:
   - Phase file `plan/phase-N.md` (template `templates/docs/plan/phase.md`): header, goal and done criterion, readiness check, the card list, history. The card list under `## 작업` has one line per card, in working order: `- [T-001](phase-1/T-001.md) <이름> — <상태>`.
@@ -131,6 +131,7 @@ Do not read layer 3 or 4 documents whole when a search answers the question.
   - Status lives in both places; the card file is the source. The list line repeats only the state word (`대기` / `진행` / `완료` / `막힘`, without the reason). Whoever changes a card's state changes the list line in the same edit. Progress (`status`) is counted from the card files. The pre-check reports a state mismatch, a card file missing from the list, a list line without a card file, and a file name that differs from the card's ID.
   - Relative links in a card file are relative to its own folder (`../../spec/auth.md`).
   - Splitting `T-012` into `T-012a` and `T-012b` creates both card files, removes `T-012.md`, and replaces its list line with two.
+  - Merging cards keeps the first ID; its card file gets `- 합친 작업: T-013, T-014` and the other card files and list lines are removed (`/ld:plan`).
   - A card body inside a phase file (`### T-001 …` with field lines) is the old layout and is not supported: `/ld:plan` moves each such card into its card file; the pre-check reports it.
 - An adopted project may keep tasks in its older form (a checklist line such as `- [ ] **P3-31 제목**`, or a `### P3-31` section in a phase file, with its own fields). Such a task is converted to an LD card file (`/ld:plan <ID>`), its line or section replaced by a list line, before `next` starts it; finished ones stay as they are.
 - Only one task may be `진행`. STATUS shows it and it works as a lock: `next` refuses to start another.
@@ -142,7 +143,7 @@ Do not read layer 3 or 4 documents whole when a search answers the question.
   - `verify` (`/ld:verify`) runs the slow check once for a batch or for all `검증대기` cards, checks each card's done criterion against the result, sets passed cards to `완료` and the batch line to `완료`, writes one log entry and commits `DOC: 묶음 검증 …`. A failing card stays `검증대기` until a fix commit (`T-013 고침: …`) passes.
   - A card may start while a `선행 작업` is `검증대기` (say so). `next` recommends `verify` when a batch's last card is committed or `검증대기` cards reach `limits.pendingVerify`. `phase-end` does not close a phase with `검증대기` cards.
 - `막힘` always has a one-sentence reason, also shown in STATUS.
-- Change only the files listed in `바뀔 파일`. Needing another file means stop and revise the card.
+- Change only the files listed in `바뀔 파일`, plus side files (부수 파일): a file this card's goal cannot work without and that only follows its change, namely tests of the changed code, callers that must follow a changed signature, and registration lines (build file, index, route, export). Add a side file to the card's `바뀔 파일`, report it, and go on without stopping. It is not a side file, so stop and ask (`next`, Blocking), when it means a new dependency, a change to an approved document or a dependency rule, a behavior change outside the card's goal, or a file that holds someone else's uncommitted changes.
 - Small-change fast path: a small bug or wording fix may use a short card (goal, done criterion, files). It still gets a commit and a log entry.
 
 ## 7. Commits
@@ -196,7 +197,9 @@ Changing documents during development:
 - Finding format: `R-1 높음 — src/auth/login.ts:42 — 빈 비밀번호를 통과시킨다.` followed by one sentence on why it matters. Code findings need a `file:line`.
 - Before a doc review, run the LD pre-check script (the calling skill gives the exact command) and pass its output to the reviewer, which then skips those mechanical problems (headers, `{{ }}`, broken links, size, duplicate or undefined IDs, card fields). If it cannot run (no `sh` or Python 3), say so; the reviewer checks those itself.
 - Review only what is new or changed; read around it for contradictions and duplicates.
-- Show the result to the user as a compact table, one row per finding: ID, 심각도, 내용 (one line, with `file:line` for code), 수정안 (one line). Give the why and the details only when the user asks. Let the user choose what to fix. Never fix findings on your own.
+- A reviewer's finding is a claim to check, not an order. Before showing the findings, the calling session looks at each cited place and marks it `맞음`, `틀림` (with what it saw there) or `불확실` (with what is missing). It judges only whether the finding is true. It still shows every finding, `틀림` ones included, with the reviewer's severity; the user decides.
+- Review again only when the fixes were large, and at most 2 times per task or document. If findings remain after that, show them and let the user decide.
+- Show the result to the user as a compact table, one row per finding: ID, 심각도, 확인 (`맞음`/`틀림`/`불확실`), 내용 (one line, with `file:line` for code), 수정안 (one line). Give the why and the details only when the user asks. Let the user choose what to fix. Never fix findings on your own.
 - One decision per review: ask about all findings at once (and, in `next`, the `D-`/`A-`/`Q-` candidates too), each with a prefilled recommendation (fix, or defer with a proposed reason), so the user can accept it in one answer or change only some.
 - A finding the user defers is recorded with its reason (log for tasks, the document's `Q-`/`D-` for doc reviews). Next time the same finding is shown as `보류됨`, not as a blocker. An empty or token reason is not a valid deferral.
 - A finding that repeats goes into `checklist.md` with tags, for example `[auth, src/auth/*]`.
@@ -231,6 +234,7 @@ Document stages (`kickoff`, `prd`, `tech-stack`, `spec`, `plan`) gather answers 
 - Draft first. Do not ask what earlier documents (overview, PRD, tech stack, ADRs, architecture) already answer or let you derive: fill it in and say which document it came from.
 - Batch the rest. Show several items at once as a draft (a short list or table: your proposal for each, and where useful 2-4 alternatives with one line on the effect of each) and ask the user to name only what to change ("고칠 곳만 알려 주세요"). Accepting a batch is not approval of the document (§10).
 - One question per message only for choices that are hard to reverse: an ADR-sized choice, an absolute principle, the scope (what is in or out). Each says in one line why it matters and offers 2-4 candidates, your recommendation first, with one line on the effect of each.
+- Sketches, photos and screenshots the user gives are opened and read directly, not worked from a description. When several sources (images, documents, the user's words) disagree, list what does not match and ask which is right.
 - The user may pick, edit or answer freely. What the user does not know or wants to decide later becomes a `Q-NNN` in the document's `미정 사항`.
 - Save the draft file after every answer, keeping `상태: 초안`, so the interview can resume.
 
@@ -244,5 +248,16 @@ Doc reviewer model: `ld:doc-reviewer` runs on `sonnet` as a trial (agent front m
 - Mockups are grouped per phase, not per task: `docs/ui/phase-N/` (`paths.ui`), one self-contained HTML file per screen (the source, readable in git diffs) and its PNG made with `ld.sh shot`. The folder's `README.md` lists screens, files, related tasks and dates (an index: no revision, no history).
 - A card that has a mockup gets the line `- 시안: [<screen>](<link to the PNG>)`; it is optional and not a required field.
 - When a UI spec (`spec/ui.md`, screen IDs `SCR-NNN`) exists, its screen list and design values are the source of truth and mockups are references; when they disagree, ask which is right (§9). Without a UI spec, mockups are only references.
+- `next` opens the mockup image of a card that has a `시안` line before implementing. When a mockup is revised, whatever the user did not mark or name stays as it was.
 - A before/after comparison image (`ld.sh shot compare`) can serve as verification evidence of a task when the user asked for it.
 
+## 17. How much to check, and pace
+
+- While implementing: run only the tests of what changed.
+- Full test suite: once per task, on the final code (after the review fixes, before the commit). Do not run it again when no code or test changed since it passed. A suite that takes under about a minute may run whenever useful.
+- Do not re-run passing checks, benchmark, or compare old and new unless the card or the user asks.
+- Exception: for a risky change (data migration, security, concurrency, something hard to undo) or a bug that is hard to reproduce, check as much as it needs and say why.
+- These rules limit repetition only. Every check the card and `CLAUDE.md` name still runs at least once on the final code, and evidence (§8) is still required. The slow check of a batched card follows §6.
+- Slow commands: run checks that do not depend on each other at the same time, unless they share a device, a port, a build folder or data. Never skip a check to save time.
+- Updates: before starting, say in a sentence or two what you will do; then one line when a major part starts, the plan changes, or something slow starts (what it is).
+- Other work worth doing that you notice: list it at the end (a new card or `plan/debt.md`), and leave it alone.

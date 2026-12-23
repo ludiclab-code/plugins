@@ -8,7 +8,7 @@ argument-hint: "[작업 ID (선택, 없으면 STATUS의 다음 작업)]"
 
 Language rule: write everything the user sees in Korean, every sentence of every reply included (the first line too, also after long tool work). Keep IDs, paths, code and commands in English.
 
-Before starting, read `../../reference/conventions.md` (relative to this skill's folder), especially §5-§11 and §14. The log entry format is `../../templates/docs/log/entry.md`; the checklist template is `../../templates/docs/checklist.md`.
+Before starting, read `../../reference/conventions.md` (relative to this skill's folder), especially §5-§11, §14 and §17. The log entry format is `../../templates/docs/log/entry.md`; the checklist template is `../../templates/docs/checklist.md`.
 
 Settings (user options):
 - Approval strictness: `${user_config.approvalStrictness}`
@@ -32,39 +32,40 @@ One run of this skill = one task = one commit = one log entry. Never start a sec
 
 ## 1. Read (layer 2) and replan
 
-1. Read the sections listed in `읽을 것` (by `§`, not whole documents), the card's `근거` IDs as needed, and the checklist items (`docs/checklist.md`) whose tags or path patterns overlap `바뀔 파일`. Do not read other documents unless a judgment needs them (layer 3), and search rather than read whole (layer 4).
+1. Read the sections listed in `읽을 것` (by `§`, not whole documents), the card's `근거` IDs as needed, and the checklist items (`docs/checklist.md`) whose tags or path patterns overlap `바뀔 파일`. Do not read other documents unless a judgment needs them (layer 3), and search rather than read whole (layer 4). If the card has a `시안` line, open the PNG itself and look at it; if it disagrees with the card or the UI spec, list the differences and ask which is right (conventions §16).
 2. Replan before writing code:
    - Take what earlier tasks handed forward: the card's `앞 작업 메모` lines, and the log entries that name this task ID (their `다음 작업에 영향` lines). Grep for deferred review findings that name these files. Apply what still holds.
    - If a premise changed (an earlier task changed an interface, a spec section, an ADR), fix the card and the spec first when the change is inside this task's scope (conventions §9), and tell the user. If it is outside the scope or changes an approved decision, go to "Blocking" below.
    - Look for existing code that already does part of this (Grep names, similar functions). Reuse it.
    - Check that the feature fits the current structure and the architecture's dependency rules. If it only fits with a workaround (special-case branch, temporary adapter, duplicated logic), do not force it: go to "Blocking" and propose a `정리` task before this one.
 3. If the card does not say something the work needs, ask; do not guess.
-4. Replan report: before writing code, show the user a short `재계획 결과`, one line per check, each with what was looked at and what came of it. "바꿀 것 없음" is a valid result but must name what was checked (e.g. `앞 작업에서 받은 것: 메모 0건, 일지에서 T-014 언급 0건 → 바꿀 것 없음`). Checks: 앞 작업에서 받은 것, 보류된 리뷰 지적, 전제 변화 (interfaces, spec sections, ADRs the card relies on), 재사용할 코드, 구조 적합. If a check changed the card or a spec, say what changed. Then continue without waiting, unless a check leads to "Blocking". The same lines go into the log entry's `재계획`.
+4. Replan report: before writing code, show the user a short `재계획 결과`, one line per check, each with what was looked at and what came of it. "바꿀 것 없음" is a valid result but must name what was checked (e.g. `앞 작업에서 받은 것: 메모 0건, 일지에서 T-014 언급 0건 → 바꿀 것 없음`). Checks: 앞 작업에서 받은 것, 보류된 리뷰 지적, 전제 변화 (interfaces, spec sections, ADRs the card relies on), 재사용할 코드, 구조 적합. If a check changed the card or a spec, say what changed. End it with one or two sentences on what you will do. Then continue without waiting, unless a check leads to "Blocking". The same lines go into the log entry's `재계획`.
 
 ## 2. Implement
 
-- Change only files listed in `바뀔 파일`. Needing another file means "Blocking" (the card must be revised first), unless the user approves adding it to the card now; then update the card's 바뀔 파일 in the same task.
+- Change only files listed in `바뀔 파일`, plus side files as conventions §6 defines them (tests of the changed code, callers that must follow, registration lines): add each to the card's 바뀔 파일, tell the user in one line, and go on. Any other file means "Blocking", unless the user approves adding it to the card now.
 - Document first: if implementing makes a spec detail concrete or different and that document is in `바뀔 것 같은 문서`, edit the spec first (revision +0.1, one history row whose 이유 is the task ID), then the code.
 - If a file in 바뀔 파일 has changes you did not make (seen in step 0.4 or now), do not overwrite them; ask.
-- Follow `CLAUDE.md` code rules and the review guide's 주요 위험. Write the tests together with the code.
+- Follow `CLAUDE.md` code rules and the review guide's 주요 위험. Write the tests together with the code, and while working run only the tests of what changed (conventions §17).
 
 ## 3. Verify with evidence
 
 0. Fast or full (conventions §6, verification batches): the card's `검증 방법` is the fast check, always run. Its `느린 검증` (a full build, flashing, a device check) is deferred when the card is in a batch line of its phase file, or when the user asked for it ("빌드는 나중에 묶어서"); it is run now when the card has no batch and no such request, or when the user asked ("이번 작업은 바로 빌드까지 해줘"). Say which applies before running anything.
-1. Run exactly what the card's `검증 방법` says (and its `느린 검증` unless deferred), plus the project's test and lint commands from `CLAUDE.md` if the card does not include them. If a listed command does not work on this OS (e.g. a PowerShell-only command on macOS), run the equivalent and record both.
+1. Run exactly what the card's `검증 방법` says (and its `느린 검증` unless deferred), plus the project's lint command from `CLAUDE.md` if the card does not include it. The project's full test suite waits for step 4.7, unless it takes under about a minute or the change is risky (conventions §17). Run independent slow checks at the same time, and say in one line when a slow one starts. If a listed command does not work on this OS (e.g. a PowerShell-only command on macOS), run the equivalent and record both.
 2. Record for each command: the command, exit code, key result (e.g. "12 passed"), verdict `PASS`/`FAIL`.
 3. On `FAIL`, fix and run again; the evidence is from the final run. Never claim `완료` without evidence.
 4. A manual check (screen, device, another OS) that you cannot do: ask the user to do it and give the exact steps; their reported result is the evidence, marked as reported by the user.
-5. Check each item of `완료 기준` against the evidence; name any item not shown. When the slow check is deferred, mark the items only it can show as `묶음 검증에서 확인`; they are not failures.
+5. Check each item of `완료 기준` against the evidence; name any item not shown. If the card has a mockup and the screen can be captured, look at the result beside it and name the differences (no comparison image unless the user asked). When the slow check is deferred, mark the items only it can show as `묶음 검증에서 확인`; they are not failures.
 
 ## 4. Code review (fresh context)
 
 1. Confirm with `git status --short` that only this task's files changed (plus the card and STATUS edits).
-2. Call the LD code reviewer agent (`ld:code-reviewer`) in a fresh context. Give it: the card (ID and card file path), the changed files and the diff (`git diff` plus new untracked files), the verification evidence, the spec sections and ADRs from 근거/읽을 것, and earlier deferred findings for these files with their reasons. If no reviewer agent is available, say that the review was skipped and why.
+2. Call the LD code reviewer agent (`ld:code-reviewer`) in a fresh context. Give it: the card (ID and card file path), the changed files and the diff (`git diff` plus new untracked files), the verification evidence (say that the full suite runs after the review if it has not run yet), the side files added, the spec sections and ADRs from 근거/읽을 것, and earlier deferred findings for these files with their reasons. If no reviewer agent is available, say that the review was skipped and why.
 3. While it runs: start the reviewer in the background when the agent tool allows it, and meanwhile do the parts of step 5 that do not depend on the review: forward impact (5.2), spec sync (5.3), the log entry draft with 리뷰 left open (5.6), and the `D-`/`A-`/`Q-` candidates (5.5, collect only). Do not touch code or tests while the reviewer runs. If it cannot run in the background, run it first and do these afterwards.
-4. One decision: when the review is back, ask the user once for both the findings to fix and the candidates to record (conventions §11). Prefill a recommendation for each: fix, or defer with a proposed reason; record or not. With a question tool (AskUserQuestion), put the findings in one question (options such as `권장대로`, `모두 수정`, `직접 고름`, with the recommendation spelled out in the first option) and the candidates in another (multi-select); without one, send one message with numbered items and a recommendation each, so the user can answer `권장대로` or by number. Never fix findings on your own. If there are no findings and no candidates, skip this step and say so.
-5. Fix the chosen ones, then run the verification again (new evidence). Re-review only if the fixes were large; say which you did. If the fixes change what later cards need, update the forward impact from step 4.3.
-6. A deferred finding needs a reason; the recommended option proposes one. If the user defers without a reason, ask for it. An empty or token reason ("나중에") is not a deferral; say so and ask again. Record finding and reason in the log entry.
+4. Check, then one decision: when the review is back, first look at each finding's `file:line` yourself and mark it `맞음`, `틀림` or `불확실` with what you saw (conventions §11). Show all of them; recommend no fix for a `틀림` one, with the reason. Then ask the user once for both the findings to fix and the candidates to record (conventions §11). Prefill a recommendation for each: fix, or defer with a proposed reason; record or not. With a question tool (AskUserQuestion), put the findings in one question (options such as `권장대로`, `모두 수정`, `직접 고름`, with the recommendation spelled out in the first option) and the candidates in another (multi-select); without one, send one message with numbered items and a recommendation each, so the user can answer `권장대로` or by number. Never fix findings on your own. If there are no findings and no candidates, skip this step and say so.
+5. Fix the chosen ones, then run the card's fast check and the tests of what the fixes changed (new evidence). Re-review only if the fixes were large, at most 2 times (conventions §11); say which you did. If the fixes change what later cards need, update the forward impact from step 4.3.
+6. A deferred finding needs a reason; the recommended option proposes one. If the user defers without a reason, ask for it. An empty or token reason ("나중에") is not a deferral; say so and ask again. Record finding and reason in the log entry. A `틀림` finding needs no deferral reason: log it as `틀림: <본 것>`.
+7. Final check: run the project's full test suite once on the final code, before step 5.1. Skip it only if it already passed and no code or test changed since. On `FAIL`, fix, run the affected tests, then the full suite again; a large fix goes back to step 4.2 within the review limit. This is the evidence for the log.
 
 ## 5. Documents and log
 
@@ -93,7 +94,7 @@ One run of this skill = one task = one commit = one log entry. Never start a sec
 
 ## Blocking
 
-When the work cannot continue inside the card (a file outside 바뀔 파일, a change to an approved document or decision, a structure that only fits with a workaround, missing information the user cannot answer now):
+When the work cannot continue inside the card (a file outside 바뀔 파일 that is not a side file, a change to an approved document or decision, a structure that only fits with a workaround, missing information the user cannot answer now):
 
 1. Run `sh "${CLAUDE_PLUGIN_ROOT}/scripts/ld.sh" card <ID> 막힘 <한 문장 이유>` (or edit by hand): the card file gets `상태: 막힘(<이유>)`, its list line `— 막힘`, STATUS 진행 중 `<ID> (막힘)` and the reason under 막힌 것.
 2. Stop and explain what needs to change and why, and the options (revise the card with `/ld:plan <ID>`, revise a document with `/ld:revise`, record a decision with `/ld:decide`, add a `정리` task first).
