@@ -400,6 +400,52 @@ class Shot(Base):
         self.assertEqual(code, 0, err)
         self.assertEqual(self.png_size(c), (16 * 2 + 200 + 24 + 120, 16 * 2 + 40 + 100))
 
+    @unittest.skipUnless(has_browser(), "Edge·Chrome·Chromium 없음")
+    def test_screen_size(self):
+        """화면은 --size 크기로 배치되어야 한다: 페이지가 자기 크기를 시험 서버에 알린다."""
+        import http.server
+        import threading
+        seen = []
+
+        def tell(base):
+            return ("<!DOCTYPE html><script>document.write('<img src=\"%s/w' + innerWidth + 'x' + innerHeight + '\">')"
+                    "</script>" % base)
+
+        class Page(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                if self.path.startswith("/w"):
+                    seen.append(self.path)
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html")
+                if self.path == "/deny":
+                    self.send_header("Content-Security-Policy", "default-src *")
+                    self.send_header("Content-Security-Policy", "frame-ancestors 'none'")
+                self.end_headers()
+                self.wfile.write(tell("").encode())
+
+            def log_message(self, *args):
+                pass
+
+        srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Page)
+        srv.handle_error = lambda *args: None  # 브라우저가 연결을 먼저 끊는 것은 오류가 아니다
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        self.addCleanup(srv.server_close)
+        self.addCleanup(srv.shutdown)
+        out = os.path.join(self.tmp, "n.png")
+        url = f"http://127.0.0.1:{srv.server_port}"
+        page = os.path.join(self.tmp, "좁은 화면.html")  # 시안 파일의 경로에는 한글과 공백이 있을 수 있다
+        with open(page, "w", encoding="utf-8") as f:
+            f.write(tell(url))
+        for src, w, h in ((url + "/", 390, 300), (url + "/", 1280, 800), (page, 390, 844)):
+            seen.clear()
+            code, _, err = run(["shot", src, out, "--size", f"{w}x{h}"])
+            self.assertEqual((code, err.strip()), (0, ""))
+            self.assertEqual(self.png_size(out), (w, h))
+            self.assertEqual(seen, [f"/w{w}x{h}"])
+        code, _, err = run(["shot", url + "/deny", out, "--size", "390x300"])
+        self.assertEqual(code, 0, err)
+        self.assertIn("직접 찍은 스크린샷을 쓰세요", err)
+
     def test_mockup_index_needs_no_header(self):
         write(self.proj, {"docs/ui/phase-1/README.md": "# 단계 1 시안\n\n| 화면 | 시안 |\n| --- | --- |\n",
                         "docs/ui/phase-1/SCR-001.html": "<html></html>"})
