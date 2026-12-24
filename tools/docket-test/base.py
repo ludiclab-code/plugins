@@ -23,6 +23,15 @@ def git(root, *args):
     subprocess.run(["git", "-C", root, *args], check=True, capture_output=True)
 
 
+def git_init(root):
+    """폴더를 git 저장소로 만들고 있는 파일을 모두 커밋한다."""
+    git(root, "init", "-q")
+    git(root, "config", "user.email", "t@example.com")
+    git(root, "config", "user.name", "t")
+    git(root, "add", "-A")
+    git(root, "commit", "-q", "-m", "init")
+
+
 class Base(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp()

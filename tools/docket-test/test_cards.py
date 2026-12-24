@@ -265,8 +265,7 @@ class Batches(Base):
         self.assertEqual(run(["precheck", self.proj])[0], 0, run(["precheck", self.proj])[1])
 
     def test_limit_and_phase_end_hint(self):
-        with open(os.path.join(self.proj, "docs", ".docket.json"), "w", encoding="utf-8") as f:
-            json.dump({"docket": "1", "paths": {}, "taskPrefix": "T-", "limits": {"pendingVerify": 2}}, f)
+        write(self.proj, {"docs/.docket.json": json.dumps({"docket": "1", "paths": {}, "taskPrefix": "T-", "limits": {"pendingVerify": 2}})})
         self.card_cmd("T-002", "검증대기")
         self.card_cmd("T-003", "검증대기")
         code, out, _ = self.card_cmd("T-004", "검증대기")

@@ -14,6 +14,21 @@ def board_page():
         return f.read()
 
 
+def cut(a, b):
+    """보드 파일에서 a부터 b 앞까지."""
+    page = board_page()
+    i = page.index(a)
+    return page[i:page.index(b, i)] + "\n"
+
+
+def run_node(code):
+    """코드를 Node.js로 돌려 console.log로 낸 JSON을 돌려준다."""
+    r = subprocess.run(["node", "-"], input=code.encode("utf-8"), capture_output=True, timeout=30)
+    if r.returncode:
+        raise AssertionError(r.stderr.decode("utf-8", "replace"))
+    return json.loads(r.stdout.decode("utf-8"))
+
+
 class BoardVersion(unittest.TestCase):
     def test_same_as_plugin(self):
         root = os.path.join(HERE, "..", "..", "plugins", "docket")
@@ -40,12 +55,9 @@ class BoardPicks(unittest.TestCase):
     ]
 
     def test_answers(self):
-        page = board_page()
-        code = page[page.index("const asked1 ="):page.index("function form(v)")]
+        code = cut("const asked1 =", "function form(v)")
         code += "\nconsole.log(JSON.stringify(%s.map(t => picks(t, '').map(x => x[1]))));" % json.dumps([c[0] for c in self.CASES])
-        r = subprocess.run(["node", "-"], input=code.encode("utf-8"), capture_output=True, timeout=30)
-        self.assertEqual(r.returncode, 0, r.stderr.decode("utf-8", "replace"))
-        for (text, want), got in zip(self.CASES, json.loads(r.stdout.decode("utf-8"))):
+        for (text, want), got in zip(self.CASES, run_node(code)):
             with self.subTest(text[-40:]):
                 self.assertEqual(got, want)
 
@@ -60,14 +72,11 @@ class BoardNext(unittest.TestCase):
     ]
 
     def test_next(self):
-        page = board_page()
-        code = "let P;\n" + page[page.index("const field ="):page.index("const kind =")]
-        code += page[page.index("function nextOf(p)"):].split("\n", 1)[0]
+        code = "let P;\n" + cut("const field =", "const kind =")
+        code += cut("function nextOf(p)", "\n")
         code += """\nconsole.log(JSON.stringify(%s.map(([next, l]) => { const cards = l.map(([id, state, pre]) => ({id, state, fields: [["선행 작업", pre]]}));
             return nextOf({status: {next}, L: {id: "T-[0-9]+"}, cur: {cards}, phases: [{cards}]}).id; })));""" % json.dumps([c[:2] for c in self.CASES])
-        r = subprocess.run(["node", "-"], input=code.encode("utf-8"), capture_output=True, timeout=30)
-        self.assertEqual(r.returncode, 0, r.stderr.decode("utf-8", "replace"))
-        self.assertEqual(json.loads(r.stdout.decode("utf-8")), [c[2] for c in self.CASES])
+        self.assertEqual(run_node(code), [c[2] for c in self.CASES])
 
 
 @unittest.skipUnless(shutil.which("node"), "node가 없음")
@@ -93,20 +102,13 @@ class BoardRevise(unittest.TestCase):
     ]
 
     def test_ids(self):
-        page = board_page()
-
-        def cut(a, b):
-            i = page.index(a)
-            return page[i:page.index(b, i)] + "\n"
         code = "let P;\n" + cut("const field =", "const kind =") + cut("const live =", "\n") + cut("function nextOf(p)", "\n")
         code += cut("function redo(p)", "const locks =") + cut("const ADV =", "const RUNS =")
         code += """const locked = ([id, tid, line]) => { const cards = [{id: tid, state: "대기", fields: []}];
               const r = redo({status: {next: tid + " 가", sec: {"고칠 문서": ["- " + line]}}, L: {id}, cur: {cards}, phases: [{cards}]}); return [r.must(tid).length > 0, r.at?.id === tid]; };
             console.log(JSON.stringify([%s.map(locked), %s.map(([id, text]) => advised(text, id).map(x => x[1]))]));""" % (
             json.dumps([c[:3] for c in self.LOCKS]), json.dumps([c[:2] for c in self.ADVISED]))
-        r = subprocess.run(["node", "-"], input=code.encode("utf-8"), capture_output=True, timeout=30)
-        self.assertEqual(r.returncode, 0, r.stderr.decode("utf-8", "replace"))
-        locks, advised = json.loads(r.stdout.decode("utf-8"))
+        locks, advised = run_node(code)
         self.assertEqual(locks, [[c[3], c[3]] for c in self.LOCKS])
         self.assertEqual(advised, [c[2] for c in self.ADVISED])
 
@@ -115,11 +117,6 @@ class BoardSteps(unittest.TestCase):
     """작업 현황 카드의 단계와 최근 한 일. 대화 기록의 확실한 신호로만 넘어간다."""
 
     def test_steps(self):
-        page = board_page()
-
-        def cut(a, b):
-            i = page.index(a)
-            return page[i:page.index(b, i)] + "\n"
         code = cut("const field =", "const kind =") + cut("const plain =", "\n") + cut("const korean =", "/* Claude의 마지막 답")
         code += cut("const STEP =", "const span =") + """
             const T = Date.parse("2026-12-24T10:00:00"), at = m => new Date(T + m * 60000).toISOString(), l = [], o = {}, out = [];
@@ -133,9 +130,7 @@ class BoardSteps(unittest.TestCase):
             agent(6, "rv"); back(6, [{type: "tool_result", tool_use_id: "rv"}], {status: "async_launched", agentId: "ag"}); see();
             back(9, "<task-notification><task-id>ag</task-id>"); see(); c.commit = "완료"; see();
             console.log(JSON.stringify([out, lately(o.tr.l, T).map(x => x.t), lately(o.tr.l, T, "시험이 통과했습니다. 다음은 리뷰입니다.").map(x => x.t)]));"""
-        r = subprocess.run(["node", "-"], input=code.encode("utf-8"), capture_output=True, timeout=30)
-        self.assertEqual(r.returncode, 0, r.stderr.decode("utf-8", "replace"))
-        self.assertEqual(json.loads(r.stdout.decode("utf-8")), [
+        self.assertEqual(run_node(code), [
             ["읽기", "읽기", "구현", "리뷰+", "마무리+", "커밋+"], ["시험이 통과했습니다.", "Run tests"], ["Run tests"]])
 
 

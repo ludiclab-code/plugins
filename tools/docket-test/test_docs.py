@@ -5,18 +5,16 @@ import re
 import subprocess
 import unittest
 
-from base import AdoptedBase, Base, CardBase, DOCKET_SH, HERE, PHASE_HEAD, card, git, roadmap, run, write
+from base import AdoptedBase, Base, CardBase, DOCKET_SH, HERE, PHASE_HEAD, card, git, git_init, roadmap, run, write
 
 
 class Precheck(Base):
     def test_clean_and_broken(self):
-        with open(os.path.join(self.proj, "docs", "STATUS.md"), "w", encoding="utf-8") as f:
-            f.write("# 현황\n\n- 단계: 착수\n")
+        write(self.proj, {"docs/STATUS.md": "# 현황\n\n- 단계: 착수\n"})
         code, out, _ = run(["precheck", self.proj])
         self.assertEqual(code, 0, out)
-        with open(os.path.join(self.proj, "docs", "prd.md"), "w", encoding="utf-8") as f:
-            f.write("# PRD\n\n- 리비전: 1.0   - 상태: 확정\n\n[없음](nothing.md) REQ-001\n"
-                    "예시: `- [T-012](phase-2/T-012.md) 이름 — 대기`\n")
+        write(self.proj, {"docs/prd.md": "# PRD\n\n- 리비전: 1.0   - 상태: 확정\n\n[없음](nothing.md) REQ-001\n"
+                                         "예시: `- [T-012](phase-2/T-012.md) 이름 — 대기`\n"})
         code, out, _ = run(["precheck", self.proj])
         self.assertEqual(code, 1)
         self.assertIn("깨진 링크 nothing.md", out)
@@ -28,15 +26,9 @@ class Precheck(Base):
 
     def test_pace_line(self):
         """진행 방식 (conventions §18): 값은 둘 중 하나, 단계 이어서에는 정한 날짜와 사용자가 있어야 한다."""
-        plan = os.path.join(self.proj, "docs", "plan")
-        os.makedirs(plan, exist_ok=True)
-        with open(os.path.join(self.proj, "docs", "STATUS.md"), "w", encoding="utf-8") as f:
-            f.write("# 현황\n")
-        with open(os.path.join(plan, "roadmap.md"), "w", encoding="utf-8") as f:
-            f.write(roadmap(("1", "phase-1.md", "진행")))
+        write(self.proj, {"docs/STATUS.md": "# 현황\n", "docs/plan/roadmap.md": roadmap(("1", "phase-1.md", "진행"))})
         def check(line):
-            with open(os.path.join(plan, "phase-1.md"), "w", encoding="utf-8") as f:
-                f.write(f"# 단계 1\n\n- 리비전: 1.0   - 상태: 확정\n\n{line}\n")
+            write(self.proj, {"docs/plan/phase-1.md": f"# 단계 1\n\n- 리비전: 1.0   - 상태: 확정\n\n{line}\n"})
             return run(["precheck", self.proj])
         for ok in ("", "- 진행 방식: 카드마다", "- 진행 방식: 카드마다 (2026-12-23 사용자)",
                    "- 진행 방식: 단계 이어서 (2026-12-23 사용자)\n- 멈출 곳: 기기에 올리기 전"):
@@ -80,13 +72,7 @@ class Relocate(AdoptedBase):
             "CLAUDE.md": "단계 `docs/tasks/phase2.md`, [카드](docs/tasks/phase2/P2-08.md)\n",
             "tool.sh": "cat docs/tasks/phase2.md\n",
         })
-        git(self.proj, "init", "-q")
-        git(self.proj, "add", "-A")
-        git(self.proj, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "x")
-
-    def text(self, rel):
-        with open(os.path.join(self.proj, *rel.split("/")), encoding="utf-8") as f:
-            return f.read()
+        git_init(self.proj)
 
     def test_dry_run_changes_nothing(self):
         code, out, err = run(["relocate", self.proj])
@@ -100,17 +86,17 @@ class Relocate(AdoptedBase):
     def test_apply(self):
         code, out, err = run(["relocate", self.proj, "--apply"])
         self.assertEqual(code, 0, out + err)
-        self.assertIn("[P2-08](phase-2/P2-08.md)", self.text("docs/plan/phase-2.md"))
-        self.assertIn("(../../../prd/prd.md)", self.text("docs/archive/plan/phase-1/P1-01.md"))
-        self.assertIn("(phase-2.md#작업)", self.text("docs/plan/debt.md"))
-        self.assertIn("(../plan/debt.md)", self.text("docs/tasks/checklist.md"))
-        self.assertIn("`docs/tasks/phase2.md` [단계](../plan/phase-2.md)", self.text("docs/log/2026-12.md"))  # 일지의 글은 그대로
-        doc = self.text("docs/README.md")
+        self.assertIn("[P2-08](phase-2/P2-08.md)", self.read("docs/plan/phase-2.md"))
+        self.assertIn("(../../../prd/prd.md)", self.read("docs/archive/plan/phase-1/P1-01.md"))
+        self.assertIn("(phase-2.md#작업)", self.read("docs/plan/debt.md"))
+        self.assertIn("(../plan/debt.md)", self.read("docs/tasks/checklist.md"))
+        self.assertIn("`docs/tasks/phase2.md` [단계](../plan/phase-2.md)", self.read("docs/log/2026-12.md"))  # 일지의 글은 그대로
+        doc = self.read("docs/README.md")
         self.assertIn("[단계](plan/) `plan/phase-2.md` `phase-2/P2-08.md` 옛 `archive/plan/phase-1.md` `src/phase2.md` `docs/tasks/checklist.md`", doc)
         self.assertIn("| `phase2.md` 추가 |", doc)  # 변경 이력 줄은 그대로
-        self.assertEqual(self.text("CLAUDE.md"), "단계 `docs/plan/phase-2.md`, [카드](docs/plan/phase-2/P2-08.md)\n")
-        self.assertEqual(self.text("tool.sh"), "cat docs/tasks/phase2.md\n")
-        paths = json.loads(self.text("docs/.docket.json"))["paths"]
+        self.assertEqual(self.read("CLAUDE.md"), "단계 `docs/plan/phase-2.md`, [카드](docs/plan/phase-2/P2-08.md)\n")
+        self.assertEqual(self.read("tool.sh"), "cat docs/tasks/phase2.md\n")
+        paths = json.loads(self.read("docs/.docket.json"))["paths"]
         self.assertNotIn("plan", paths)
         self.assertNotIn("phases", paths)
         self.assertEqual(paths["records"], ["docs/archive/plan/phase-2-done.md", "docs/research/"])
@@ -122,12 +108,12 @@ class Relocate(AdoptedBase):
     def test_code_block_untouched(self):
         """코드 블록 안의 예시는 닫지 않았어도 링크로 보지 않는다. 글에 적힌 경로는 바꾸지 않는 일지로 확인한다."""
         rel, block = "docs/log/2026-12.md", "```\n[예시](../tasks/phase2.md)\n```\n\n```\n[예시](../tasks/phase2.md)\n"
-        write(self.proj, {rel: self.text(rel) + "\n" + block})
-        git(self.proj, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qam", "x")
+        write(self.proj, {rel: self.read(rel) + "\n" + block})
+        git(self.proj, "commit", "-qam", "x")
         code, out, err = run(["relocate", self.proj, "--apply"])
         self.assertEqual(code, 0, out + err)
-        self.assertIn(block, self.text(rel))
-        self.assertIn("[단계](../plan/phase-2.md)", self.text(rel))
+        self.assertIn(block, self.read(rel))
+        self.assertIn("[단계](../plan/phase-2.md)", self.read(rel))
 
     def test_blocked(self):
         write(self.proj, {"docs/tasks/phase2/P2-08.md": card("P2-08", "새 카드", "진행")})
@@ -270,17 +256,12 @@ class CardFiles(Base):
 
     def test_interview_record(self):
         """문답 기록: 머리말과 줄 수를 보지 않고, 없앤 ID를 적어도 되지만 링크와 자리표시는 본다."""
-        d = os.path.join(self.proj, "docs", "interview")
-        os.makedirs(d)
-        p = os.path.join(d, "prd.md")
         body = "# 기획 문답\n\n" + "| 물은 것 | REQ-999 |\n" * 320
-        with open(p, "w", encoding="utf-8") as f:
-            f.write(body)
+        write(self.proj, {"docs/interview/prd.md": body})
         out = run(["precheck", self.proj])[1]
         self.assertNotIn("interview/prd.md", out)
         self.assertNotIn("REQ-999", out)
-        with open(p, "w", encoding="utf-8") as f:
-            f.write(body + "[없음](../none.md) {{답}}\n")
+        write(self.proj, {"docs/interview/prd.md": body + "[없음](../none.md) {{답}}\n"})
         out = run(["precheck", self.proj])[1]
         self.assertIn("깨진 링크 ../none.md", out)
         self.assertIn("자리표시", out)
@@ -292,11 +273,7 @@ class CardFiles(Base):
         self.assertIn("단계 파일 docs/plan/phase-2.md이 없음", out)
 
     def test_card_file_counts_as_doc(self):
-        git(self.proj, "init", "-q")
-        git(self.proj, "config", "user.email", "t@example.com")
-        git(self.proj, "config", "user.name", "t")
-        git(self.proj, "add", "-A")
-        git(self.proj, "commit", "-q", "-m", "init")
+        git_init(self.proj)
         write(self.proj, {"src/a.py": "x = 1\n", "docs/plan/phase-1/T-002.md": card("T-002", "할 일 추가", "완료")})
         git(self.proj, "add", "-A")
         data = {"tool_name": "Bash", "tool_input": {"command": "git commit -m 'T-002: 할 일 추가'"}}

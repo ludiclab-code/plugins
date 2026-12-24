@@ -8,9 +8,10 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 import unittest
 
-from base import AdoptedBase, Base, PHASE_HEAD, card, git, run, write
+from base import AdoptedBase, Base, PHASE_HEAD, card, git, git_init, run, write
 
 
 class NotDocket(Base):
@@ -28,8 +29,7 @@ class OldMarker(Base):
     def setUp(self):
         super().setUp()
         os.remove(os.path.join(self.proj, "docs", ".docket.json"))
-        with open(os.path.join(self.proj, "docs", ".ld.json"), "w", encoding="utf-8") as f:
-            json.dump({"ld": "1", "paths": {}, "taskPattern": r"P\d-\d+"}, f)
+        write(self.proj, {"docs/.ld.json": json.dumps({"ld": "1", "paths": {}, "taskPattern": r"P\d-\d+"})})
 
     def test_hooks_and_commands(self):
         code, out, _ = self.hook("session-start", {}, self.proj)
@@ -48,8 +48,7 @@ class OldMarker(Base):
         self.assertNotIn("저장소가 아닙니다", out)
 
     def test_new_marker_first(self):
-        with open(os.path.join(self.proj, "docs", ".docket.json"), "w", encoding="utf-8") as f:
-            json.dump({"docket": "1", "paths": {}}, f)
+        write(self.proj, {"docs/.docket.json": json.dumps({"docket": "1", "paths": {}})})
         _, out, _ = self.hook("session-start", {}, self.proj)
         self.assertNotIn("옛 이름", out)
 
@@ -74,9 +73,7 @@ class BadMarker(Base):
     NOTE = {"paths": {"ui": 3, "phases": {}}, "limits": {"docLines": "많이"}}, ("paths.ui", "paths.phases", "limits.docLines")
 
     def put(self, value):
-        self.path = os.path.join(self.proj, "docs", ".docket.json")
-        with open(self.path, "w", encoding="utf-8") as f:
-            f.write(value if isinstance(value, str) else json.dumps(value, ensure_ascii=False))
+        write(self.proj, {"docs/.docket.json": value if isinstance(value, str) else json.dumps(value, ensure_ascii=False)})
 
     def test_hooks_keep_working(self):
         for value, names in [(v, (n,)) for v, n in self.STOP] + [self.NOTE]:
@@ -97,14 +94,12 @@ class BadMarker(Base):
         for value, name, args in [(v, n, card_args) for v, n in self.STOP] + [(*self.STOP[-1], a) for a in others]:
             with self.subTest(value=value, command=args[0]):
                 self.put(value)
-                with open(self.path, encoding="utf-8") as f:
-                    before = f.read()
+                before = self.read("docs/.docket.json")
                 code, _, err = run(args)
                 self.assertEqual(code, 1, err)
                 self.assertIn(name, err)
                 self.assertNotIn("Traceback", err)
-                with open(self.path, encoding="utf-8") as f:
-                    self.assertEqual(before, f.read())
+                self.assertEqual(before, self.read("docs/.docket.json"))
 
     def test_harmless_values_do_not_stop(self):
         """전부터 기본값으로 읽던 값은 알리기만 한다."""
@@ -146,23 +141,13 @@ class GuardSecrets(Base):
 class DocMissing(Base):
     def setUp(self):
         super().setUp()
-        git(self.proj, "init", "-q")
-        git(self.proj, "config", "user.email", "t@example.com")
-        git(self.proj, "config", "user.name", "t")
-        git(self.proj, "add", "-A")
-        git(self.proj, "commit", "-q", "-m", "init")
-
-    def write(self, rel, text="x\n"):
-        p = os.path.join(self.proj, rel)
-        os.makedirs(os.path.dirname(p), exist_ok=True)
-        with open(p, "w", encoding="utf-8") as f:
-            f.write(text)
+        git_init(self.proj)
 
     def commit_hook(self, cmd, **env):
         return self.hook("doc-missing", {"tool_name": "Bash", "tool_input": {"command": cmd}}, self.proj, **env)
 
     def test_code_only_warns(self):
-        self.write("src/app.py")
+        write(self.proj, {"src/app.py": "x\n"})
         git(self.proj, "add", "-A")
         code, out, _ = self.commit_hook('git commit -m "T-002: 할 일 추가"')
         self.assertEqual(code, 0)
@@ -171,35 +156,35 @@ class DocMissing(Base):
         self.assertIn("문서와 일지", msg["hookSpecificOutput"]["additionalContext"])
 
     def test_docs_without_log_warns(self):
-        self.write("src/app.py")
-        self.write("docs/STATUS.md", "바뀜\n")
+        write(self.proj, {"src/app.py": "x\n"})
+        write(self.proj, {"docs/STATUS.md": "바뀜\n"})
         git(self.proj, "add", "-A")
         _, out, _ = self.commit_hook("git commit -m 'T-002 추가'")
         self.assertIn("일지(docs/log/)가 없습니다", json.loads(out)["systemMessage"])
 
     def test_with_log_quiet(self):
-        self.write("src/app.py")
-        self.write("docs/log/2026-12.md")
+        write(self.proj, {"src/app.py": "x\n"})
+        write(self.proj, {"docs/log/2026-12.md": "x\n"})
         git(self.proj, "add", "-A")
         self.assertEqual(self.commit_hook("git commit -m 'T-002 추가'"), (0, "", ""))
 
     def test_doc_commit_quiet(self):
-        self.write("docs/prd.md")
+        write(self.proj, {"docs/prd.md": "x\n"})
         git(self.proj, "add", "-A")
         self.assertEqual(self.commit_hook("git commit -m 'DOC: 기획'"), (0, "", ""))
 
     def test_add_in_same_command(self):
-        self.write("src/app.py")
+        write(self.proj, {"src/app.py": "x\n"})
         _, out, _ = self.commit_hook("git add -A && git commit -F - <<'EOF'\nT-003: 목록\nEOF")
         self.assertIn("T-003", json.loads(out)["systemMessage"])
 
     def test_not_a_commit(self):
-        self.write("src/app.py")
+        write(self.proj, {"src/app.py": "x\n"})
         git(self.proj, "add", "-A")
         self.assertEqual(self.commit_hook("git log --grep T-002"), (0, "", ""))
 
     def test_option_off(self):
-        self.write("src/app.py")
+        write(self.proj, {"src/app.py": "x\n"})
         git(self.proj, "add", "-A")
         out = self.commit_hook("git commit -m 'T-002 추가'", CLAUDE_PLUGIN_OPTION_DOCMISSINGWARNING="false")
         self.assertEqual(out, (0, "", ""))
@@ -209,13 +194,8 @@ class AdoptedDocMissing(AdoptedBase):
     """adopt로 연결한 저장소의 작업 커밋."""
 
     def test_doc_missing_with_pattern(self):
-        git(self.proj, "init", "-q")
-        git(self.proj, "config", "user.email", "t@example.com")
-        git(self.proj, "config", "user.name", "t")
-        git(self.proj, "add", "-A")
-        git(self.proj, "commit", "-q", "-m", "init")
-        with open(os.path.join(self.proj, "main.c"), "w", encoding="utf-8") as f:
-            f.write("int x;\n")
+        git_init(self.proj)
+        write(self.proj, {"main.c": "int x;\n"})
         with open(os.path.join(self.proj, "docs", "tasks", "phase2.md"), "a", encoding="utf-8") as f:
             f.write("바뀜\n")
         git(self.proj, "add", "-A")
@@ -224,9 +204,7 @@ class AdoptedDocMissing(AdoptedBase):
         msg = json.loads(out)["systemMessage"]
         self.assertIn("P2-07a", msg)
         self.assertIn("일지(docs/log/)가 없습니다", msg)  # docs/tasks/는 문서로 봄
-        os.makedirs(os.path.join(self.proj, "docs", "log"), exist_ok=True)
-        with open(os.path.join(self.proj, "docs", "log", "2026-12.md"), "w", encoding="utf-8") as f:
-            f.write("일지\n")
+        write(self.proj, {"docs/log/2026-12.md": "일지\n"})
         git(self.proj, "add", "-A")
         self.assertEqual(self.hook("doc-missing", data, self.proj), (0, "", ""))
         data["tool_input"]["command"] = "git commit -m 'DOC: P2 정리'"
@@ -264,9 +242,28 @@ class Launcher(Base):
         self.assertEqual(r.stdout.strip(), b"3")
 
 
+class AllFiles(unittest.TestLoader):
+    """시험 파일 네 개를 함께 싣는다. 이름을 주면 그 클래스가 있는 파일마다 찾는다 (이름이 겹쳐도 빠지지 않게)."""
+
+    def __init__(self, modules):
+        super().__init__()
+        self.modules = modules
+
+    def loadTestsFromModule(self, module, **kw):  # 이름 없이 부르면 이 파일(modules[0])이 온다. 다른 파일 이름을 주면 그 파일만
+        each = self.modules if module is self.modules[0] else [module]
+        return self.suiteClass([super(AllFiles, self).loadTestsFromModule(m) for m in each])
+
+    def loadTestsFromName(self, name, module=None):
+        def has(at):
+            for part in name.split("."):
+                at = getattr(at, part, None)
+            return at is not None
+        found = [m for m in self.modules if has(m)] or [module]
+        return self.suiteClass([super(AllFiles, self).loadTestsFromName(name, m) for m in found])
+
+
 if __name__ == "__main__":
-    # 이 파일 하나로 모두 돌도록 다른 파일의 시험 클래스를 들여온다
-    from test_board import *  # noqa: F401,F403
-    from test_cards import *  # noqa: F401,F403
-    from test_docs import *  # noqa: F401,F403
-    unittest.main()
+    import test_board
+    import test_cards
+    import test_docs
+    unittest.main(testLoader=AllFiles([sys.modules["__main__"], test_board, test_cards, test_docs]))
