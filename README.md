@@ -53,7 +53,11 @@ plugins/                        repository root = marketplace
 │       ├── templates/          document templates copied into your project
 │       └── README.md           user guide (Korean and English)
 ├── docs/                       development documents (not published)
-│   └── <name>/                 overview, plan, decisions and log per plugin
+│   ├── README.md               map of the documents
+│   ├── plan/                   phases, task cards, backlog
+│   ├── decisions/              decision records (ADR)
+│   ├── spec/                   architecture
+│   └── docket/                 current status, overview, log
 └── tools/                      maintenance and test tools (not published)
 ```
 
@@ -64,7 +68,7 @@ Docket also has `board/`, which holds the board's page.
 - The folder name, `name` in `plugin.json` and `name` in the `marketplace.json` entry must match.
 - To add a plugin, create `plugins/<name>/` and add `{ "name": "<name>", "source": "./plugins/<name>", "description": "..." }` to `plugins` in `marketplace.json`. Add a row to the plugin table above too.
 - A plugin uses only files inside its own folder. Installing copies just that folder, so it cannot refer to other plugins or to files at the repository root. If several plugins need the same file, each keeps its own copy.
-- Development documents go in `docs/<name>/`. Anything inside `plugins/<name>/` is copied on install.
+- Development documents go in `docs/`; [docs/README.md](docs/README.md) says what is where. Do not put them inside `plugins/<name>/`, because that folder is copied on install.
 - Each README holds both Korean and English; click a language name to switch. Korean is the original. When it changes, update the English in the same commit.
 - Commit messages start with the plugin name (for example `docket: T-001 ...`). Changes to the whole repository start with `repo:`.
 - Each plugin folder has its own `LICENSE`, and `plugin.json` states the `license`, because only that folder is copied on install.
@@ -141,7 +145,11 @@ plugins/                        저장소 루트 = 마켓플레이스
 │       ├── templates/          사용자의 프로젝트에 복사하는 문서 틀
 │       └── README.md           사용자를 위한 설명 (한국어·영어)
 ├── docs/                       개발 문서 (배포되지 않음)
-│   └── <이름>/                 플러그인마다 개요, 계획, 결정, 일지
+│   ├── README.md               문서 지도
+│   ├── plan/                   단계, 작업 카드, 백로그
+│   ├── decisions/              결정 기록 (ADR)
+│   ├── spec/                   아키텍처
+│   └── docket/                 현황, 개요, 일지
 └── tools/                      저장소 관리 스크립트와 시험 도구 (배포되지 않음)
 ```
 
@@ -152,7 +160,7 @@ Docket에는 보드 화면을 담은 `board/`가 더 있다.
 - 폴더 이름, `plugin.json`의 `name`, `marketplace.json` 항목의 `name`을 모두 같게 한다.
 - 새 플러그인은 `plugins/<이름>/`을 만들고 `marketplace.json`의 `plugins`에 `{ "name": "<이름>", "source": "./plugins/<이름>", "description": "..." }`를 더한다. 위의 플러그인 표에도 한 줄 더한다.
 - 플러그인은 자기 폴더 안의 파일만 쓴다. 설치하면 그 폴더만 복사되므로 다른 플러그인이나 저장소 루트의 파일을 참조할 수 없다. 여러 플러그인에 같은 파일이 필요하면 각 폴더에 복사본을 둔다.
-- 개발 문서는 `docs/<이름>/`에 둔다. `plugins/<이름>/` 안에 두면 설치할 때 함께 복사된다.
+- 개발 문서는 `docs/`에 둔다. 무엇이 어디 있는지는 [docs/README.md](docs/README.md)에 있다. `plugins/<이름>/` 안에 두면 설치할 때 함께 복사된다.
 - README 하나에 한국어와 영어를 함께 두고, 제목을 눌러 바꿔 본다. 한국어가 원본이고, 고치면 영어도 같은 커밋에서 고친다.
 - 커밋 메시지는 플러그인 이름으로 시작한다 (예: `docket: T-001 ...`). 저장소 공통 변경은 `repo:`로 시작한다.
 - 플러그인 폴더에도 `LICENSE`를 두고 `plugin.json`에 `license`를 적는다. 설치하면 그 폴더만 복사된다.
