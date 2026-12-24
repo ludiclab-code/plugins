@@ -5,7 +5,7 @@
 #   sh docket.sh card <작업 ID> <상태> [막힘 이유] [--root 폴더]    카드·목록·묶음 줄·STATUS 상태를 함께 바꿈 (대기|진행|검증대기|완료|막힘)
 #   sh docket.sh job <문서개정|구조점검|묶음검증> <시작 [대상]|끝>  특수 작업이 진행 중임을 STATUS에 적고 지움
 #   sh docket.sh relocate [저장소 폴더] [--apply]                  단계 문서와 카드를 표준 위치(docs/plan/)로 옮기고 링크를 고침
-#   sh docket.sh shot <시안.html> [출력.png] [--size WxH]           시안 이미지 (compare로 전후 비교 이미지)
+#   sh docket.sh shot <시안.html> [출력.png] [--size WxH]           시안 이미지 (compare로 두 그림을 나란히: 시안과 구현, 이전과 이후)
 # 종료 코드 127 = Python 3을 찾지 못해 실행하지 못함 (훅은 0). 그 밖의 코드는 각 스크립트의 것이고,
 # 3은 card(먼저 고칠 문서가 있거나 시안이 확정되지 않음)와 job(다른 특수 작업이 진행 중)만 쓴다.
 # 실행기는 python3 → python → py -3 순서로 찾고, 실제로 Python 3이 도는지 확인한다

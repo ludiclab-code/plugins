@@ -11,6 +11,7 @@ docket_hooks.py, docket_precheck.py, docket_card.py, docket_job.py, docket_reloc
                records 기록 전용 문서·폴더 목록 (머리말·줄 수 검사 없음, 정의는 보관처럼 셈)
   taskPrefix   작업 ID 접두어 (기본 "T-")
   taskPattern  작업 ID 정규식 (선택. 없으면 접두어 + 숫자 3자리 이상 + 나눈 글자)
+  limits       권하는 때와 크기의 기준 숫자 (이름과 기본값은 conventions §2). 숫자가 아니면 알리고 기본값을 쓴다
 """
 import fnmatch
 import json

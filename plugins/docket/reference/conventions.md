@@ -9,6 +9,8 @@ Every Docket skill and agent follows these rules. Skills point here instead of r
 - Status values are Korean and fixed (scripts read them exactly):
   - document status: `초안` / `검토됨` / `확정`
   - task status: `대기` / `진행` / `검증대기` / `완료` / `막힘` (`검증대기`: committed after the fast verification, the slow one waits for its batch, §6)
+  - phase status in the phase list: `대기` / `진행` / `보류` / `완료`; batch state: `대기` / `완료` (§6)
+  - mockup state of a card: `필요` / `초안` / `확정` (§16)
   - ADR status: `제안` / `채택` / `대체됨`
   - feedback status: `열림` / `처리됨`
   - a card that a document revision affects gets an extra line `- 다시 볼 것: <이유> (<DOC 날짜>)` in its card file; `plan` or `next` removes it after re-checking
@@ -71,6 +73,7 @@ docs/
 | Open question | `Q-001` | the document's `미정 사항` section, collected in STATUS |
 | Assumption | `A-001` (marked `[가정]`) | the document that relies on it |
 | Task | `T-001` (prefix from `taskPrefix`, or `taskPattern`), split as `T-012a`, `T-012b` | card file `plan/phase-N/T-001.md`, listed in `plan/phase-N.md` (or `paths.phases`) |
+| Screen | `SCR-001` | the UI spec `spec/ui.md` (§16) |
 | Feedback | `FB-001` | `feedback/` |
 | Review finding | `R-1`, numbered from 1 in each review | the review result, and the log entry |
 
@@ -238,7 +241,7 @@ Changing documents during development:
 ## 12. Size and archive
 
 - A document over `limits.docLines` (default 300) lines is split. Card files count too; a card that long is split into `a`/`b` cards.
-- At the end of a phase: each list line of the phase file gets a log link (`- [T-012](phase-2/T-012.md) <이름> — 완료, [일지](../../log/YYYY-MM.md)`); then the phase file and its card folder move to `archive/plan/` (`git mv`, so the list links keep working and card bodies stay whole for search). In the moved files only relative links are changed: they are one level deeper now. Replaced ADRs, finished feedback and checklist items now enforced by tools also move to `archive/` (same structure as `docs/`).
+- At the end of a phase: each list line of the phase file gets a log link (`- [T-012](phase-2/T-012.md) <이름> — 완료, [일지](../../log/YYYY-MM.md)`); then the phase file and its card folder move to `archive/plan/` (`git mv`, so the list links keep working and card bodies stay whole for search). In the moved files only relative links are changed: they are one level deeper now. Replaced ADRs, finished feedback and checklist items now enforced by tools also move to `archive/` (same structure as `docs/`). The mockup folder `docs/ui/phase-N/` stays where it is (§16).
 - Before archiving, move constraints that still apply into the spec or the checklist.
 - Specs hold the current what and how; the why lives in ADRs.
 
@@ -290,7 +293,7 @@ Doc reviewer model: `docket:doc-reviewer` runs on `sonnet` as a trial (agent fro
 - The order is: `필요` → mockup made (`초안`) → changed until the user approves it (`확정`) → built. `ui` makes, changes and approves mockups; `next` follows the same steps when the card it is about to start is not there yet.
 - Approval is the user's explicit word after seeing the mockup ("확정", or `/docket:ui <ID> 확정`, which the board sends from the card that shows it). "좋네요" with a change, silence, or a review by Claude is not approval. Changing an approved mockup sets it back to `초안`.
 - When the user says to go without a mockup, remove the card's `필요` and `초안` lines and start the card. A card that is `진행` when its mockup falls back to `초안` is not finished before the mockup is `확정` again. Mockup lines bump no revision of the phase file.
-- Mockups are grouped per phase, not per task: `docs/ui/phase-N/` (`paths.ui`), one self-contained HTML file per screen (the source, readable in git diffs) and its PNG made with `docket.sh shot`. The folder's `README.md` lists screens, files, related tasks and dates (an index: no revision, no history).
+- Mockups are grouped per phase, not per task: `docs/ui/phase-N/` (`paths.ui`), one self-contained HTML file per screen (the source, readable in git diffs) and its PNG made with `docket.sh shot`. The folder's `README.md` lists screens, files, related tasks and dates (an index: no revision, no history). The folder stays there when the phase is closed: the UI spec and later cards link to it.
 - Mockup lines of a card (optional field, one line per screen, all lines count). The state is the word after `—`:
   - `- 시안: 필요`: the card needs a mockup and has none yet. It goes away when every screen of the card has its own line.
   - `- 시안: [home](../../ui/phase-1/home.png) — 초안`: made, not approved. The link names the PNG, or the HTML file when no PNG could be made.
