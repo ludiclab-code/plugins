@@ -17,6 +17,9 @@ import sys
 from collections import defaultdict
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from docket_format import (  # noqa: E402
+    BATCH_STATES, CARD_STATES, DONE_STATES, archived_task, batch_item, card_fields, checkbox_task, heading_task, list_item,
+    merged_ids, state_word, strip_code)
 from docket_paths import load_marker, Layout, marker_path, report_problems  # noqa: E402
 
 DOC_STATES = {"초안", "검토됨", "확정"}
@@ -24,9 +27,6 @@ ADR_STATES = {"제안", "채택"}
 FB_STATES = {"열림", "처리됨"}
 CARD_FIELDS = ["상태", "종류", "목표", "근거", "선행 작업", "완료 기준", "검증 방법", "바뀔 파일", "읽을 것", "바뀔 것 같은 문서", "크기"]
 SHORT_CARD_FIELDS = ["상태", "목표", "완료 기준", "바뀔 파일"]
-CARD_STATES = {"대기", "진행", "검증대기", "완료"}
-LIST_STATES = {"대기", "진행", "검증대기", "완료", "막힘"}
-BATCH_STATES = {"대기", "완료"}
 PHASE_STATES = {"대기", "진행", "보류", "완료"}
 
 LINK = re.compile(r"\[[^\]]*\]\(([^)\s]+)\)")
@@ -34,31 +34,6 @@ LINK = re.compile(r"\[[^\]]*\]\(([^)\s]+)\)")
 
 def rel(root, p):
     return os.path.relpath(p, root).replace("\\", "/")
-
-
-def strip_code(text):
-    text = re.sub(r"```.*?```", lambda m: "\n" * m.group(0).count("\n"), text, flags=re.S)
-    return re.sub(r"`[^`\n]*`", "", text)
-
-
-def card_fields(card):
-    """카드의 `- 필드: 값` 줄을 읽는다. 값이 비어 있고 아래에 들여 쓴 줄이 이어지면 그것을 값으로 본다."""
-    fields = {}
-    lines = card.splitlines()
-    for n, line in enumerate(lines):
-        m = re.match(r"^- ([^:\n]+):(.*)$", line)
-        if not m:
-            continue
-        value = m.group(2).strip()
-        if not value:
-            more = []
-            for nxt in lines[n + 1:]:
-                if not nxt.strip() or not nxt.startswith((" ", "\t")):
-                    break
-                more.append(nxt.strip())
-            value = " ".join(more)
-        fields[m.group(1).strip()] = value
-    return fields
 
 
 class Check:
@@ -163,7 +138,6 @@ class Check:
         defs = defaultdict(list)   # ID -> [정의 위치]
         rec_defs = defaultdict(list)  # 기록 전용 문서의 정의: 있으면 정의된 것으로 보지만 중복으로 세지 않음
         refs = defaultdict(set)    # ID -> {참조 문서}
-        tp = self.lay.task_pattern
         id_re = re.compile(r"(?<![A-Za-z0-9-])(REQ-\d+|NFR-\d+|ADR-\d{4}|FB-\d+|Q-\d+|D-\d+|A-\d+)(?![\d])")
         task_re = self.lay.task_re
         dec, fb, arc = self.lay.dir_of("decisions"), self.lay.dir_of("feedback"), self.lay.dir_of("archive")
@@ -186,21 +160,21 @@ class Check:
                     defs[cell.group(1)].append(path)
                 # 카드 파일의 제목 줄 `# T-001 이름`. 단계 파일 안 옛 카드 본문(`### T-001`)도 정의로 세고
                 # cards()가 옮기라고 알린다. 보관된 옛 단계 파일의 카드도 정의로 센다.
-                card = re.match(r"^#{1,4}\s+(" + tp + r")(?![A-Za-z0-9])", line)
+                card = heading_task(self.lay, line)
                 if card and (kind == "archive" or (kind == "card" and line.startswith("# "))
-                             or (kind == "phase" and line.startswith("##"))):
-                    target[card.group(1)].append(path)
+                             or (kind == "phase" and card[0] > 1)):
+                    target[card[1]].append(path)
                 # 합쳐서 없어진 카드: 남은 카드의 `- 합친 작업: T-013, T-014` 줄이 정의를 대신한다.
-                if kind in ("card", "archive") and line.startswith("- 합친 작업:"):
-                    for m in task_re.finditer(line):
-                        target[m.group(0)].append(path)
-                short = re.match(r"^- (" + tp + r")\s.*— 완료", line)
+                if kind in ("card", "archive"):
+                    for i in merged_ids(self.lay, line):
+                        target[i].append(path)
+                short = archived_task(self.lay, line)
                 if short and kind == "archive":
-                    target[short.group(1)].append(path)
+                    target[short].append(path)
                 # adopt 전부터 쓰던 체크박스 목록: `- [ ] **P2-07 제목**`
-                box = re.match(r"^\s*- \[[ xX]\]\s+\**(" + tp + r")(?![A-Za-z0-9])", line)
+                box = checkbox_task(self.lay, line)
                 if box and kind == "phase":
-                    defs[box.group(1)].append(path)
+                    defs[box[0]].append(path)
             if path == "docs/README.md" or self.lay.is_record(path) or kind == "interview":
                 continue  # 문서 지도의 ID 예시 줄, 기록 전용 문서(검색만 함), 문답 기록(그 뒤 없앤 ID가 남을 수 있음)
             for i in id_re.findall(body):
@@ -228,7 +202,7 @@ class Check:
         if st and st not in CARD_STATES and not st.startswith("막힘"):
             probs.append(f"상태 값 '{st}'")
         choice = fields.get("정할 것", "").strip()
-        if st in ("검증대기", "완료") and choice and not re.match(r"없음(?![가-힣])", choice):
+        if st in DONE_STATES and choice and not re.match(r"없음(?![가-힣])", choice):
             probs.append(f"{st}인데 '정할 것'이 남음 (답은 '정한 것'으로 바꿀 것)")
         if not short:
             if fields.get("종류") and fields["종류"] not in ("기능", "정리"):
@@ -274,8 +248,6 @@ class Check:
 
     def cards(self):
         """카드 파일 배치 (conventions §6): 단계 파일에는 목록만, 카드 본문은 phase-N/<ID>.md."""
-        tp = self.lay.task_pattern
-        list_re = re.compile(r"^- \[(" + tp + r")\]\(([^)\s]+)\)(.*)$")
         card_states = {}  # 카드 파일 경로 -> (ID, 상태 낱말)
         for path, text in self.docs.items():
             if self.kind_of(path) != "card":
@@ -283,14 +255,14 @@ class Check:
             stem = os.path.basename(path)[:-3]
             lines = text.splitlines()
             head = lines[0] if lines else ""
-            m = re.match(r"^# (" + tp + r")(?![A-Za-z0-9])", head)
-            if not m:
+            m = heading_task(self.lay, head)
+            if not m or not head.startswith("# " + m[1]):
                 self.add("작업 카드", path, "첫 줄이 '# <작업 ID> <이름>'이 아님")
                 continue
-            if m.group(1) != stem:
-                self.add("작업 카드", path, f"파일 이름과 카드 ID({m.group(1)})가 다름")
-            st = self.check_fields(f"{path} {m.group(1)}", text)
-            card_states[path] = (m.group(1), re.split(r"[\s(]", st, 1)[0] if st else "")
+            if m[1] != stem:
+                self.add("작업 카드", path, f"파일 이름과 카드 ID({m[1]})가 다름")
+            st = self.check_fields(f"{path} {m[1]}", text)
+            card_states[path] = (m[1], state_word(st))
             if self.lay.phase_of(path) not in self.docs:
                 self.add("작업 카드", path, f"단계 파일 {self.lay.phase_of(path)}이 없음")
         for path, text in self.docs.items():
@@ -301,7 +273,6 @@ class Check:
             listed = set()
             order = []  # 목록 순서의 작업 ID
             batches = []  # (묶음 ID, [작업 ID], 상태, 절차, 앞에 나온 작업 수)
-            batch_rx = re.compile(r"^- 묶음 (B\d+) \(([^)]*)\):\s*(.*?)\s*—\s*([^\s,(—]+)[^—]*$")
             pace = [l for l in strip_code(text).splitlines() if l.startswith("- 진행 방식:")]
             if len(pace) > 1:
                 self.add("작업 카드", path, "진행 방식 줄이 두 번 있음")
@@ -312,22 +283,22 @@ class Check:
                     self.add("작업 카드", path, "단계 이어서에 정한 날짜와 사용자가 없음 (YYYY-MM-DD 사용자)")
             for line in strip_code(text).splitlines():
                 if line.startswith("- 묶음 "):
-                    bm = batch_rx.match(line)
+                    bm = batch_item(self.lay, line)
                     if not bm:
                         self.add("작업 카드", path, f"묶음 줄 형식: '{line[:60]}' (- 묶음 B1 (T-001, T-002): <느린 검증> — 대기)")
                     else:
-                        ids = self.lay.task_re.findall(bm.group(2))
-                        batches.append((bm.group(1), ids, bm.group(4), bm.group(3), len(order)))
+                        bid, ids, proc, bst = bm
+                        batches.append((bid, ids, bst, proc, len(order)))
                     continue
-                old = re.match(r"^#{2,4}\s+(" + tp + r")(?![A-Za-z0-9])", line)
-                if old:
-                    self.add("작업 카드", f"{path} {old.group(1)}",
-                             f"단계 파일 안 카드 본문: {folder}{old.group(1)}.md로 옮길 것")
+                old = heading_task(self.lay, line)
+                if old and old[0] > 1:
+                    self.add("작업 카드", f"{path} {old[1]}",
+                             f"단계 파일 안 카드 본문: {folder}{old[1]}.md로 옮길 것")
                     continue
-                m = list_re.match(line)
+                m = list_item(self.lay, line)
                 if not m:
                     continue
-                tid, link, rest = m.groups()
+                tid, link, lst = m
                 expect = folder + tid + ".md"
                 target = os.path.normpath(os.path.join(base, link.split("#")[0])).replace("\\", "/")
                 if target != expect:
@@ -335,13 +306,11 @@ class Check:
                     continue
                 listed.add(expect)
                 order.append(tid)
-                sm = re.search(r"—\s*([^\s,(—]+)[^—]*$", rest)  # 마지막 — 뒤 (이름에 —가 있어도 됨)
-                lst = sm.group(1) if sm else ""
-                if lst not in LIST_STATES:
+                if lst not in CARD_STATES:
                     self.add("작업 카드", f"{path} {tid}", f"목록 상태 값 '{lst}' (대기/진행/검증대기/완료/막힘)")
                 if expect not in self.docs:
                     self.add("작업 카드", f"{path} {tid}", f"카드 파일 {expect}이 없음")
-                elif lst in LIST_STATES and card_states.get(expect, (None, lst))[1] != lst:
+                elif lst in CARD_STATES and card_states.get(expect, (None, lst))[1] != lst:
                     self.add("작업 카드", f"{path} {tid}",
                              f"목록 상태 '{lst}'와 카드 상태 '{card_states[expect][1]}'가 다름 (원본은 카드 파일)")
             seen_b, in_batch = set(), {}

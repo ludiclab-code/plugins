@@ -5,7 +5,7 @@
 고치는 것 (conventions §6):
   카드 파일      `- 상태:` 줄 (막힘은 `막힘(<이유>)`), 시작·끝 시각과 걸린 시간 (docket_time.py)
   단계 파일      목록 줄 `- [ID](...) 이름 — <상태>`의 상태 낱말
-  STATUS         `- 진행 중:` (진행·막힘이면 `<ID> (<상태>)`, 아니면 `없음`. 함께 적힌 특수 작업은 남긴다, docket_job.py),
+  STATUS         `- 진행 중:` (진행·막힘이면 `<ID> (<상태>)`, 아니면 `없음`. 함께 적힌 특수 작업은 남긴다, docket_format.py),
                  `## 막힌 것` (막힘이면 `- <ID>: <이유>`, 풀리면 그 줄을 빼고 비면 `- 없음`),
                  `- 검증대기:` (검증대기 카드 목록, 묶음 표시),
                  검증대기·완료이면 `- 다음 작업:`을 목록 순서에서 선행 작업이 끝난(완료,
@@ -23,11 +23,12 @@ import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from docket_job import join_run, split_run  # noqa: E402
-from docket_paths import load_marker, Layout, marker_path, must_revise, report_problems  # noqa: E402
+from docket_format import (  # noqa: E402
+    CARD_STATES, DONE_STATES, RUN, batch_lines, card_field, is_done, join_run, list_lines, merged_ids, must_revise, phase_tasks,
+    split_run, state_word)
+from docket_paths import load_marker, Layout, marker_path, report_problems  # noqa: E402
 from docket_time import stamp_card  # noqa: E402
 
-STATES = ("대기", "진행", "검증대기", "완료", "막힘")
 USAGE = "사용법: docket.sh card <작업 ID> <대기|진행|검증대기|완료|막힘> [막힘 이유] [--root 폴더]"
 
 
@@ -41,18 +42,6 @@ def write(path, text):
         f.write(text)
 
 
-def in_code(lines):
-    """줄마다 코드 블록 안인지."""
-    out, inside = [], False
-    for line in lines:
-        if line.lstrip().startswith("```"):
-            out.append(True)
-            inside = not inside
-            continue
-        out.append(inside)
-    return out
-
-
 def phase_files(root, lay):
     found = []
     for g in lay.phases:
@@ -63,42 +52,11 @@ def phase_files(root, lay):
     return found
 
 
-def list_lines(root, lay, phase):
-    """단계 파일 목록 줄: [(줄 번호, ID, 이름, 상태 낱말, 상태 낱말 위치)]."""
-    # 상태 낱말은 마지막 — 뒤 (이름에 —가 있어도 됨)
-    rx = re.compile(r"^- \[(" + lay.task_pattern + r")\]\(([^)\s]+)\)\s*(.*)\s—\s*([^\s,(—]+)[^—]*$")
-    lines = read(os.path.join(root, phase)).splitlines()
-    out = []
-    for n, (line, code) in enumerate(zip(lines, in_code(lines))):
-        m = None if code else rx.match(line)
-        if m:
-            out.append((n, m.group(1), m.group(3), m.group(4), m.span(4)))
-    return out
-
-
-def batch_lines(root, lay, phase):
-    """묶음 줄: [(줄 번호, 묶음 ID, [작업 ID], 상태 낱말, 상태 낱말 위치)]."""
-    rx = re.compile(r"^- 묶음 (B\d+) \(([^)]*)\):.*\s—\s*([^\s,(—]+)[^—]*$")
-    lines = read(os.path.join(root, phase)).splitlines()
-    out = []
-    for n, (line, code) in enumerate(zip(lines, in_code(lines))):
-        m = None if code else rx.match(line)
-        if m:
-            out.append((n, m.group(1), lay.task_re.findall(m.group(2)), m.group(3), m.span(3)))
-    return out
-
-
-def card_field(text, name):
-    m = re.search(r"^- " + re.escape(name) + r":(.*)$", text, flags=re.M)
-    return m.group(1).strip() if m else None
-
-
 def card_state(root, lay, phase, tid):
     path = os.path.join(root, lay.card_dir(phase) + tid + ".md")
     if not os.path.isfile(path):
         return None
-    st = card_field(read(path), "상태") or ""
-    return re.split(r"[\s(]", st, 1)[0]
+    return state_word(card_field(read(path), "상태"))
 
 
 def open_tasks(root, lay, phases):
@@ -107,24 +65,7 @@ def open_tasks(root, lay, phases):
     단계 파일의 목록 줄과 옛 형식(conventions §6: 체크박스 줄, `### ID` 절)을 먼저 모으고, 카드 파일이 있으면
     그 상태가 이긴다. 합쳐서 없어진 ID는 남은 카드의 상태를 따른다. 상태를 알 수 없으면 끝나지 않은 것으로 본다.
     """
-    out = {}
-    box = re.compile(r"^\s*- \[([ xX])\]\s+\**(" + lay.task_pattern + r")(?![A-Za-z0-9])")
-    head = re.compile(r"^#{2,4}\s+(" + lay.task_pattern + r")(?![A-Za-z0-9])")
-    item = re.compile(r"^- \[(" + lay.task_pattern + r")\]\(")
-    for ph in phases:
-        lines, sec = read(os.path.join(root, ph)).splitlines(), None
-        for line, code in zip(lines, in_code(lines)):
-            if code:
-                continue
-            b, h, i = box.match(line), head.match(line), item.match(line)
-            if line.startswith("#"):
-                sec = h.group(1) if h else None
-            if b:
-                out[b.group(2)] = b.group(1) != " "
-            elif h or i:
-                out.setdefault((h or i).group(1), False)
-            elif sec and re.match(r"^- 상태:\s*(완료|검증대기)", line):
-                out[sec] = True
+    out = phase_tasks(lay, [read(os.path.join(root, ph)) for ph in phases])
     for ph in phases:
         for path in glob.glob(os.path.join(glob.escape(os.path.join(root, lay.card_dir(ph))), "*.md")):
             tid = os.path.basename(path)[:-3]
@@ -135,9 +76,8 @@ def open_tasks(root, lay, phases):
             except (OSError, UnicodeDecodeError):
                 out[tid] = False
                 continue
-            done = bool(re.match(r"(완료|검증대기)", card_field(text, "상태") or ""))
-            for i in [tid] + lay.task_re.findall(card_field(text, "합친 작업") or ""):
-                out[i] = done
+            for i in [tid] + merged_ids(lay, text):
+                out[i] = is_done(card_field(text, "상태"))
     return out
 
 
@@ -148,12 +88,12 @@ def next_task(root, lay, phases):
     """
     known, waiting = open_tasks(root, lay, phases), []
     for ph in phases:
-        for _, tid, name, _, _ in list_lines(root, lay, ph):
+        for _, tid, name, _, _ in list_lines(lay, read(os.path.join(root, ph))):
             if card_state(root, lay, ph, tid) == "대기":
                 waiting.append((ph, tid, name))
     for ph, tid, name in waiting:
         text = read(os.path.join(root, lay.card_dir(ph) + tid + ".md"))
-        own = [tid] + lay.task_re.findall(card_field(text, "합친 작업") or "")
+        own = [tid] + merged_ids(lay, text)
         need = [i for i in lay.task_re.findall(card_field(text, "선행 작업") or "") if i not in own]
         if all(known.get(i, True) for i in need):
             return f"{tid} {name} (/docket:next)", len(waiting)
@@ -164,8 +104,9 @@ def pending(root, lay, phases):
     """검증대기 카드: [(작업 ID, 묶음 ID 또는 None)]."""
     out = []
     for ph in phases:
-        where = {t: bid for _, bid, ids, _, _ in batch_lines(root, lay, ph) for t in ids}
-        for _, tid, _, _, _ in list_lines(root, lay, ph):
+        text = read(os.path.join(root, ph))
+        where = {t: bid for _, bid, ids, _, _ in batch_lines(lay, text) for t in ids}
+        for _, tid, _, _, _ in list_lines(lay, text):
             if card_state(root, lay, ph, tid) == "검증대기":
                 out.append((tid, where.get(tid)))
     return out
@@ -210,7 +151,7 @@ def main(argv):
             return 2
         root = args[i + 1]
         del args[i:i + 2]
-    if len(args) < 2 or args[1] not in STATES:
+    if len(args) < 2 or args[1] not in CARD_STATES:
         print(USAGE, file=sys.stderr)
         return 2
     tid, state = args[0], args[1]
@@ -232,7 +173,7 @@ def main(argv):
     phases = phase_files(root, lay)
     hit = None
     for ph in phases:
-        for n, lid, _, _, span in list_lines(root, lay, ph):
+        for n, lid, _, _, span in list_lines(lay, read(os.path.join(root, ph))):
             if lid == tid:
                 hit = (ph, n, span)
     if not hit:
@@ -245,7 +186,7 @@ def main(argv):
         print(f"Docket card: 카드 파일 {card_rel}이 없습니다.", file=sys.stderr)
         return 1
     text = read(card_path)
-    if not re.search(r"^- 상태:", text, flags=re.M):
+    if card_field(text, "상태") is None:
         print(f"Docket card: {card_rel}에 '- 상태:' 줄이 없습니다.", file=sys.stderr)
         return 1
 
@@ -274,7 +215,7 @@ def main(argv):
     notes = []
 
     # 묶음 줄: 묶음의 카드가 모두 완료이면 완료, 아니면 대기
-    for bn, bid, ids, bst, (x, y) in batch_lines(root, lay, phase):
+    for bn, bid, ids, bst, (x, y) in batch_lines(lay, read(ppath)):
         if tid not in ids:
             continue
         states = [card_state(root, lay, phase, i) for i in ids]
@@ -284,7 +225,7 @@ def main(argv):
             plines[bn] = plines[bn][:x] + want + plines[bn][y:]
             write(ppath, "\n".join(plines))
             changed.append(f"{phase}: 묶음 {bid} — {want}")
-        if state == "검증대기" and all(st in ("검증대기", "완료") for st in states):
+        if state == "검증대기" and all(st in DONE_STATES for st in states):
             notes.append(f"묶음 {bid}의 카드({', '.join(ids)})가 모두 커밋됨 → /docket:verify {bid}")
 
     waiting = pending(root, lay, phases)
@@ -293,14 +234,14 @@ def main(argv):
         notes.append(f"검증대기 카드가 {len(waiting)}개 (기준 {limit}) → 다음 작업 전에 /docket:verify")
     if os.path.isfile(spath):
         slines = read(spath).split("\n")
-        was = next((x[len("- 진행 중:"):] for x in slines if x.startswith("- 진행 중:")), "")
+        was = next((x[len(RUN):] for x in slines if x.startswith(RUN)), "")
         # 이 작업을 시작하면 그 앞의 문서 개정은 끝난 것이다
         jobs = [j for j in split_run(was)[1] if not (state == "진행" and j == ("문서 개정", f"{tid} 전"))]
         prog = join_run([f"{tid} ({state})"] if state in ("진행", "막힘") else [], jobs)
-        if set_line(slines, "- 진행 중:", prog):
+        if set_line(slines, RUN, prog):
             changed.append(f"STATUS: 진행 중 {prog}")
         else:
-            notes.append("STATUS에 '- 진행 중:' 줄이 없어 고치지 않음")
+            notes.append(f"STATUS에 '{RUN}' 줄이 없어 고치지 않음")
         listed = any(re.match(r"^- " + re.escape(tid) + r"(?![A-Za-z0-9])", line) for line in slines)
         if state == "막힘" or listed:
             if set_blocked(slines, tid, reason if state == "막힘" else None):
@@ -311,7 +252,7 @@ def main(argv):
         if any(line.startswith("- 검증대기:") for line in slines) or waiting:
             if set_line(slines, "- 검증대기:", wtext, after="- 다음 작업:"):
                 changed.append(f"STATUS: 검증대기 {wtext}")
-        if state in ("완료", "검증대기"):
+        if state in DONE_STATES:
             nxt, left = next_task(root, lay, phases)
             if nxt is None:
                 end = os.path.basename(phase)[:-3]

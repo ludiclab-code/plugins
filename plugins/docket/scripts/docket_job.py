@@ -14,28 +14,10 @@ import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from docket_format import JOBS, RUN, join_run, split_run  # noqa: E402
 from docket_paths import load_marker, Layout, marker_path, report_problems  # noqa: E402
 
-KINDS = ("문서 개정", "구조 점검", "묶음 검증")
-KIND_RE = re.compile(r"^(" + "|".join(KINDS) + r")(?:\s*\(([^)]*)\))?$")
-PREFIX = "- 진행 중:"
 USAGE = "사용법: docket.sh job <문서개정|구조점검|묶음검증> <시작 [대상]|끝> [--root 폴더]"
-
-
-def split_run(value):
-    """`진행 중` 값을 (작업 카드 쪽 [글], 특수 작업 [(종류, 대상)])으로 나눈다."""
-    rest, jobs = [], []
-    for part in (x.strip() for x in value.split(" · ")):
-        m = KIND_RE.match(part)
-        if m:
-            jobs.append((m.group(1), (m.group(2) or "").strip()))
-        elif part and part != "없음" and not part.startswith("{{"):
-            rest.append(part)
-    return rest, jobs
-
-
-def join_run(rest, jobs):
-    return " · ".join(list(rest) + [k + (f" ({t})" if t else "") for k, t in jobs]) or "없음"
 
 
 def main(argv):
@@ -48,7 +30,7 @@ def main(argv):
             return 2
         root = args[i + 1]
         del args[i:i + 2]
-    kind = next((k for k in KINDS if args and k.replace(" ", "") == args[0].replace(" ", "")), None)
+    kind = next((k for k in JOBS if args and k.replace(" ", "") == args[0].replace(" ", "")), None)
     if not kind or len(args) < 2 or args[1] not in ("시작", "끝"):
         print(USAGE, file=sys.stderr)
         return 2
@@ -65,9 +47,9 @@ def main(argv):
         return 1
     with open(path, encoding="utf-8", newline="") as f:
         text = f.read()
-    m = re.search(r"^" + re.escape(PREFIX) + r"([^\r\n]*)", text, flags=re.M)
+    m = re.search(r"^" + re.escape(RUN) + r"([^\r\n]*)", text, flags=re.M)
     if not m:
-        print(f"Docket job: {rel}에 '{PREFIX}' 줄이 없습니다.", file=sys.stderr)
+        print(f"Docket job: {rel}에 '{RUN}' 줄이 없습니다.", file=sys.stderr)
         return 1
     rest, jobs = split_run(m.group(1))
     if args[1] == "시작":
@@ -82,7 +64,7 @@ def main(argv):
     value = join_run(rest, jobs)
     if value != m.group(1).strip():
         with open(path, "w", encoding="utf-8", newline="") as f:
-            f.write(text[:m.start()] + PREFIX + " " + value + text[m.end():])
+            f.write(text[:m.start()] + RUN + " " + value + text[m.end():])
     print(f"Docket job: STATUS 진행 중 {value}")
     return 0
 

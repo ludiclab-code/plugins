@@ -17,12 +17,12 @@ import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from docket_paths import load_marker, Layout, marker_path, report_problems  # noqa: E402
+from docket_format import CODE, card_field  # noqa: E402
+from docket_paths import DEFAULTS, load_marker, Layout, marker_path, report_problems  # noqa: E402
 
-NEW_PLAN = "docs/plan/"
+NEW_PLAN = DEFAULTS["plan"]
 PLAN_FILES = {"roadmap.md", "debt.md", "backlog.md"}
 LINK = re.compile(r"(\]\()([^)\s]+)(\))")
-CODE = re.compile(r"```.*?```|`[^`\n]*`", re.S)
 HISTORY = re.compile(r"^\|\s*\d+\.\d+\s*\|")
 
 
@@ -95,7 +95,7 @@ class Move:
             out.append(f"커밋하지 않은 변경 {len(st.splitlines())}개 (먼저 커밋할 것)")
         for f in self.files:
             if self.lay.is_card(f) and not f.startswith(self.arc):
-                if re.search(r"^- 상태: 진행", self.read(f), flags=re.M):
+                if (card_field(self.read(f), "상태") or "").startswith("진행"):
                     out.append(f"진행 중인 작업 {os.path.basename(f)[:-3]} (마친 뒤에 옮길 것)")
         have = {f.lower() for f in self.files} - {f.lower() for f in self.map}
         seen = {}

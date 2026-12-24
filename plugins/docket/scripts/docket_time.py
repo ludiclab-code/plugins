@@ -13,7 +13,11 @@ import glob
 import json
 import os
 import re
+import sys
 from datetime import datetime
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from docket_format import DONE_STATES, card_field  # noqa: E402
 
 FORMAT = "%Y-%m-%d %H:%M"
 
@@ -103,11 +107,7 @@ def stamp_card(text, old, new, root, tid, now=None):
         return text, None
     now = now or datetime.now()
 
-    def get(k):
-        m = re.search(r"^- " + k + r":[ \t]*(.*?)\s*$", text, flags=re.M)
-        return m.group(1) if m else ""
-
-    v = {k: get(k) for k in ("시작", "다시 시작", "끝", "걸린 시간")}
+    v = {k: card_field(text, k) or "" for k in ("시작", "다시 시작", "끝", "걸린 시간")}
     if new == "진행":
         v["다시 시작" if v["시작"] else "시작"] = now.strftime(FORMAT)
         v["끝"] = ""
@@ -126,7 +126,7 @@ def stamp_card(text, old, new, root, tid, now=None):
         note = " (답 기다림 포함)" if w is None or "포함" in prev else f" (답 기다림 {_show(wait)} 제외)" if wait else ""
         v["걸린 시간"] = _show(max(spent, 1)) + note
         v["다시 시작"] = ""
-        if new in ("완료", "검증대기"):
+        if new in DONE_STATES:
             v["끝"] = now.strftime(FORMAT)
         msg = "걸린 시간 " + v["걸린 시간"]
     text = re.sub(r"^- (?:시작|다시 시작|끝|걸린 시간):.*\n?", "", text, flags=re.M)

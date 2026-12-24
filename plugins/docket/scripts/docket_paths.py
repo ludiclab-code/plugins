@@ -1,7 +1,7 @@
 """Docket 문서 위치와 작업 ID 규칙: docs/.docket.json을 읽어 기본값과 합친다.
 
 docket_hooks.py, docket_precheck.py, docket_card.py, docket_job.py, docket_relocate.py가 함께 쓴다. 경로는 모두 저장소 기준 상대 경로이며
-`/`로 쓴다. 표준 라이브러리만 쓴다.
+`/`로 쓴다. 문서 안의 형식은 docket_format.py가 읽는다. 표준 라이브러리만 쓴다.
 
 .docket.json에서 읽는 값 (conventions §2):
   paths        문서 종류 → 위치. 없으면 기본 위치.
@@ -217,21 +217,3 @@ class Layout:
             if path == d or (d.endswith("/") and path.startswith(d)):
                 return True
         return False
-
-
-def must_revise(status_text, task_id):
-    """STATUS `## 고칠 문서`에서 `<작업 ID> 전에`인 줄 (conventions §9). 옛 STATUS는 제목에 /docket:revise가 있는 절."""
-    secs, name, code = {}, None, False
-    for line in status_text.splitlines():
-        if line.lstrip().startswith("```"):
-            code = not code
-        if code:
-            continue
-        if line.startswith("## "):
-            name = line[3:].strip()
-            secs.setdefault(name, [])
-        elif name and line.startswith("- "):
-            secs[name].append(line[2:].strip())
-    key = next((k for k in secs if k.startswith("고칠 문서")), None) or next((k for k in secs if "/docket:revise" in k), None)
-    rx = re.compile(r"(?<![A-Za-z0-9-])" + re.escape(task_id) + r"\s*전에")
-    return [x for x in secs.get(key, []) if rx.search(x)]

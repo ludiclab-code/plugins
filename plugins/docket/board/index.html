@@ -446,7 +446,7 @@ const PACE = {"카드마다": "카드 하나를 끝낼 때마다 멈추고, 고�
 const DOTS = `<i class="dots" aria-hidden="true"></i>`;
 function redo(p) { // STATUS의 고칠 문서 (conventions §9). 예전 형식은 제목에 /docket:revise가 있는 목록이다
   const s = p.status.sec, k = Object.keys(s).find(k => /^고칠 문서/.test(k)) || Object.keys(s).find(k => k.includes("/docket:revise")), l = (k ? s[k] : []).filter(x => /^- /.test(x)).map(x => x.slice(2).trim()).filter(x => x && !/^(없음|\{\{)/.test(x)); if (!l.length) return null;
-  const open = live(p).filter(c => c.state !== "완료"), top = nextOf(p), must = id => { const re = new RegExp("(?<![A-Za-z0-9-])" + id.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\s*전에"); return l.filter(x => re.test(x)); }; // docket_paths.py의 must_revise와 같은 기준
+  const open = live(p).filter(c => c.state !== "완료"), top = nextOf(p), must = id => { const re = new RegExp("(?<![A-Za-z0-9-])" + id.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\s*전에"); return l.filter(x => re.test(x)); }; // docket_format.py의 must_revise와 같은 기준
   const at = open.find(c => c.state === "막힘" && must(c.id).length) || (top && must(top.id).length ? top : null), due = at ? must(at.id) : [];
   return {l, due, at, must};
 }
