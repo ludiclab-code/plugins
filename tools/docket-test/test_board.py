@@ -102,6 +102,22 @@ class BoardRevise(unittest.TestCase):
         (T, "`/docket:next T-014`로 이어 가세요.", ["/docket:next T-014"]),
         ("", "`/docket:next T-014`로 이어 가세요.", ["/docket:next T-014"]),
         (T, "`/docket:next`로 시작하세요.", ["/docket:next"]),
+        (T, "`/docket:ui 단계 3`으로 시안을 만드세요.", ["/docket:ui 단계 3"]),
+        (T, "**/docket:ui 단계 3 확정**", ["/docket:ui 단계 3 확정"]),
+        (T, "`/docket:ui T-001`을 하거나 `/docket:ui T-001 확정`으로 확정하세요.", ["/docket:ui T-001", "/docket:ui T-001 확정"]),
+        (P, "/docket:ui P001 확정", ["/docket:ui P001 확정"]),
+        ("(T|U)-[0-9]+", "`/docket:ui T-001`", ["/docket:ui T-001"]),  # 번호 묶음이 있는 정규식
+        (T, "`/docket:ui`로 시작하세요.", ["/docket:ui"]),
+        (T, "`/docket:ui T-001 고칠 곳: 제목을 크게`", []),  # 더 쓸 말이 있는 명령. 잘라서 보내면 다른 뜻이 된다
+        (T, "/docket:ui T-001 고칠 곳: 제목을 크게", []),
+        (T, "`/docket:ui <ID> 확정`", []),
+        (T, "/docket:ui T-001 확정하면 됩니다", []),
+        (T, "/docket:ui <ID> 확정", []),
+        (T, "/docket:ui 단계 3-1", []),
+        (T, "/docket:ui 단계 3.5", []),
+        (T, "다음은 /docket:ui 단계 3.", ["/docket:ui 단계 3"]),
+        (T, "`/docket:plan 단계 4`", ["/docket:plan"]),  # 시안이 아닌 명령은 전과 같다
+        (".*", "/docket:ui P001; rm x", []),
         (".*", "/docket:next P001; rm x", []),  # 느슨한 정규식이 답의 글을 명령에 붙이지 못하게
     ]
 
@@ -115,6 +131,34 @@ class BoardRevise(unittest.TestCase):
         locks, advised = run_node(code)
         self.assertEqual(locks, [[c[3], c[3]] for c in self.LOCKS])
         self.assertEqual(advised, [c[2] for c in self.ADVISED])
+
+    SPOTS = [  # (마지막 명령, 진행 표시가 붙는 카드, 명령 뒤에 T-002에서 바뀐 것). T-002가 진행 중이다
+        ("/docket:ui T-001", "T-001"),
+        ("/docket:ui T-001 확정", "T-001"),
+        ("/docket:ui T-001 고칠 곳: T-000처럼\n제목을 크게", "T-001"),
+        ("/docket:ui 단계 3", None),
+        ("/docket:ui", None),
+        ("/docket:next T-001", "T-001"),
+        ("/docket:next", "T-002"),
+        ("/docket:plan T-001", "T-001"),
+        ("/docket:plan", None),
+        ("/docket:status", None),
+        ("", "T-002"),
+        ("/docket:next\nT-001은 빼고", "T-002"),  # 둘째 줄은 대상이 아니다
+        ("/docket:ui 단계 3", None, "파일"),  # 시안 줄만 고친 것은 작업을 시작한 것이 아니다
+        ("/docket:ui T-001 확정", "T-001", "파일"),
+        ("/docket:ui T-001 확정", "T-002", "시작"),
+        ("/docket:next T-001", "T-002", "파일"),
+    ]
+
+    def test_spot(self):
+        """진행 표시: 시안을 만드는 동안에는 그 카드에 붙는다."""
+        code = cut("const field =", "const kind =") + cut("const began =", "\n") + cut("const told =", "\n") + cut("const live =", "\n") + cut("function spot(o)", "function going()") + """
+            const cards = ["T-000", "T-001", "T-002"].map(id => ({id, file: id, state: id === "T-002" ? "진행" : "대기", fields: []})), P = {when: new Map(), phases: [{cards}]};
+            const $ = () => ({querySelector: () => null, querySelectorAll: s => s === "[data-card]" ? cards.map(c => ({dataset: {card: c.id}})) : []}), all = () => cards, running = () => null;
+            console.log(JSON.stringify(%s.map(([cmd, , late]) => { P.when.set("T-002", late ? 9 : 0); cards[2].fields = late === "시작" ? [["시작", "2026-12-24 12:00"]] : [];
+              return spot({t: {cmd, cmdAt: 1}})?.dataset.card || null; })));""" % json.dumps(self.SPOTS)
+        self.assertEqual(run_node(code), [c[1] for c in self.SPOTS])
 
 
 @unittest.skipUnless(shutil.which("node"), "node가 없음")
@@ -229,6 +273,51 @@ class BoardMockups(unittest.TestCase):
             self.assertNotIn("/docket:next T-001", cmds)
         (cmds, _, _), = run_node(code % json.dumps([("완료", card + "- 시안: 필요\n", [])]))
         self.assertEqual(cmds, [])
+
+
+@unittest.skipUnless(shutil.which("node"), "node가 없음")
+class BoardLinks(unittest.TestCase):
+    """본문의 링크: 프로젝트 폴더 안의 문서와 그림, HTML만 여는 버튼이 된다. 그림과 HTML은 설치한 앱에서만 연다."""
+    KEPT = [  # (링크, 앱에서 여는 경로, 웹에서 여는 경로). 없으면 글로만 보인다
+        ("x.md", "docs/plan/x.md", "docs/plan/x.md"),
+        ("../spec/a.md#절-1", "docs/spec/a.md", "docs/spec/a.md"),
+        ("../ui/home.png", "docs/ui/home.png", None),
+        ("../ui/home.webp", "docs/ui/home.webp", None),
+        ("../ui/home.html", "docs/ui/home.html", None),
+        ("../../../x.md", None, None),
+        ("x.txt", None, None),
+        ("mailto:a@b.c", None, None),
+    ]
+
+    NEW = [  # 시안 자리의 링크와 같은 규칙
+        ("../ui/home.jpeg", "docs/ui/home.jpeg", None),
+        ("../ui/home.gif", "docs/ui/home.gif", None),
+        ("../ui/home.htm", "docs/ui/home.htm", None),
+        ("../ui/my%20home.png", "docs/ui/my home.png", None),
+        ("a%20b.md", "docs/plan/a b.md", "docs/plan/a b.md"),
+        ("a&b.md", "docs/plan/a&#38;b.md", "docs/plan/a&#38;b.md"),
+        ("a%22%3E%3Cb.md", "docs/plan/a&#34;&#62;&#60;b.md", "docs/plan/a&#34;&#62;&#60;b.md"),
+        ("%010%02.md", None, None),  # 글 표시가 쓰는 자리표시 글자
+        ("/x.md", None, None),
+        ("..%2F..%2F..%2Fx.md", None, None),
+        ("C:/x.md", None, None),
+    ]
+
+    def opened(self, links):
+        code = "let P;\n" + cut("const esc =", "\n") + cut("function join(", "\n") + cut("function md(", "const items =") + cut("const PIC =", "const beside =")
+        got = run_node(code + """console.log(JSON.stringify([true, false].map(live => { P = {d: {live}}; return %s.map(l => md("[가](" + l + ")", "docs/plan")); })));""" % json.dumps(links))
+        for l in got:
+            for h in l:
+                self.assertRegex(h, r'^(가|<button class="lnk" data-open="[^"<>]+">가</button>)$')
+        return [[(re.search('data-open="([^"]+)"', h) or [None, None])[1] for h in l] for l in got]
+
+    def test_kept(self):
+        app, web = self.opened([c[0] for c in self.KEPT])
+        self.assertEqual(list(zip(app, web)), [c[1:] for c in self.KEPT])
+
+    def test_same_as_mockups(self):
+        app, web = self.opened([c[0] for c in self.NEW])
+        self.assertEqual(list(zip(app, web)), [c[1:] for c in self.NEW])
 
 
 @unittest.skipUnless(shutil.which("node"), "node가 없음")

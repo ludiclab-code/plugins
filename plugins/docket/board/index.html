@@ -74,7 +74,7 @@ input[type=checkbox]{min-height:0;width:18px;height:18px;accent-color:var(--run)
 #rail .su{display:block;font-size:12px;font-weight:400;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#rail .bar{height:5px;margin-top:6px}#rail .s-wait .no,#rail .s-wait .nm{font-weight:500}
 @media(max-width:1320px){.work.two{grid-template-columns:200px minmax(0,1fr);gap:14px}}
 @media(max-width:1100px){.work.two{grid-template-columns:minmax(0,1fr)}#rail{position:static;max-height:none;display:flex;gap:4px;overflow-x:auto;padding:0 0 10px;border-right:0;border-bottom:1px solid var(--line)}#rail h2{flex:none;padding:7px 4px 0 0}#rail>button{flex:none;width:auto}#rail section{display:flex;gap:4px;align-items:flex-start;flex:none}#rail h3,#rail section:first-of-type h3{margin:9px 4px 0 10px;white-space:nowrap;gap:5px}#rail section button{width:172px;flex:none}#rail .fix{flex:none;width:240px;border-top:0;margin-top:0}}
-.later{border-top:1px solid var(--line);padding:12px 0}.later h3{margin:0 0 4px}.later p{margin:2px 0;font-size:14px}.later.on{background:color-mix(in srgb,var(--c) 9%,transparent);margin-inline:-10px;padding-inline:10px;border-radius:8px}
+.backlog{border-top:1px solid var(--line);padding:12px 18px}.backlog h3{margin:0 0 4px}.backlog p{margin:2px 0;font-size:14px}.backlog.on{background:color-mix(in srgb,var(--c) 9%,transparent)}
 .col{background:color-mix(in srgb,var(--c) 9%,var(--bg));border:1px solid color-mix(in srgb,var(--c) 26%,var(--bg));border-radius:12px;padding:10px}
 .col>h2{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:700;color:var(--c);margin-bottom:12px}
 .col>h2 span{margin-inline-start:auto;background:var(--c);color:var(--on);border-radius:20px;padding:0 9px;font-size:14px}
@@ -117,7 +117,7 @@ html.hop{view-transition-name:none}html.hop #cmd{view-transition-name:cmdbar}
 #more{width:100%}
 .todo{background:var(--c);color:var(--on);border-radius:9px;padding:12px;margin-bottom:10px;box-shadow:0 2px 8px color-mix(in srgb,var(--c) 45%,transparent)}
 .todo b{font-size:16px}.todo p{font-size:14px;margin:2px 0 10px}.todo .go{width:100%;background:var(--on);color:var(--c);border:0;font-weight:700;padding:4px 10px}.todo code{background:#0003}.todo .go+.go{margin-top:8px}.todo .card{color:var(--ink)}.todo .in{margin-top:10px}.todo details{margin-top:8px;font-size:14px}.todo summary{cursor:pointer;font-weight:600;min-height:28px}.todo details ul{margin:4px 0 0;padding-inline-start:18px}.todo details li{margin-bottom:6px;overflow-wrap:anywhere}.todo details :is(a,button,code){color:inherit;background:none}.todo .in .card:last-child{margin:0}
-.later{border:1px dashed var(--line);border-radius:9px;padding:6px 10px;margin-bottom:10px;font-size:14px}.later>summary{cursor:pointer;color:var(--dim);font-weight:600;min-height:28px}.later ul{margin:4px 0 8px;padding-inline-start:18px}.later li{margin-bottom:6px;overflow-wrap:anywhere}.later p{margin:2px 0}.later>button{width:100%}
+.late{border:1px dashed var(--line);border-radius:9px;padding:6px 10px;margin-bottom:10px;font-size:14px}.late>summary{cursor:pointer;color:var(--dim);font-weight:600;min-height:28px}.late ul{margin:4px 0 8px;padding-inline-start:18px}.late li{margin-bottom:6px;overflow-wrap:anywhere}.late p{margin:2px 0}.late>button{width:100%}
 .jk{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:700;margin-bottom:4px}.jk .ic{color:inherit}.todo.stopped{background:var(--card);color:var(--ink);border:2px dashed var(--c);box-shadow:none}.todo.stopped .jk{color:var(--c)}.todo.stopped .go{background:var(--c);color:var(--on)}.rec .ic{width:14px;height:14px}
 .todo.cool .jk{color:var(--c)}.todo.cool{background:color-mix(in srgb,var(--c) 14%,var(--card));color:var(--ink);box-shadow:none}.todo.cool b{color:var(--c)}.todo.cool p{margin:0}
 /* 아래 입력창 */
@@ -368,7 +368,7 @@ const stamp = async p => (await each(p.watch, f => soft(p.d.time(f), 0))).join()
 function md(s, base = "") {
   const keep = [], put = h => "\u0001" + (keep.push(h) - 1) + "\u0002";
   let t = esc(String(s).replace(/[\u0001\u0002]/g, "")).replace(/`([^`]+)`/g, (_, c) => put(`<code>${c}</code>`));
-  t = t.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, a, u) => /^https:\/\//.test(u) ? put(`<a href="${u}" target="_blank" rel="noopener">`) + a + put("</a>") : (u = join(base, u.split(/&#35;|#/)[0])) && (/\.md$/i.test(u) || P?.d.live && /\.(png|jpg|webp|html)$/i.test(u)) ? put(`<button class="lnk" data-open="${u}">`) + a + put("</button>") : a);
+  t = t.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, a, u) => /^https:\/\//.test(u) ? put(`<a href="${u}" target="_blank" rel="noopener">`) + a + put("</a>") : (u = inside(base, u.replace(/&#(\d+);/g, (_, n) => String.fromCharCode(n)))) && (/\.md$/i.test(u) || P?.d.live && opens(u)) ? put(`<button class="lnk" data-open="${esc(u)}">`) + a + put("</button>") : a);
   t = t.replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/\n/g, "<br>");
   for (let i = 0; i < 3 && t.includes("\u0001"); i++) t = t.replace(/\u0001(\d+)\u0002/g, (_, n) => keep[n]);
   return t;
@@ -475,7 +475,7 @@ const locks = c => c.state === "대기" || c.state === "막힘" ? redo(P)?.must(
 function revising(p) { // 꼭 고칠 것은 눈에 띄는 카드로, 나중에 해도 되는 것은 접힌 한 줄로
   const r = redo(p); if (!r) return ""; const base = dirOf(p.L.status), ul = l => `<ul>${l.map(x => `<li>${md(x, base)}</li>`).join("")}</ul>`, late = r.l.filter(x => !r.due.includes(x)), all = "/docket:revise 고칠 문서";
   const must = r.at ? box({job: "revise", hot: JOBS.revise.c, t: "작업 전에 꼭", go: (late.length ? `${r.due.length}건만` : "문서") + (r.at.state === "막힘" ? " 고치고 이어서 하기" : " 고치고 시작"), why: `${r.at.id}은(는) 문서 ${r.due.length}건을 고쳐야 시작할 수 있습니다. 개정안을 확인하면 이어서 시작합니다.`, cmd: `/docket:next ${r.at.id}${late.length ? " 꼭 고칠 문서만" : ""}`, hold: holds(p)}, `${late.length ? act({go: `${r.l.length}건 모두 ${r.at.state === "막힘" ? "고치고 이어서 하기" : "고치고 시작"}`, cmd: `/docket:next ${r.at.id} 문서 모두`, hold: holds(p)}) : ""}<details><summary>고칠 것 보기</summary>${ul(r.due)}</details>`) : "";
-  return must + (late.length ? `<details class="later" data-job="revise"><summary>나중에 고칠 문서 ${late.length}건</summary><p class="dim small">지금 작업을 막지 않습니다.</p>${ul(late)}${r.at ? "" : able() ? `<button data-run="${all}" title="${all}"${p.job ? " data-hold disabled" : ""}>모두 고치기</button>` : `<code>${all}</code>`}</details>` : "");
+  return must + (late.length ? `<details class="late" data-job="revise"><summary>나중에 고칠 문서 ${late.length}건</summary><p class="dim small">지금 작업을 막지 않습니다.</p>${ul(late)}${r.at ? "" : able() ? `<button data-run="${all}" title="${all}"${p.job ? " data-hold disabled" : ""}>모두 고치기</button>` : `<code>${all}</code>`}</details>` : "");
 }
 function running(o) { // 지금 하는 특수 작업. STATUS의 진행 중 줄이 기준이고, 줄이 아직 없거나 예전 플러그인이면 시킨 명령으로 짐작한다
   if (!o?.p) return null; const [, n] = told(o), m = mood(o), j = o.p.job, r = redo(o.p);
@@ -501,7 +501,7 @@ function mood(o) { // Claude가 지금 무엇을 하는가: ask 답을 기다림
   if (t.work) return {k: "run", at: t.at, act: (a?.actAt || 0) >= (t.sent || 0) ? a?.act || "" : ""}; if (waiting(o)) return {k: "ask", at: a.askAt, act: "아래에서 답해 주세요."};
   return a?.back ? {k: "back", at: a.back.at, act: a.back.t} : null;
 }
-const told = o => ((o.t?.cmdAt || 0) > (o.ans?.cmdAt || 0) ? o.t.cmd : o.ans?.cmd || "").match(/^\/docket:([\w-]+)\s*(.*)$/) || []; // 마지막으로 시킨 Docket 명령
+const told = o => ((o.t?.cmdAt || 0) > (o.ans?.cmdAt || 0) ? o.t.cmd : o.ans?.cmd || "").match(/^\/docket:([\w-]+)[ \t]*(.*)/) || []; // 마지막으로 시킨 Docket 명령. 여러 줄로 보냈으면 첫 줄만 본다
 const inspecting = (o, n = "restructure") => !!o?.t?.live && told(o)[1] === n && (n !== "revise" || !!mood(o) && !live(o.p).some(c => told(o)[2].split(/\s+/).includes(c.id))); // 개정은 목록이 남을 수 있어 일하는 동안만 센다. 구조 점검을 시켰다. 끝나면 일지에 기록되어 카드가 사라진다
 function fixing(o) { // 작업을 시작하기 전에 문서를 고치는 중. 초안을 쓰면 STATUS의 목록이 먼저 비므로, 작업이 시작될 때까지는 시킨 명령과 마지막에 본 목록으로 안다
   if (!o?.t?.live || !o.p || !mood(o)) return null; const [, n, a] = told(o); if (n !== "next") return null;
@@ -513,9 +513,9 @@ function fixing(o) { // 작업을 시작하기 전에 문서를 고치는 중. �
 function spot(o) { // 지금 하는 일이 어느 카드의 것인가. 카드와 상관없는 명령이면 없음
   const [, n, a] = told(o), ws = (a || "").split(/\s+/).filter(Boolean), el = $("view"), step = n && !(P && all().length) && el.querySelector(`[data-stage="${n}"]`); if (step || !P) return step; const j = running(o); if (j && !j.stop) return el.querySelector(`.col.s-run [data-job^="${j.k}"]`);
   const when = c => (c.commit ? 0 : 1e15) + (P.when.get(c.file) || 0), on = live(P).filter(c => c.state === "진행").sort((a, b) => when(b) - when(a))[0], face = c => [...el.querySelectorAll("[data-card]")].find(e => e.dataset.card === c.id);
-  if (on && P.when.get(on.file) > Math.max(o.t?.cmdAt || 0, o.ans?.cmdAt || 0)) return face(on); // 마지막 명령 뒤에 시작한 카드. 한 번 시켜 여러 작업을 잇달아 할 때도 따라간다
+  if (on && (n === "ui" ? began(on) : P.when.get(on.file)) > Math.max(o.t?.cmdAt || 0, o.ans?.cmdAt || 0)) return face(on); // 마지막 명령 뒤에 시작한 카드. 한 번 시켜 여러 작업을 잇달아 할 때도 따라간다. 시안을 만들 때는 다른 카드의 시안 줄도 고치므로 파일 시각이 아니라 시작 시각을 본다
   if (n === "verify" || n === "restructure" || n === "revise") { const l = [...el.querySelectorAll(`[data-job^="${n}"]`)]; const e = l.find(e => ws.some(w => e.dataset.job.split(" ").includes(w))) || (n === "revise" && live(P).some(c => ws.includes(c.id)) ? null : l[0]); if (e || n !== "revise") return e; }
-  if (n && !["next", "plan", "revise"].includes(n)) return null;
+  if (n && !["next", "plan", "revise", "ui"].includes(n)) return null; if (n === "ui") ws.length = Math.min(ws.length, 1); // 시안은 첫 낱말만 대상이다. 고칠 곳에 적은 다른 작업은 아니다
   const c = live(P).find(c => ws.includes(c.id)) || (n && n !== "next" ? null : on); return c && face(c);
 }
 function going() { // 카드에 진행 표시를 붙인다. 글자만 바꿔 화면을 다시 그리지 않는다
@@ -561,7 +561,7 @@ function rail() {
 function planned() { // 아직 카드가 없는 단계나 백로그를 골랐을 때
   const k = chosen(), x = P.track.find(x => x.key === k); if (!x || x.h || !(x.r || x.b)) return null; const base = P.L.plan, open = P.cur && P.cur.cards.some(c => c.state !== "완료");
   if (x.r) return `<section class="sec panel h0"><h2>${esc(/^\d/.test(x.no) ? `단계 ${x.no}` : x.no)}${tag(x.g, GROUPS.find(g => g[0] === x.g)[1])}</h2><h3>목표</h3><p>${md(x.r.goal || "적힌 내용 없음", base)}</p><h3>완료 기준</h3><p>${md(x.r.done || "적힌 내용 없음", base)}</p>${x.g === "완료" ? "" : `<p class="dim">아직 작업 카드가 없습니다. ${open ? "지금 단계를 마친 뒤 계획하면 여기에 카드가 나옵니다." : "계획을 세우면 카드가 나옵니다."}</p>${open || !able() || !/^\d+$/.test(x.no) ? "" : `<div class="acts"><button class="main" data-run="/docket:plan ${x.no}">이 단계 계획하기</button></div>`}`}</section>`;
-  return `<section class="sec panel h4"><h2>백로그${tag(P.later.length + "개")}</h2><p class="dim">아직 단계에 넣지 않은 일입니다. 단계를 계획할 때 골라 작업 카드로 만듭니다.</p>${P.later.map((b, i) => `<div class="later${"back:" + i === k ? " on" : ""}"><h3>${md(Object.values(b)[0], base)}</h3>${Object.entries(b).slice(1).filter(e => e[1]).map(([n, v]) => `<p><b>${esc(n)}</b> ${md(v, base)}</p>`).join("")}</div>`).join("")}</section>`;
+  return `<section class="sec panel h4"><h2>백로그${tag(P.later.length + "개")}</h2><p class="dim">아직 단계에 넣지 않은 일입니다. 단계를 계획할 때 골라 작업 카드로 만듭니다.</p>${P.later.map((b, i) => `<div class="backlog${"back:" + i === k ? " on" : ""}"><h3>${md(Object.values(b)[0], base)}</h3>${Object.entries(b).slice(1).filter(e => e[1]).map(([n, v]) => `<p><b>${esc(n)}</b> ${md(v, base)}</p>`).join("")}</div>`).join("")}</section>`;
 }
 const road = l => `<ol class="road">${l.map((x, i) => `<li data-stage="${x.cmd}" class="${x.now ? "here" : x.state === "끝" ? "done" : ""}"${x.now ? ` aria-current="step"` : ""}><i aria-hidden="true">${x.state === "끝" && !x.now ? "✓" : i + 1}</i><div><b>${x.name}</b>${x.state === "초안" ? tag("초안", "s-check") : x.state && !x.now ? `<button class="lnk" data-open="${esc(x.path)}">문서 보기</button>` : ""}${x.said ? ` <button class="lnk" data-open="${esc(x.talk)}">문답 보기</button>` : ""}<p>${x.text}</p>${!x.now ? "" : x.form || (able() ? `<button class="go" data-run="/docket:${x.cmd}">${x.name} ${x.state ? "이어서 하기" : "시작하기"}</button>` : `<p><code>/docket:${x.cmd}</code></p>`)}</div></li>`).join("")}</ol>`;
 function newborn(f) { // 아직 Docket을 시작하지 않은 폴더. 코드가 있으면 adopt를 먼저 권한다
@@ -828,11 +828,16 @@ async function plan(t, what) { // 계획 창의 단추. 입력칸이 비어 있�
 }
 const asked1 = t => { const ls = t.split("\n").map(plain).filter(Boolean), last = ls.at(-1) || ""; return /[?？]["'”’)]*\s/.test(last) ? last : ls.slice(-3).filter(x => /[?？]["'”’)]*$/.test(x)).pop() || ""; }; // 질문이 든 줄. 마지막 줄은 질문 뒤에 한마디가 붙어도 된다
 const plain = t => t.replace(/\[([^\]]+)\]\([^)\s]*\)?/g, "$1").replace(/[*`_#]/g, "").trim();
-const ADV = {revise: "문서 개정하기", decide: "결정 기록하기", plan: "계획하기", verify: "검증하기", restructure: "구조 점검하기", "phase-end": "단계 정리하기", prd: "기획하기", "tech-stack": "기술 스택 정하기", spec: "설계하기", next: "다음 작업 하기"};
-function advised(text, id = "") { // 답의 끝부분에서 권한 다음 명령. 뒤에 붙은 말은 작업(id: 프로젝트의 작업 ID 정규식)·묶음 번호와 "고칠 문서"만 받는다
+const ADV = {revise: "문서 개정하기", decide: "결정 기록하기", plan: "계획하기", verify: "검증하기", restructure: "구조 점검하기", "phase-end": "단계 정리하기", prd: "기획하기", "tech-stack": "기술 스택 정하기", spec: "설계하기", next: "다음 작업 하기", ui: "시안 만들기"};
+function advised(text, id = "") { // 답의 끝부분에서 권한 다음 명령. 뒤에 붙은 말은 작업(id: 프로젝트의 작업 ID 정규식)·묶음 번호와 "고칠 문서"만 받고, 시안은 따로 본다
   const tail = String(text || "").replace(/```[\s\S]*?```/g, "").trim().split(/\n\s*\n/).slice(-3).join("\n"), m = new Map();
   const re = new RegExp("\\/docket:([a-z-]+)(?:\\s+(고칠 문서|" + (id ? `(?:${id})(?![A-Za-z0-9-])|` : "") + "[A-Z][A-Z0-9]*-[A-Za-z0-9]+(?![A-Za-z0-9-])|B\\d+(?!\\w)))?", "g");
-  for (const x of tail.matchAll(re)) if (ADV[x[1]] && (!x[2] || /^(고칠 문서|[A-Za-z0-9-]+)$/.test(x[2]))) { const c = `/docket:${x[1]}${x[2] ? " " + x[2] : ""}`; m.set(c, `${ADV[x[1]]}${x[2] && x[2] !== "고칠 문서" ? ` (${x[2]})` : ""}`); }
+  const target = new RegExp("^(?:[ \\t]+(단계 \\d+|" + (id ? `(?:${id})|` : "") + "[A-Z][A-Z0-9]*-[A-Za-z0-9]+)(?![A-Za-z0-9-])([ \\t]+확정(?![가-힣]))?)?");
+  for (const x of tail.matchAll(re)) if (x[1] === "ui") { // 시안: 단계나 작업, 뒤에 확정. 고칠 곳처럼 더 쓸 말이 있으면 버튼으로 만들지 않는다
+      const at = x.index + "/docket:ui".length, end = tail[x.index - 1] === "`" ? tail.indexOf("`", at) : -1, rest = end < 0 ? tail.slice(at) : tail.slice(at, end), g = rest.match(target), whole = g[0], of = g[1] || "", ok = g.at(-1), more = rest.slice(whole.length);
+      if ((end < 0 ? /^[ \t]+(고칠|확정|단계|<)|^\.\d/.test(more) : more.trim()) || of && !/^(단계 \d+|[A-Za-z0-9-]+)$/.test(of)) continue;
+      m.set(`/docket:ui${of && " " + of}${ok ? " 확정" : ""}`, (ok ? "시안 확정하기" : ADV.ui) + (of && ` (${of})`)); }
+    else if (ADV[x[1]] && (!x[2] || /^(고칠 문서|[A-Za-z0-9-]+)$/.test(x[2]))) { const c = `/docket:${x[1]}${x[2] ? " " + x[2] : ""}`; m.set(c, `${ADV[x[1]]}${x[2] && x[2] !== "고칠 문서" ? ` (${x[2]})` : ""}`); }
   return [...m].map(([c, n]) => [n, c]).slice(0, 4);
 }
 const RUNS = ["가나다라마바사", "ABCDEFG", "①②③④⑤⑥⑦", "1234567"];
@@ -1093,12 +1098,13 @@ const mockTag = c => { const s = undrawn(c).find(m => m.state === "필요")?.sta
 const sketched = c => (c.mocks || []).some(m => m.file) || undrawn(c).some(m => m.state === "필요"); // 보일 시안이 있는 카드. `필요 없음` 같은 글만 있으면 아니다
 const pens = (id, l) => !l.length ? [] : l.some(m => m.state === "필요") ? [["시안 만들기", `/docket:ui ${id}`]] : [["시안 확정하기", `/docket:ui ${id} 확정`], ["시안 고치기", `/docket:ui ${id} 고칠 곳: `, "fill"]]; // fill은 보내지 않고 입력창에 넣는다
 const PIC = {png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp", gif: "image/gif"}, ext = p => (p.match(/\.([a-z0-9]+)$/i) || ["", ""])[1].toLowerCase();
+const opens = p => [...Object.keys(PIC), "html", "htm"].includes(ext(p)); // 문서가 아닌 링크 가운데 컴퓨터의 앱으로 여는 것. 본문과 시안이 같이 쓴다
 function inside(base, link) { // 프로젝트 폴더 안의 경로. 밖을 가리키면 null
   let u; try { u = decodeURIComponent(link.split("#")[0]); } catch { return null; }
-  return !u || /^[a-z][a-z0-9+.-]*:|^\/|\\/i.test(u) ? null : join(base, u);
+  return !u || /^[a-z][a-z0-9+.-]*:|^\/|\\|[\u0000-\u001f]/i.test(u) ? null : join(base, u);
 }
 const beside = (p, id) => p.replace(/\.[^./]+$/, "") + `-compare-${id}.png`; // 시안과 구현을 나란히 놓은 그림
-const openBtn = p => P.d.live && /\.(png|jpe?g|webp|gif|html?)$/i.test(p) ? `<button data-open="${esc(p)}">파일 열기</button>` : "", noShot = (x, p) => `<p class="dim">${esc(x)}</p>${p ? openBtn(p) : ""}`;
+const openBtn = p => P.d.live && opens(p) ? `<button data-open="${esc(p)}">파일 열기</button>` : "", noShot = (x, p) => `<p class="dim">${esc(x)}</p>${p ? openBtn(p) : ""}`;
 function shotBox(p, alt) { // 그림이 들어갈 자리. 그림은 paint가 채운다
   if (!p) return `<div class="shot">${noShot("프로젝트 폴더 밖의 파일이라 보이지 않습니다.")}</div>`;
   if (!PIC[ext(p)]) return `<div class="shot">${noShot(/^html?$/.test(ext(p)) ? "그림이 없고 HTML 시안만 있습니다." : "그림 파일이 아닙니다.", p)}</div>`;
