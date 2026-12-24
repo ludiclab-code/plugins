@@ -65,6 +65,7 @@ class BoardPicks(unittest.TestCase):
                 self.assertEqual(got, want)
 
 
+@unittest.skipUnless(shutil.which("node"), "node가 없음")
 class BoardNext(unittest.TestCase):
     """보드의 '다음 작업'. 지금 하는 작업은 끝난 것으로 보고 고른다."""
     CASES = [  # (STATUS의 다음 작업, [(ID, 상태, 선행 작업)], 기대)
@@ -126,7 +127,7 @@ class BoardReads(unittest.TestCase):
         files.update({f"docs/plan/phase-1/{i}.md": f"# {i} 이름\n\n{t}\n" for i, t in cards.items()})
         code = "let P;\n" + cut("const STATES =", ", SC =") + ";\n" + cut("const slash =", "\n") + cut("async function each(", "/* 카드가 생기기 전")
         code += cut("const field =", "const kind =") + cut("const live =", "\n") + cut("function nextOf(p)", "\n")
-        code += cut("function redo(p)", "const locks =") + cut("function sections(", "\n")
+        code += cut("function redo(p)", "const locks =") + cut("function sections(", "\n") + cut("function mockups(", "const undrawn")
         code += """const files = %s, fix = %s, d = {read: async p => { if (!(p in files)) throw new Error("ENOENT"); return files[p]; },
               list: async p => { const l = Object.keys(files).filter(f => dirOf(f) === p); if (!l.length) throw new Error("ENOENT"); return l.map(f => ({name: f.slice(p.length + 1), dir: false})); }};
             (async () => { const L = layout({}), ph = await readPhase(d, L, "docs/plan/phase-1.md", false), status = {next: "없음", plain: sections(uncoded(fix))};
@@ -192,35 +193,90 @@ class BoardMockups(unittest.TestCase):
     def test_same_reading(self):
         """화면, 링크, 상태를 docket_format.py와 똑같이 읽는다."""
         texts = ["# T-001 이름\n\n- 상태: 대기\n" + lines for _, lines, _ in MOCKUPS]
-        code = cut("function coded(", "function fields(") + cut("function mockups(", "function layout(")
+        code = cut("function coded(", "function fields(") + cut("function mockups(", "const undrawn")
         code += "console.log(JSON.stringify(%s.map(t => mockups(t).map(m => [m.name, m.file, m.state]))));"
         want = [[list(m) for m in docket_format.mockups(t)] for t in texts]
         self.assertEqual(run_node(code % json.dumps(texts)), want)
         self.assertEqual(run_node(code % json.dumps([t.replace("\n", "\r\n") for t in texts])), want)
 
     def test_same_as_card(self):
-        code = "let P;\n" + cut("const STATES =", ", SC =") + ";\n" + cut("const slash =", "\n") + cut("const word =", "function fields(") + cut("function mockups(", "function layout(")
-        code += cut("const undrawn =", "\n") + cut("function orders(c)", "/* ---------- 카드 자세히")
+        code = "let P;\n" + cut("const STATES =", ", SC =") + ";\n" + cut("const slash =", "\n") + cut("const word =", "function fields(") + cut("function mockups(", "const undrawn")
+        code += cut("const undrawn =", "\n") + cut("const pens =", "\n") + cut("function orders(c)", "/* ---------- 카드 자세히")
         code += """const locks = c => c.must || [], waits = () => [], redo = () => ({l: P.must}), all = () => [], PACE = {};
             const see = ([state, text, must]) => { P = {must}; const c = {id: "T-001", state, must, mocks: mockups(text), phase: {cards: [], batches: []}}, o = orders(c);
-              return [o.list.map(x => x[1]), o.why || ""]; };
+              return [o.list.map(x => x[1]), o.why || "", o.list.filter(x => x[2]).map(x => x[0] + " " + x[2])]; };
             console.log(JSON.stringify(%s.map(see)));"""
         card = "# T-001 이름\n\n- 상태: 대기\n"
         cases = [(st, card + lines, []) for st in ("대기", "진행", "막힘") for _, lines, _ in MOCKUPS]
         got = run_node(code % json.dumps(cases))
         want = [locked for _ in range(3) for _, _, locked in MOCKUPS]
-        for (st, text, _), locked, (cmds, why) in zip(cases, want, got):
+        for (st, text, _), locked, (cmds, why, how) in zip(cases, want, got):
             with self.subTest(st + text[-60:]):
                 self.assertEqual("/docket:next T-001" not in cmds, locked)
-                self.assertEqual("/docket:ui T-001" in cmds, locked)
+                self.assertEqual(any(x.startswith("/docket:ui T-001") for x in cmds), locked)
+                self.assertEqual("/docket:ui T-001" in cmds, locked and "필요" in text)
+                self.assertEqual("/docket:ui T-001 확정" in cmds, locked and "필요" not in text)
+                self.assertEqual(how, ["시안 고치기 fill"] if locked and "필요" not in text else [])  # 고칠 곳을 적기 전에 보내지 않는다
                 self.assertEqual("시안을 확정해야" in why, locked)
-        (cmds, why), = run_node(code % json.dumps([("대기", card + "- 시안: 필요\n", ["a.md: x"])]))
+        (cmds, why, _), = run_node(code % json.dumps([("대기", card + "- 시안: 필요\n", ["a.md: x"])]))
         self.assertIn("/docket:next T-001", cmds, "고칠 문서가 있으면 문서부터")
         self.assertIn("커밋한 뒤 시안을 확정하고", why)
-        (cmds, _), = run_node(code % json.dumps([("완료", card + "- 시안: 필요\n", [])]))
+        # 다른 작업이 진행 중이어도 시안은 만들고 확정할 수 있다
+        busy = code.replace("all = () => []", 'all = () => [{id: "T-009", state: "진행", phase: {}}]')
+        for lines, cmd in (("- 시안: 필요\n", "/docket:ui T-001"), ("- 시안: [home](a.png) — 초안\n", "/docket:ui T-001 확정")):
+            (cmds, _, _), = run_node(busy % json.dumps([("대기", card + lines, [])]))
+            self.assertEqual(cmds[0], cmd)
+            self.assertNotIn("/docket:next T-001", cmds)
+        (cmds, _, _), = run_node(code % json.dumps([("완료", card + "- 시안: 필요\n", [])]))
         self.assertEqual(cmds, [])
 
 
+@unittest.skipUnless(shutil.which("node"), "node가 없음")
+class BoardPictures(unittest.TestCase):
+    """시안 그림: 프로젝트 폴더 안의 것만 한도 안에서 읽고, 비교 이미지는 conventions §16의 이름으로 찾는다."""
+    CARD = "docs/plan/phase-1"
+
+    def setUp(self):
+        self.code = cut("const slash =", "\n") + cut("function join(", "\n") + cut("const soft =", "\n") + "let noTool, desktop;\n"
+        self.code += cut("const MAX_PIC =", "/* Docket은 카드를") + cut("const PIC =", "const openBtn =") + cut("async function picture(", "const SHOTS =")
+
+    def test_paths(self):
+        links = ["../../ui/phase-1/home.png", "../../ui/phase-1/my%20home.png#x", "../../../../밖.png", "../../..%2F..%2F..%2Fa.png",
+                 "C:/a.png", "/a.png", "..\\..\\..\\..\\a.png", "https://example.com/a.png", "%E0%A4%A.png", ""]
+        got = run_node(self.code + "console.log(JSON.stringify(%s.map(l => inside(%s, l))));" % (json.dumps(links), json.dumps(self.CARD)))
+        self.assertEqual(got, ["docs/ui/phase-1/home.png", "docs/ui/phase-1/my home.png"] + [None] * 8)
+        got = run_node(self.code + 'console.log(JSON.stringify([beside("docs/ui/phase-1/home.png", "T-003"), beside("docs/ui/v1.2/a.b.html", "T-1a")]));')
+        self.assertEqual(got, ["docs/ui/phase-1/home-compare-T-003.png", "docs/ui/v1.2/a.b-compare-T-1a.png"])
+
+    def test_read(self):
+        """폴더 밖을 가리키는 링크, 10MB를 넘는 파일, 없는 파일은 읽지 않고 이유를 알린다."""
+        got = run_node(self.code + """
+            const size = {"C:/p/ok.png": 10, "C:/p/max.png": MAX_PIC, "C:/p/big.png": MAX_PIC + 1, "C:/pq/out.png": 10}, read = [];
+            desktop = {fs: {realpath: async f => { f = f.replace("C:/p/link.png", "C:/pq/out.png"); if (f !== "C:/p" && !(f in size)) throw new Error("ENOENT: " + f); return f.replace(/\\//g, "\\\\"); },
+              stat: async f => ({size: size[f], mtimeMs: 1}), readFile: async (f, how) => { read.push(f + " " + how); return "AAAA"; }}};
+            (async () => { const d = deskDisk("C:/p"), out = {}; for (const f of ["ok.png", "max.png", "big.png", "link.png", "none.png"]) { const x = await picture(d, f); out[f] = x.src || x.no; }
+              console.log(JSON.stringify([out, read])); })();""")
+        self.assertEqual(got[0], {"ok.png": "data:image/png;base64,AAAA", "max.png": "data:image/png;base64,AAAA", "big.png": "그림이 10MB보다 커서 보이지 않습니다.",
+                                  "link.png": "프로젝트 폴더 밖의 파일이라 보이지 않습니다.", "none.png": "그림 파일이 없습니다."})
+        self.assertEqual(got[1], ["C:/p/ok.png base64", "C:/p/max.png base64"])
+
+    def test_picked_folder(self):
+        """웹에서 고른 폴더: 같은 한도로 읽고, 다시 고르면 바뀐 시각을 알려 새 그림을 읽게 한다."""
+        code = cut("const MAX_PIC =", "\n") + cut("function pickedDisk(", "async function each(") + cut("const PIC =", "const openBtn =")
+        code += cut("async function picture(", "const SHOTS =") + """
+            globalThis.FileReader = class { readAsDataURL() { this.result = "data:x;base64,QQ=="; this.onload(); } };
+            const d = pickedDisk([["a.png", 10], ["b.png", MAX_PIC + 1]].map(([n, size]) => ({webkitRelativePath: "p/" + n, size, lastModified: 7})));
+            (async () => console.log(JSON.stringify([await picture(d, "a.png"), await picture(d, "b.png"), await picture(d, "c.png"), await d.time("a.png")])))();"""
+        self.assertEqual(run_node(code), [{"src": "data:image/png;base64,QQ=="}, {"no": "그림이 10MB보다 커서 보이지 않습니다."}, {"no": "그림 파일이 없습니다."}, 7])
+
+    def test_sketched(self):
+        """시안이 있는 것으로 볼 카드. `필요 없음`이나 끝난 카드에 남은 `필요`만으로는 시안 탭이 나오지 않는다."""
+        code = cut("const undrawn =", "\n") + cut("const sketched =", "\n") + "console.log(JSON.stringify(%s.map(([state, ...mocks]) => sketched({state, mocks}))));"
+        need, none, made = {"file": "", "state": "필요"}, {"file": "", "state": "필요 없음"}, {"file": "a.png", "state": ""}
+        self.assertEqual(run_node(code % json.dumps([["대기"], ["대기", none], ["완료", need], ["대기", need], ["완료", made]])), [False, False, False, True, True])
+
+
+@unittest.skipUnless(shutil.which("node"), "node가 없음")
 class BoardSteps(unittest.TestCase):
     """작업 현황 카드의 단계와 최근 한 일. 대화 기록의 확실한 신호로만 넘어간다."""
 

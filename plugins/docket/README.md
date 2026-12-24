@@ -204,14 +204,16 @@ Updating the plugin does not change a board you already made. After updating the
 | --- | --- |
 | `보드` (board) | Task cards in columns by state: waiting, in progress, blocked, awaiting verification, done. Click a card for its text and log |
 | `목록` (list) | A table of tasks by phase |
+| `시안` (mockups) | The mockups of a phase, one per screen, with the cards that use them. Appears only when a card has a mockup |
 | `현황` (status) | The contents of `STATUS.md`. Long notes about the current phase appear as `단계 메모` |
 | `문서` (documents) | Overview, PRD, specs, decisions, roadmap, review guide and each stage's questions and answers, by category. Long documents have a table of contents, and links to other documents open inside the app. Read only |
 | `피드백` (feedback) | Recorded feedback and its state |
 | `터미널` (terminal) | That project's Claude Code screen. You rarely need it |
 
-- The phase list is on the left of the board and list tabs, grouped into in progress, waiting, on hold, backlog and done. Choose a phase to see its cards, or its goal and done criteria if it has no cards yet. In a narrow window it moves above the cards. If there is no list, a `단계 목록 맞추기` (build the phase list) button appears.
+- The phase list is on the left of the board, list and mockups tabs, grouped into in progress, waiting, on hold, backlog and done. Choose a phase to see its cards, or its goal and done criteria if it has no cards yet. In a narrow window it moves above the cards. If there is no list, a `단계 목록 맞추기` (build the phase list) button appears.
 - Each project remembers the tab you last used in it.
 - The screen changes within seconds when documents change.
+- A card with a mockup shows it as an image, next to the comparison with the built screen when there is one. Click an image to see it large. A card marked `시안 필요` (mockup needed) has a `시안 만들기` (make) button; one marked `시안 확인` (to check) has `시안 확정하기` (approve) and `시안 고치기` (change), which puts the command into the input line so you can add what to change. Until the mockup is approved these take the place of the start buttons. Images over 10 MB and files outside the project folder are not shown.
 - The task in progress becomes a large **work status card**. While nothing is in progress, that column stays narrow.
   - It shows the start time and elapsed time, the step it is at (`읽기` read, `구현` implement, `리뷰` review, `마무리` finish, `커밋` commit), what Claude is doing now, its last few actions, the number of files changed since the last commit, the done criteria, and what comes next.
   - Steps move only on clear signs: a changed file, the code review starting and ending, and the card waiting for its commit. There is no percentage or time estimate.
@@ -469,13 +471,15 @@ Claude Code를 다시 시작하거나 `/reload-plugins`를 실행하면 `/docket
 | --- | --- |
 | 보드 | 상태별 열(대기, 진행, 막힘, 검증대기, 완료)에 놓인 작업 카드. 카드를 누르면 본문과 일지가 나온다 |
 | 목록 | 단계별 작업 표 |
+| 시안 | 단계의 시안을 화면마다 하나씩, 그 시안을 쓰는 카드와 함께 보여 준다. 시안이 있는 카드가 있을 때만 나온다 |
 | 현황 | `STATUS.md`의 내용. 지금 단계에 길게 적은 글은 `단계 메모`로 나온다 |
 | 문서 | 개요, PRD, 스펙, 결정 기록, 로드맵, 리뷰 기준 같은 프로젝트 문서와 `단계별 문답`을 분류해 보여 준다. 긴 문서는 `목차`로 이동하고, 다른 문서 링크는 앱 안에서 열리며 `뒤로`로 돌아온다. 읽기만 한다 |
 | 피드백 | 기록한 피드백과 처리 상태 |
 | 터미널 | 그 프로젝트의 Claude Code 화면. 평소에는 볼 필요가 없다 |
 
-- 보드와 목록의 왼쪽에 단계 목록이 진행 중, 대기, 보류, 백로그, 완료로 나뉘어 나온다. 고르면 그 단계의 카드가 나오고, 아직 카드가 없는 단계는 목표와 완료 기준이 나온다. 창이 좁으면 카드 위로 올라간다. `docs/plan/roadmap.md`와 `backlog.md`를 읽으므로, 목록이 없으면 `단계 목록 맞추기` 버튼이 나온다.
+- 보드, 목록, 시안의 왼쪽에 단계 목록이 진행 중, 대기, 보류, 백로그, 완료로 나뉘어 나온다. 고르면 그 단계의 카드가 나오고, 아직 카드가 없는 단계는 목표와 완료 기준이 나온다. 창이 좁으면 카드 위로 올라간다. `docs/plan/roadmap.md`와 `backlog.md`를 읽으므로, 목록이 없으면 `단계 목록 맞추기` 버튼이 나온다.
 - 문서가 바뀌면 몇 초 안에 화면도 바뀐다.
+- 시안이 있는 카드를 열면 시안이 그림으로 나오고, 구현과 비교한 이미지가 있으면 함께 나온다. 그림을 누르면 크게 보인다. `시안 필요` 카드에는 `시안 만들기`, `시안 확인` 카드에는 `시안 확정하기`와 `시안 고치기` 버튼이 있다. `시안 고치기`는 명령을 입력창에 넣어 주므로 고칠 곳을 이어 적어 보낸다. 확정하기 전에는 시작 버튼 대신 이 버튼들이 나온다. 10MB가 넘는 그림과 프로젝트 폴더 밖의 파일은 보이지 않는다.
 - 진행 중인 작업은 큰 **작업 현황 카드**로 나온다. 하는 일이 없으면 `진행` 열은 좁게 남는다.
   - 시작 시각과 지난 시간, 지금 단계(`읽기`, `구현`, `리뷰`, `마무리`, `커밋`), 지금 하는 일과 최근 한 일, 마지막 커밋 뒤 바뀐 파일 수, 완료 기준, 끝나면 할 일을 보여 준다.
   - 단계는 파일이 바뀜, 코드 리뷰의 시작과 끝, 커밋을 기다리는 카드처럼 확실한 신호로만 넘어간다. 진행률(%)이나 남은 시간은 보이지 않는다.

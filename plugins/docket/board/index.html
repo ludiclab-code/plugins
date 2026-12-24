@@ -177,6 +177,11 @@ dialog::backdrop{background:#0007}
 dl{margin:18px 0 0;border:1px solid var(--line);border-radius:12px;background:var(--card);overflow:hidden}
 dl div{padding:11px 16px;border-top:1px solid var(--line)}dl div:first-child{border:0}dt{font-size:13px;color:var(--dim)}dd{margin:2px 0 0}
 .logs{margin-top:10px}
+/* 시안 */
+.shots{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start;margin-top:10px}.shots figure{margin:0;max-width:100%}.shots figcaption{display:flex;gap:8px;align-items:center;font-weight:600;margin-bottom:6px}.shot{margin-bottom:8px}.shot p{margin:4px 0}
+.zoom{padding:0;height:auto;background:none;border:1px solid var(--line);border-radius:8px;overflow:hidden;cursor:zoom-in;max-width:100%;display:block}.zoom img{display:block;max-width:100%;max-height:300px}
+.sec>.shots{padding:6px 18px 16px}.sec>h3{padding:12px 18px 8px;margin:0}.sec figure li{border:0;padding:3px 0}
+#big{width:100vw;margin:0;padding:16px;text-align:center;cursor:zoom-out}#big img{display:block;margin:12px auto 0;max-width:100%}#big button{position:sticky;top:0}
 #dirs{list-style:none;padding:0;margin-top:14px;border:1px solid var(--line);border-radius:12px;overflow:hidden}
 #dirs button{width:100%;border:0;border-radius:0;border-bottom:1px solid var(--line);text-align:start;display:flex;justify-content:space-between;gap:12px;align-items:center}#dirs li{margin:0}
 .path{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}.path input{flex:1 1 260px}
@@ -204,6 +209,7 @@ dl div{padding:11px 16px;border-top:1px solid var(--line)}dl div:first-child{bor
 <form id="say"><textarea id="line" rows="1" aria-label="명령이나 할 말" placeholder="명령이나 할 말을 쓰고 Enter" spellcheck="false"></textarea><button class="main">보내기</button></form></section>
 <input type="file" id="folder" webkitdirectory hidden aria-label="docs 폴더">
 <dialog id="dlg" aria-label="자세히 보기"><div class="sheet" id="sheet"></div></dialog>
+<dialog id="big" aria-label="시안 크게 보기"><button id="bigx">닫기</button><img id="bigi" alt=""></dialog>
 <script>
 {
 const $ = i => document.getElementById(i);
@@ -224,11 +230,14 @@ const projs = new Map(); // 폴더 -> 연 프로젝트
 const slash = p => p.replace(/\\/g, "/").replace(/\/+$/, "");
 let noTool = null; // 맥에서 Apple 개발자 도구가 없으면 git을 부를 때마다 설치 창이 뜬다. 한 번만 확인하고 없으면 부르지 않는다
 const noGit = () => noTool ||= soft(desktop.os.platform().then(async p => p === "darwin" && (await desktop.childProcess.exec("xcode-select -p", {timeout: 5000})).code !== 0), false);
+const MAX_PIC = 10 * 1024 * 1024; // readFile이 받는 한도에 맞춘 그림의 크기
 const deskDisk = root => ({root, live: true,
   read: p => desktop.fs.readFile(root + "/" + p, "utf8"),
   list: async p => (await desktop.fs.readdir(root + "/" + p)).map(e => ({name: e.name, dir: e.isDirectory})),
   has: p => desktop.fs.exists(root + "/" + p),
   time: async p => (await desktop.fs.stat(root + "/" + p)).mtimeMs,
+  image: async p => { const [top, at] = (await Promise.all([root, root + "/" + p].map(x => desktop.fs.realpath(x)))).map(slash); // 링크를 따라간 자리까지 프로젝트 안이어야 읽는다
+    if (!at.startsWith(top + "/")) throw new Error("OUTSIDE"); if ((await desktop.fs.stat(at)).size > MAX_PIC) throw new Error("EFBIG"); return desktop.fs.readFile(at, "base64"); },
   git: async args => await noGit() ? null : new Promise(ok => { // 읽기만 한다. git이 없거나 저장소가 아니면 null
     let out = ""; const c = desktop.childProcess.spawn("git", ["--no-optional-locks", "--literal-pathspecs", "-c", "core.quotepath=false", ...args], {cwd: root}); c.stdout.on("data", x => out += x); c.on("error", () => ok(null)); c.on("close", n => ok(n === 0 ? out : null)); })});
 /* Docket은 카드를 완료로 바꾼 뒤 커밋을 묻는다. 커밋하기 전까지는 마지막 커밋의 상태에 두고 commit에 새 상태를 적는다 */
@@ -246,7 +255,8 @@ function pickedDisk(files) {
     read: async p => { const f = map.get(p); if (!f) throw new Error("ENOENT: " + p); return f.text(); },
     list: async p => { const out = new Map(); for (const k of map.keys()) if (k.startsWith(p + "/")) { const r = k.slice(p.length + 1).split("/"); out.set(r[0], r.length > 1); }
       if (!out.size) throw new Error("ENOENT: " + p); return [...out].map(([name, dir]) => ({name, dir})); },
-    has: async p => map.has(p), time: async () => 0};
+    has: async p => map.has(p), time: async p => map.get(p)?.lastModified ?? 0, // 같은 폴더를 다시 고르면 바뀐 파일을 알아본다
+    image: async p => { const f = map.get(p); if (!f) throw new Error("ENOENT: " + p); if (f.size > MAX_PIC) throw new Error("EFBIG"); return new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result.split(",")[1] || ""); r.onerror = () => no(r.error); r.readAsDataURL(f); }); }};
 }
 async function each(list, fn, n = 12) { const out = []; let i = 0; await Promise.all(Array.from({length: n}, async () => { while (i < list.length) { const k = i++; out[k] = await fn(list[k]); } })); return out; }
 const soft = (p, d) => p.catch(() => d);
@@ -263,15 +273,6 @@ const uncoded = text => { const ls = text.split(/\r?\n/), code = coded(ls); retu
 function fields(text) {
   const out = []; let cur = null;
   for (const l of text.split(/\r?\n/).slice(1)) { const m = l.match(/^- ([^:：]{1,20})[:：]\s*(.*)$/); if (m) out.push(cur = [m[1], m[2]]); else if (cur && l.trim()) cur[1] += "\n" + l; }
-  return out;
-}
-function mockups(text) { // 카드의 시안 줄 모두 (conventions §16). docket_format.py의 mockups와 같은 기준이다
-  const out = []; let more = false;
-  for (const l of uncoded(text).split("\n")) { const m = l.match(/^- 시안:(.*)$/); let v;
-    if (m) more = !(v = m[1].trim()); else if (more && l.trim() && /^[ \t]/.test(l)) v = l.trim().replace(/^-\s+/, ""); else { more = false; continue; }
-    if (!v || v.startsWith("{{") || /^없음(?![가-힣])/.test(v)) continue;
-    const ks = [...v.matchAll(/\[([^\]]*)\]\(([^)\s]+)\)/g)]; if (!ks.length) out.push({name: "", file: "", state: /^필요(?![가-힣]|\s*없)/.test(v) ? "필요" : v});
-    ks.forEach((k, n) => { const ws = [...v.slice(k.index + k[0].length, ks[n + 1]?.index).matchAll(/(?:[—–]|\s-\s)\s*([^\s,(—–]+)/g)].map(x => x[1]); out.push({name: k[1], file: k[2], state: ws.find(w => ["필요", "초안", "확정"].includes(w)) || ws[0] || ""}); }); }
   return out;
 }
 function layout(mark) {
@@ -404,7 +405,7 @@ function openRec(i) {
   if (!$("dlg").open) $("dlg").showModal(); $("dlg").scrollTop = 0;
 }
 const cardBtn = (c, big = false) => { const w = waits(c);
-  return `<button class="card ${SC[c.state]}" data-card="${esc(c.id)}" data-phase="${esc(c.phase.path)}"><span class="id">${ico(c.state)}${esc(c.id)}</span><em>${md(c.name).replace(/<\/?(button|a)\b[^>]*>/g, "")}</em><span class="tags">${c.commit ? tag("커밋 대기", "s-done") : ""}${c.reason ? tag(c.reason, "s-stop") : ""}${c.warn ? tag(c.warn, "s-stop") : ""}${c.state === "대기" && field(c, "다시 볼 것") ? tag("다시 볼 것", "s-check") : ""}${running(cur)?.id === c.id ? tag("문서 고치는 중", JOBS.revise.c) : locks(c).length ? tag("개정 먼저", "s-check") : ""}${kind(c)}${size(c)}${batch(c)}${took(c) && big !== true ? tag(took(c)) : ""}${w.length ? tag(`${w[0]}${w.length > 1 ? ` 외 ${w.length - 1}개` : ""} 먼저`) : ""}${c.old ? tag("옛 형식") : ""}</span></button>`; };
+  return `<button class="card ${SC[c.state]}" data-card="${esc(c.id)}" data-phase="${esc(c.phase.path)}"><span class="id">${ico(c.state)}${esc(c.id)}</span><em>${md(c.name).replace(/<\/?(button|a)\b[^>]*>/g, "")}</em><span class="tags">${c.commit ? tag("커밋 대기", "s-done") : ""}${c.reason ? tag(c.reason, "s-stop") : ""}${c.warn ? tag(c.warn, "s-stop") : ""}${c.state === "대기" && field(c, "다시 볼 것") ? tag("다시 볼 것", "s-check") : ""}${running(cur)?.id === c.id ? tag("문서 고치는 중", JOBS.revise.c) : locks(c).length ? tag("개정 먼저", "s-check") : ""}${mockTag(c)}${kind(c)}${size(c)}${batch(c)}${took(c) && big !== true ? tag(took(c)) : ""}${w.length ? tag(`${w[0]}${w.length > 1 ? ` 외 ${w.length - 1}개` : ""} 먼저`) : ""}${c.old ? tag("옛 형식") : ""}</span></button>`; };
 /* 작업 현황 카드: 진행 중인 작업 하나를 크게 보인다. 바뀌는 곳은 pulse가 채운다. 단계는 확실한 신호로만 넘긴다: 바뀐 파일, 리뷰를 부른 때와 끝난 때, 커밋을 기다리는 카드 */
 const STEP = ["읽기", "구현", "리뷰", "마무리", "커밋"];
 const began = c => { const m = (field(c, "다시 시작") || field(c, "시작")).match(/(\d{4})-(\d\d)-(\d\d) (\d\d):(\d\d)/); return m ? +new Date(+m[1], m[2] - 1, +m[3], +m[4], +m[5]) : 0; };
@@ -471,7 +472,6 @@ function redo(p) { // STATUS의 고칠 문서 (conventions §9). 예전 형식�
   return {l, due, at, must};
 }
 const locks = c => c.state === "대기" || c.state === "막힘" ? redo(P)?.must(c.id) || [] : []; // 이 작업을 시작하기 전에 고칠 문서
-const undrawn = c => c.state === "완료" || c.state === "검증대기" ? [] : (c.mocks || []).filter(m => m.state === "필요" || m.state === "초안"); // 확정되지 않아 시작을 막는 시안 (docket_card.py와 같은 기준)
 function revising(p) { // 꼭 고칠 것은 눈에 띄는 카드로, 나중에 해도 되는 것은 접힌 한 줄로
   const r = redo(p); if (!r) return ""; const base = dirOf(p.L.status), ul = l => `<ul>${l.map(x => `<li>${md(x, base)}</li>`).join("")}</ul>`, late = r.l.filter(x => !r.due.includes(x)), all = "/docket:revise 고칠 문서";
   const must = r.at ? box({job: "revise", hot: JOBS.revise.c, t: "작업 전에 꼭", go: (late.length ? `${r.due.length}건만` : "문서") + (r.at.state === "막힘" ? " 고치고 이어서 하기" : " 고치고 시작"), why: `${r.at.id}은(는) 문서 ${r.due.length}건을 고쳐야 시작할 수 있습니다. 개정안을 확인하면 이어서 시작합니다.`, cmd: `/docket:next ${r.at.id}${late.length ? " 꼭 고칠 문서만" : ""}`, hold: holds(p)}, `${late.length ? act({go: `${r.l.length}건 모두 ${r.at.state === "막힘" ? "고치고 이어서 하기" : "고치고 시작"}`, cmd: `/docket:next ${r.at.id} 문서 모두`, hold: holds(p)}) : ""}<details><summary>고칠 것 보기</summary>${ul(r.due)}</details>`) : "";
@@ -553,7 +553,7 @@ function track(p) {
 const chosen = () => { const u = cur.ui.ph, ok = v => v === "*" || P.phases.some(h => h.path === v) || /^(plan|back):/.test(v) && P.track.some(x => x.key === v); return u && ok(u) ? u : P.cur?.path || "*"; };
 function rail() {
   if (P && cur && tab === "docs") return docRail(); $("rail").setAttribute("aria-label", "단계"); $("rail").classList.remove("dl");
-  const el = $("rail"), on = !!P && !!cur && (tab === "board" || tab === "list") && P.track.length > 0; $("work").classList.toggle("two", on); el.hidden = !on; if (!on) return;
+  const el = $("rail"), on = !!P && !!cur && (tab === "board" || tab === "list" || tab === "shots") && P.track.length > 0; $("work").classList.toggle("two", on); el.hidden = !on; if (!on) return;
   const sel = chosen(), m = mood(cur), at = el.contains(document.activeElement) ? document.activeElement.dataset.ph : undefined, w = (x, s) => x.h.cards.filter(c => c.state === s).length;
   put("rail", `<h2>단계</h2><button data-ph="*"${sel === "*" ? ` aria-current="true"` : ""}>모든 단계</button>` + GROUPS.map(([g, c]) => { const l = P.track.filter(x => x.g === g); return !l.length ? "" : `<section class="${c}"><h3>${g}<span>${l.length}</span></h3>${l.map(x => `<button data-ph="${esc(x.key)}" title="${esc(plain([x.no && (/^\d/.test(x.no) ? "단계 " : "") + x.no, x.name, x.sub].filter(Boolean).join(" — ")))}"${sel === x.key ? ` aria-current="true"` : ""}><span class="r">${x.no ? `<span class="no">${esc(x.no)}</span>` : ""}<span class="nm">${esc(plain(x.name))}</span>${x.n ? `<span class="ct">${x.done}/${x.n}</span>` : ""}</span>${g === "진행 중" && x.n ? `<span class="bar" aria-hidden="true">${["완료", "검증대기", "진행", "막힘"].filter(s => w(x, s)).map(s => `<i class="${SC[s]}" style="width:${w(x, s) / x.n * 100}%"></i>`).join("")}</span>` : ""}${x.h === P.cur && m && g === "진행 중" ? `<span class="su">${m.k === "ask" ? "응답 대기 중" : "진행 중"}${DOTS}</span>` : x.sub ? `<span class="su">${esc(plain(x.sub))}</span>` : ""}${x.h?.flow === "단계 이어서" && g !== "완료" ? `<span class="su">단계 이어서 진행</span>` : ""}</button>`).join("")}</section>`; }).join("") + (P.road.length && !P.track.some(x => x.g === "목록에 없음") ? "" : `<div class="fix"><p>${P.road.length ? "단계 목록에 빠진 단계가 있습니다." : "단계 목록(roadmap.md)이 없어 완료된 단계와 대기 중인 단계를 나누어 보일 수 없습니다."}</p>${able() ? `<button data-run="/docket:adopt">단계 목록 맞추기</button>` : ""}</div>`));
   if (at !== undefined && !el.contains(document.activeElement)) [...el.querySelectorAll("[data-ph]")].find(b => b.dataset.ph === at)?.focus();
@@ -571,6 +571,7 @@ function newborn(f) { // 아직 Docket을 시작하지 않은 폴더. 코드가 
 const body = () => (tab === "board" || tab === "list") && planned() || (views[tab]?.() ?? "");
 const roomy = () => cur.ran || Date.now() - (cur.emptyAt || 0) < 6000; // 진행 열은 일이 있을 때만 넓다
 const views = {
+  shots: () => gallery(),
   board() {
     const cs = shown(), cols = STATES.filter(s => s !== "막힘" || cs.some(c => c.state === s));
     if (!all().length) return `<div class="box"><h2>작업 카드를 만들기까지</h2><p class="dim">한 단계를 마치고 확정하면 다음 단계의 버튼이 켜집니다. 질문은 아래에 나옵니다.</p>${road(P.stages)}</div>`;
@@ -589,7 +590,7 @@ const views = {
   },
   list() {
     const cs = shown(); if (!cs.length) return `<div class="box"><p>조건에 맞는 작업이 없습니다.</p></div>`;
-    return P.phases.map(p => [p, cs.filter(c => c.phase === p)]).filter(x => x[1].length).map(([p, l]) => `<section class="phase panel"><h2>${esc(p.title)}<span>${l.length}개</span></h2><table><thead><tr><th>작업</th><th>이름</th><th>상태</th><th class="x">종류</th><th class="x">크기</th><th class="x">묶음</th><th class="x">걸린 시간</th></tr></thead><tbody>${l.map(c => `<tr><td><button data-card="${esc(c.id)}" data-phase="${esc(p.path)}">${esc(c.id)}</button></td><td>${md(c.name)}</td><td>${pill(c.state)}</td><td class="x">${kind(c)}</td><td class="x">${esc(word(field(c, "크기")))}</td><td class="x">${batch(c)}</td><td class="x">${esc(took(c))}</td></tr>`).join("")}</tbody></table></section>`).join("");
+    return P.phases.map(p => [p, cs.filter(c => c.phase === p)]).filter(x => x[1].length).map(([p, l]) => `<section class="phase panel"><h2>${esc(p.title)}<span>${l.length}개</span></h2><table><thead><tr><th>작업</th><th>이름</th><th>상태</th><th class="x">종류</th><th class="x">크기</th><th class="x">묶음</th><th class="x">걸린 시간</th></tr></thead><tbody>${l.map(c => `<tr><td><button data-card="${esc(c.id)}" data-phase="${esc(p.path)}">${esc(c.id)}</button></td><td>${md(c.name)}${mockTag(c) && " " + mockTag(c)}</td><td>${pill(c.state)}</td><td class="x">${kind(c)}</td><td class="x">${esc(word(field(c, "크기")))}</td><td class="x">${batch(c)}</td><td class="x">${esc(took(c))}</td></tr>`).join("")}</tbody></table></section>`).join("");
   },
   status() {
     const s = P.status.sec, base = dirOf(P.L.status), key = k => Object.keys(s).find(x => x.startsWith(k));
@@ -601,7 +602,7 @@ const views = {
   },
   feedback() { return `<section class="sec panel h0"><h2>피드백${tag(P.fb.length, "")}</h2>${P.fb.length ? `<ul>${P.fb.map(f => `<li>${tag(f.state || "상태 없음", f.state === "처리됨" ? "s-done" : f.state === "열림" ? "s-run" : "n")} ${P.d.live ? `<button class="lnk" data-open="${esc(f.path)}">${esc(f.title)}</button>` : esc(f.title)}</li>`).join("")}</ul>` : `<p class="dim">기록된 피드백이 없습니다.</p>`}</section>`; },
 };
-const TABS = [["board", "보드"], ["list", "목록"], ["status", "현황"], ["docs", "문서"], ["feedback", "피드백"], ["term", "터미널"]];
+const TABS = [["board", "보드"], ["list", "목록"], ["shots", "시안"], ["status", "현황"], ["docs", "문서"], ["feedback", "피드백"], ["term", "터미널"]];
 function nextOf(p) { const n = p.status.next, wait = (p.cur?.cards || []).filter(c => c.state === "대기"); return wait.find(c => n.startsWith(c.id) && !/[\w-]/.test(n[c.id.length] || "")) || wait.find(c => waits(c, p).every(i => p.cur.cards.some(x => x.id === i && x.state === "진행"))); } // 지금 하는 작업은 끝난 것으로 보고 그다음을 고른다. 모두 기다리면 없다
 function before(p) { // 카드가 생기기 전의 요약. STATUS는 단계를 마칠 때만 바뀌므로 단계 문서와 지금 시킨 명령을 본다
   const l = p.stages, o = [...projs.values()].find(o => o.p === p), m = o && mood(o), run = m && l.find(x => x.cmd === told(o)[1]), x = run || l.find(x => x.now), i = l.indexOf(x), draft = x.state === "초안", busy = run || draft, y = l[i + 1];
@@ -657,23 +658,23 @@ function show(force = false) {
   const v = hopping = document.startViewTransition(() => { draw(true); name(false); sheet.textContent = css.join(""); }); v.ready.catch(() => {}); v.updateCallbackDone.catch(() => {});
   v.finished.catch(() => {}).finally(() => { if (hopping !== v) return; hopping = null; sheet.remove(); root.classList.remove("hop"); for (const e of $("view").querySelectorAll("[style*=view-transition]")) { e.style.viewTransitionName = ""; e.style.viewTransitionClass = ""; } if (late) { late = false; show(); } });
 }
-let drawn = "";
+let drawn = "", hung = ""; // 시안 탭은 내용이 같으면 다시 그리지 않는다. 그림이 깜빡이지 않게 한다
 function draw(own = false) {
   if (hopping && !own) hopping.skipTransition();
   bar();
   P = cur?.p || null; say(P ? cur.err : ""); $("acts").hidden = false; $("close").hidden = !cur; $("reload").hidden = !desktop?.fs; $("inst").hidden = !canInstall;
   $("name").textContent = cur ? label(cur) : "전체 프로젝트"; $("head").hidden = !P;
   $("ctl").hidden = !P && !cur?.fresh; $("tools").hidden = !P || !(tab === "board" || tab === "list") || !P.phases.length; $("view").style.marginTop = P ? "" : "18px";
-  const key = (cur ? cur.root : "*") + "|" + tab, x = drawn === key && $("view").querySelector(".board")?.scrollLeft; drawn = key;
+  const key = (cur ? cur.root : "*") + "|" + tab, again = drawn === key, x = drawn === key && $("view").querySelector(".board")?.scrollLeft; drawn = key;
   if (!cur || !P) rail();
   if (!cur) { $("view").innerHTML = overview(); return; }
   if (!P && cur.fresh) { if (tab !== "term" || !able()) tab = "board"; $("tabs").innerHTML = [["board", "시작"], ["term", "터미널"]].filter(([k]) => k !== "term" || able()).map(tabBtn).join(""); const f = document.activeElement?.id === "idea"; $("view").innerHTML = tab === "board" ? newborn(cur.fresh) : ""; if (f) $("idea")?.focus(); bar(); return; }
   if (!P) { $("view").innerHTML = `<div class="box">${cur.err ? `<p class="msg" role="alert">${esc(cur.err)}</p><p class="dim">${esc(cur.d.live ? cur.root : "")}</p>` : `<p>읽는 중입니다.</p>`}</div>`; return; }
   const g = digest(P); $("now").innerHTML = g.now; $("bar").hidden = !g.bar; $("bar").innerHTML = g.bar;
   $("prog").textContent = [`${P.at.toLocaleTimeString("ko-KR")}에 읽음${P.d.live ? "" : " (한 번 읽은 내용이라 저절로 갱신되지 않음. 새로 읽으려면 프로젝트 추가에서 같은 폴더를 다시 고르세요)"}`].filter(Boolean).join(" · ");
-  const tabs = TABS.filter(([k]) => k !== "term" || able()); if (!tabs.some(([k]) => k === tab)) tab = "board";
+  const tabs = TABS.filter(([k]) => k === "term" ? able() : k !== "shots" || P.phases.some(h => h.cards.some(sketched))); if (!tabs.some(([k]) => k === tab)) tab = "board";
   $("tabs").innerHTML = tabs.map(tabBtn).join("");
-  P.track = track(P); filters(); rail(); if (tab === "docs") docs(); else $("view").innerHTML = body(); commits(); if (x) $("view").querySelector(".board").scrollLeft = x;
+  P.track = track(P); filters(); rail(); if (tab === "docs") docs(); else { const h = body(); if (tab !== "shots" || !again || h !== hung) $("view").innerHTML = h; hung = h; } commits(); paint(); if (x) $("view").querySelector(".board").scrollLeft = x;
 }
 function filters() { // 고른 값은 프로젝트마다 cur.ui에 둔다. 단계를 고르지 않았으면 지금 단계를 따라간다
   const ui = cur.ui, ph = chosen(); $("arcl").hidden = ph !== "*";
@@ -1076,6 +1077,65 @@ $("ask").oninput = e => { if (e.target.id === "qtx") cur.t.draft = {id: cur.t.sh
 $("ask").onkeydown = e => { if (e.target.id === "qtx" && e.key === "Enter" && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); $("ask").querySelector('[data-do="write"],[data-do="next"]')?.click(); } };
 $("line").onkeydown = e => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); $("say").requestSubmit(); } }; // 한글 조합 중의 Enter는 보내지 않는다
 
+/* ---------- 시안 (conventions §16). 카드의 시안 줄을 읽고 그림으로 보인다. 파일은 읽기만 한다 ---------- */
+function mockups(text) { // 카드의 시안 줄 모두 (conventions §16). docket_format.py의 mockups와 같은 기준이다
+  const out = []; let more = false;
+  for (const l of uncoded(text).split("\n")) { const m = l.match(/^- 시안:(.*)$/); let v;
+    if (m) more = !(v = m[1].trim()); else if (more && l.trim() && /^[ \t]/.test(l)) v = l.trim().replace(/^-\s+/, ""); else { more = false; continue; }
+    if (!v || v.startsWith("{{") || /^없음(?![가-힣])/.test(v)) continue;
+    const ks = [...v.matchAll(/\[([^\]]*)\]\(([^)\s]+)\)/g)]; if (!ks.length) out.push({name: "", file: "", state: /^필요(?![가-힣]|\s*없)/.test(v) ? "필요" : v});
+    ks.forEach((k, n) => { const ws = [...v.slice(k.index + k[0].length, ks[n + 1]?.index).matchAll(/(?:[—–]|\s-\s)\s*([^\s,(—–]+)/g)].map(x => x[1]); out.push({name: k[1], file: k[2], state: ws.find(w => ["필요", "초안", "확정"].includes(w)) || ws[0] || ""}); }); }
+  return out;
+}
+const undrawn = c => c.state === "완료" || c.state === "검증대기" ? [] : (c.mocks || []).filter(m => m.state === "필요" || m.state === "초안"); // 확정되지 않아 시작을 막는 시안 (docket_card.py와 같은 기준)
+const MOCK = {필요: ["시안 필요", "s-wait"], 초안: ["시안 확인", "s-check"], 확정: ["시안 확정", "s-done"]};
+const mockTag = c => { const s = undrawn(c).find(m => m.state === "필요")?.state || undrawn(c)[0]?.state || ((c.mocks || []).some(m => m.state === "확정") ? "확정" : ""); return s ? tag(...MOCK[s]) : ""; };
+const sketched = c => (c.mocks || []).some(m => m.file) || undrawn(c).some(m => m.state === "필요"); // 보일 시안이 있는 카드. `필요 없음` 같은 글만 있으면 아니다
+const pens = (id, l) => !l.length ? [] : l.some(m => m.state === "필요") ? [["시안 만들기", `/docket:ui ${id}`]] : [["시안 확정하기", `/docket:ui ${id} 확정`], ["시안 고치기", `/docket:ui ${id} 고칠 곳: `, "fill"]]; // fill은 보내지 않고 입력창에 넣는다
+const PIC = {png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp", gif: "image/gif"}, ext = p => (p.match(/\.([a-z0-9]+)$/i) || ["", ""])[1].toLowerCase();
+function inside(base, link) { // 프로젝트 폴더 안의 경로. 밖을 가리키면 null
+  let u; try { u = decodeURIComponent(link.split("#")[0]); } catch { return null; }
+  return !u || /^[a-z][a-z0-9+.-]*:|^\/|\\/i.test(u) ? null : join(base, u);
+}
+const beside = (p, id) => p.replace(/\.[^./]+$/, "") + `-compare-${id}.png`; // 시안과 구현을 나란히 놓은 그림
+const openBtn = p => P.d.live && /\.(png|jpe?g|webp|gif|html?)$/i.test(p) ? `<button data-open="${esc(p)}">파일 열기</button>` : "", noShot = (x, p) => `<p class="dim">${esc(x)}</p>${p ? openBtn(p) : ""}`;
+function shotBox(p, alt) { // 그림이 들어갈 자리. 그림은 paint가 채운다
+  if (!p) return `<div class="shot">${noShot("프로젝트 폴더 밖의 파일이라 보이지 않습니다.")}</div>`;
+  if (!PIC[ext(p)]) return `<div class="shot">${noShot(/^html?$/.test(ext(p)) ? "그림이 없고 HTML 시안만 있습니다." : "그림 파일이 아닙니다.", p)}</div>`;
+  return `<div class="shot" data-shot="${esc(p)}" data-alt="${esc(alt)}"><p class="dim">읽는 중입니다.</p></div>`;
+}
+const compareBox = (p, c) => p ? `<div class="shot" data-shot="${esc(beside(p, c.id))}" data-alt="${esc(c.id)} 시안과 구현 비교" data-also hidden></div>` : ""; // 비교 이미지는 있을 때만 보인다
+function mockView(c) { // 카드 자세히에 넣는 시안
+  if (!sketched(c)) return ""; const l = c.mocks;
+  return `<h3>시안</h3><div class="shots">${l.map(m => { if (!m.file) return `<p class="dim">${m.state === "필요" ? "시안을 만들어야 합니다. 아직 만들지 않은 화면이 있습니다." : esc(m.state)}</p>`; const p = inside(dirOf(c.file), m.file);
+    return `<figure><figcaption>${esc(m.name || m.file)}${MOCK[m.state] ? tag(m.state, MOCK[m.state][1]) : m.state ? tag(m.state) : ""}</figcaption>${shotBox(p, "시안 " + m.name)}${compareBox(p, c)}</figure>`; }).join("")}</div>`;
+}
+function gallery() { // 시안 탭: 고른 단계의 카드에 적힌 시안을 화면마다 하나씩
+  const ph = chosen(), hs = P.phases.filter(h => (ph === "*" || h.path === ph) && h.cards.some(sketched));
+  const who = (c, m) => `<li><button class="lnk" data-card="${esc(c.id)}" data-phase="${esc(c.phase.path)}">${esc(c.id)}</button> ${esc(plain(c.name))}${m && MOCK[m.state] ? " " + tag(m.state, MOCK[m.state][1]) : ""}</li>`;
+  return hs.map(h => { const by = new Map(), need = h.cards.filter(c => undrawn(c).some(m => m.state === "필요"));
+    for (const c of h.cards) for (const m of c.mocks || []) if (m.file) { const p = inside(dirOf(c.file), m.file), k = p || c.id + m.file; if (!by.has(k)) by.set(k, {p, name: m.name || m.file, by: []}); by.get(k).by.push([c, m]); }
+    return `<section class="sec panel"><h2>${esc(h.title)}${tag(`화면 ${by.size}개`)}</h2>${need.length ? `<h3>아직 만들지 않은 시안</h3><ul>${need.map(c => who(c)).join("")}</ul>` : ""}${by.size ? `<div class="shots">${[...by.values()].map(x => `<figure><figcaption>${esc(x.name)}</figcaption>${shotBox(x.p, "시안 " + x.name)}${x.by.map(([c]) => compareBox(x.p, c)).join("")}<ul>${x.by.map(([c, m]) => who(c, m)).join("")}</ul></figure>`).join("")}</div>` : ""}</section>`; }).join("") || `<div class="box"><p>이 단계에는 시안이 없습니다. 왼쪽에서 다른 단계를 고르세요.</p></div>`;
+}
+const pics = new Map(); // 프로젝트|경로|시각 -> 읽은 그림. 화면에 있는 것만 남긴다
+async function picture(d, p) {
+  try { return {src: `data:${PIC[ext(p)]};base64,` + await d.image(p)}; }
+  catch (e) { const m = String(e?.message || e); return /^EFBIG/.test(m) ? {no: "그림이 10MB보다 커서 보이지 않습니다."} : /^OUTSIDE/.test(m) ? {no: "프로젝트 폴더 밖의 파일이라 보이지 않습니다.", out: true} : /^ENOENT/.test(m) ? {no: "그림 파일이 없습니다."} : {no: "그림을 읽지 못했습니다.", again: true}; }
+}
+const SHOTS = "#view [data-shot],dialog[open] [data-shot]";
+async function paint() { // 자리를 그림으로 채운다. 파일의 시각이 바뀌었으면 다시 읽는다
+  if (!$("big").open) $("bigi").removeAttribute("src"); if (!$("dlg").open) for (const e of $("sheet").querySelectorAll("[data-shot]")) e.remove(); // 닫은 창의 그림은 메모리에 두지 않는다
+  const o = cur, els = [...document.querySelectorAll(SHOTS)], keep = new Set(); if (!o?.d || !els.length) return pics.clear();
+  await each(els, async e => {
+    const p = e.dataset.shot, t = await soft(o.d.time(p), -1), k = `${o.root}|${p}|${t}`; keep.add(k); if (e.dataset.at === k) return;
+    if (!pics.has(k)) pics.set(k, picture(o.d, p)); const x = await pics.get(k); if (x.again) pics.delete(k); const page = p.replace(/\.[^./]+$/, "") + ".html", src = t === -1 && !("also" in e.dataset) && await soft(o.d.has(page), false) ? page : ""; if (!e.isConnected || cur !== o) return; // 그림이 없으면 HTML 원본을 열게 한다
+    e.dataset.at = x.again ? "" : k; e.hidden = t === -1 && "also" in e.dataset; // 비교 이미지는 없을 때만 숨긴다
+    e.innerHTML = x.src ? `${"also" in e.dataset ? `<p class="dim small">${esc(e.dataset.alt)}</p>` : ""}<button class="zoom" data-zoom aria-label="${esc(e.dataset.alt)} 크게 보기"><img src="${x.src}" alt="${esc(e.dataset.alt)}"></button>` : ("also" in e.dataset ? `<p class="dim small">${esc(e.dataset.alt)}</p>` : "") + noShot(x.no, x.out ? "" : t === -1 ? src : p);
+  }, 4);
+  for (const k of pics.keys()) if (!keep.has(k)) pics.delete(k);
+}
+addEventListener("error", e => { const b = e.target.closest?.("[data-shot]"); if (b && e.target.tagName === "IMG") b.innerHTML = noShot("그림으로 열 수 없는 파일입니다.", b.dataset.shot); }, true);
+
 /* 카드에서 넣을 명령. 카드 번호는 문서에서 온 글이라 정해진 글자만 받는다 */
 function orders(c) {
   if (!/^[A-Za-z0-9-]+$/.test(c.id)) return {list: []};
@@ -1087,11 +1147,11 @@ function orders(c) {
   if (c.state === "검증대기") { const b = c.phase.batches.find(b => b.id === c.batch), left = b ? c.phase.cards.filter(x => b.ids.includes(x.id) && x.state !== "검증대기" && x.state !== "완료") : [];
     return left.length ? {list: [fix], off: "묶음 검증", why: `묶음 ${c.batch}에 아직 끝나지 않은 작업이 있습니다: ${left.map(x => x.id).join(", ")}`} : {list: [["묶음 검증", "/docket:verify" + (b ? " " + b.id : "")], fix]}; }
   const must = locks(c).length, later = undrawn(c).length, whole = redo(P)?.l.length || 0, both = go => whole > must ? [[`${must}건만 ${go.slice(3)}`, `/docket:next ${c.id} 꼭 고칠 문서만`], [`${whole}건 모두 ${go.slice(3)}`, `/docket:next ${c.id} 문서 모두`]] : [[go, `/docket:next ${c.id}`]], first = `이 작업 전에 꼭 고칠 문서가 ${must}건 있습니다. 개정안을 보여 드리고, 확인하면 커밋한 뒤 ${later ? "시안을 확정하고 " : ""}이어서 시작합니다.`;
-  const draw = must ? [] : undrawn(c), sketch = more => ({list: [[draw.some(m => m.state === "필요") ? "시안 만들기" : "시안 확인하기", `/docket:ui ${c.id}`], ...more, fix], why: `시안을 확정해야 시작할 수 있습니다: ${draw.map(m => (m.name ? m.name + " " : "") + m.state).join(", ")}`});
+  const draw = must ? [] : undrawn(c), pen = pens(c.id, draw), sketch = more => ({list: [...pen, ...more, fix], why: `시안을 확정해야 시작할 수 있습니다: ${draw.map(m => (m.name ? m.name + " " : "") + m.state).join(", ")}`});
   if (draw.length && c.state !== "대기") return sketch(c.state === "막힘" ? [["문서 개정", `/docket:revise ${c.id}`], ["결정하기", `/docket:decide ${c.id}`]] : []);
   if (c.state === "막힘") return {list: [...must ? both("문서 고치고 이어서 하기") : [["이어서 하기", `/docket:next ${c.id}`]], ["문서 개정", `/docket:revise ${c.id}`], ["결정하기", `/docket:decide ${c.id}`], fix], why: "막힌 이유를 먼저 푸세요. 확정된 문서를 고쳐야 하면 문서 개정, 방법을 새로 골라야 하면 결정하기, 카드가 틀렸으면 카드 고치기입니다."};
   if (c.state !== "대기") return {list: [["이어서 하기", `/docket:next ${c.id}`], fix]};
-  if (other) return {list: [fix], off: "이 카드만", why: `${other.id}이(가) ${other.state} 상태입니다. Docket은 한 번에 한 작업만 하므로 그 작업을 먼저 마쳐야 합니다.`};
+  if (other) return {list: [...pen, fix], off: "이 카드만", why: `${other.id}이(가) ${other.state} 상태입니다. Docket은 한 번에 한 작업만 하므로 그 작업을 먼저 마쳐야 합니다.`};
   if (must) return {list: [...both("문서 고치고 시작"), fix], why: w.length ? `먼저 끝낼 작업이 남아 있습니다: ${w.join(", ")}` : first};
   if (draw.length) return sketch([]);
   const more = c.phase.cards.filter(x => !x.old && x.state === "대기").length > 1, on = c.phase.flow === "단계 이어서", one = ["이 카드만", `/docket:next ${c.id}${on ? " 하나만" : ""}`], go = ["단계 끝까지", `/docket:next ${c.id} 단계 끝까지`];
@@ -1112,11 +1172,11 @@ async function logOf(id) {
 async function openCard(id, phase) {
   const c = all().find(c => c.id === id && c.phase.path === phase); if (!c) return;
   const base = dirOf(c.file || c.phase.path), od = orders(c), can = !!(desktop?.pty && P.d.live), cmd = od.list[0]?.[1];
-  const rows = (c.fields || []).filter(([k, v]) => !(k === "종류" || k === "크기" || (k === "상태" && word(v) === v.trim())));
-  $("sheet").innerHTML = `<div class="acts"><button id="shut">닫기</button>${can && od.off ? `<button disabled>${od.off}</button>` : ""}${can ? od.list.map(([n, x], i) => `<button data-run="${esc(x)}" title="${esc(x)}"${i || od.off ? "" : ` class="main"`}>${n}</button>`).join("") : ""}${cmd ? `<button id="copy"${can ? "" : ` class="main"`} data-cmd="${esc(cmd)}">${can ? "명령" : esc(cmd)} 복사</button>` : ""}${P.d.live && c.file ? `<button data-open="${esc(c.file)}">파일 열기</button>` : ""}</div>${od.why ? `<p class="msg">${esc(od.why)}</p>` : ""}${od.note && can ? `<p class="dim">${esc(od.note)}</p>` : ""}
-    <p class="id">${esc(c.id)} · ${esc(c.phase.title)}</p><h2>${md(c.name, base)}</h2><div class="tags">${pill(c.state)}${c.warn ? tag(c.warn, "s-stop") : ""}${kind(c)}${size(c)}${batch(c)}</div>
-    ${rows.length ? `<dl>${rows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${md(/^\(1\)/.test(v) ? v.replace(/\s+(?=\([2-9]\)\s)/g, "\n") : v || "없음", base)}</dd></div>`).join("")}</dl>` : ""}<h3>일지</h3><div id="lg" class="panel logs"><p class="dim">읽는 중입니다.</p></div>`;
-  commits(); if (!$("dlg").open) $("dlg").showModal(); $("dlg").scrollTop = 0; const mine = ++opened;
+  const rows = (c.fields || []).filter(([k, v]) => !(k === "종류" || k === "크기" || (k === "상태" && word(v) === v.trim()) || (k === "시안" && sketched(c))));
+  $("sheet").innerHTML = `<div class="acts"><button id="shut">닫기</button>${can && od.off ? `<button disabled>${od.off}</button>` : ""}${can ? od.list.map(([n, x, how], i) => `<button data-${how || "run"}="${esc(x)}" title="${esc(x)}"${i || od.off ? "" : ` class="main"`}>${n}</button>`).join("") : ""}${cmd ? `<button id="copy"${can ? "" : ` class="main"`} data-cmd="${esc(cmd)}">${can ? "명령" : esc(cmd)} 복사</button>` : ""}${P.d.live && c.file ? `<button data-open="${esc(c.file)}">파일 열기</button>` : ""}</div>${od.why ? `<p class="msg">${esc(od.why)}</p>` : ""}${od.note && can ? `<p class="dim">${esc(od.note)}</p>` : ""}
+    <p class="id">${esc(c.id)} · ${esc(c.phase.title)}</p><h2>${md(c.name, base)}</h2><div class="tags">${pill(c.state)}${c.warn ? tag(c.warn, "s-stop") : ""}${kind(c)}${size(c)}${batch(c)}${mockTag(c)}</div>
+    ${mockView(c)}${rows.length ? `<dl>${rows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${md(/^\(1\)/.test(v) ? v.replace(/\s+(?=\([2-9]\)\s)/g, "\n") : v || "없음", base)}</dd></div>`).join("")}</dl>` : ""}<h3>일지</h3><div id="lg" class="panel logs"><p class="dim">읽는 중입니다.</p></div>`;
+  commits(); if (!$("dlg").open) $("dlg").showModal(); $("dlg").scrollTop = 0; paint(); const mine = ++opened;
   const l = await logOf(id).catch(() => []); if (mine !== opened || !$("lg")) return;
   $("lg").innerHTML = l.map(x => { const [h, ...r] = x.text.split(/\r?\n/); return `<p><b>${md(h, dirOf(x.path))}</b></p>${items(r, dirOf(x.path))}`; }).join("") || `<p class="dim">이 작업의 일지가 아직 없습니다.</p>`;
 }
@@ -1174,7 +1234,7 @@ async function pickOnce(files) { // 같은 프로젝트를 다시 고르면 새�
 function icon() { const c = document.createElement("canvas"); c.width = c.height = 256; const g = c.getContext("2d"), r = (x, y, w, h, q, f) => { g.fillStyle = f; g.beginPath(); g.roundRect(x, y, w, h, q); g.fill(); }; r(8, 8, 240, 240, 52, "#1b1b1f"); [[46, 128, "#73aeff"], [106, 84, "#f7b550"], [166, 148, "#63d18d"]].forEach(([x, h, f]) => r(x, 54, 44, h, 10, f)); return c.toDataURL("image/png"); }
 
 addEventListener("click", async e => {
-  const b = e.target.closest("button"); if (!b) { if (e.target === $("dlg")) $("dlg").close(); return; }
+  const b = e.target.closest("button"); if (!b) { if (e.target === $("dlg")) $("dlg").close(); else if (e.target.closest("#big")) $("big").close(); return; }
   const s = b.dataset;
   if (s.tab) { if (cur) cur.ui.hist = []; tab = s.tab; keepTab(); draw(); if (b.closest("#ask")) cur.t?.x?.focus(); else $("tab-" + tab)?.focus(); }
   else if (s.ph) { const x = P.track.find(x => x.key === s.ph); // 끝난 단계는 고를 때 읽는다. 카드 형식이 아닌 옛 기록은 파일로 연다
@@ -1195,7 +1255,9 @@ addEventListener("click", async e => {
   else if (b.id === "pick") desktop?.fs ? chooser() : $("folder").click();
   else if (b.id === "inst") install();
   else if (s.run) { if (idle()) { $("dlg").close(); send(cur, s.run); } }
-  else if (s.fill) fill(s.fill);
+  else if (s.fill) { if ($("dlg").open) $("dlg").close(); fill(s.fill); }
+  else if ("zoom" in s) { $("bigi").src = b.querySelector("img").src; $("bigi").alt = b.querySelector("img").alt; $("big").showModal(); }
+  else if (b.id === "bigx") $("big").close();
   else if (s.say) { if ((idle() || fresher(cur) && !cur.t.work && !cur.t.q && !cur.t.busy) && waiting(cur)) send(cur, s.say); }
   else if (b.id === "own") $("line").focus();
   else if (s.commit) { const l = s.commit.split(" "); if (idle()) send(cur, `${l.join(", ")}의 변경을 Docket 규칙에 맞는 메시지로 커밋해 주세요. 푸시는 하지 마세요.`); }
@@ -1225,7 +1287,7 @@ addEventListener("submit", e => { e.preventDefault(); if (e.target.id === "go") 
 $("folder").onchange = e => { const f = [...e.target.files]; e.target.value = ""; pickOnce(f); };
 $("q").oninput = () => { if (!P) return; cur.ui.q = $("q").value; $("view").innerHTML = body(); commits(); };
 $("bt").onchange = e => { cur.ui.bt = e.target.value; draw(); }; $("arc").onchange = e => { cur.arc = e.target.checked; refresh(cur); };
-setInterval(() => { if (document.hidden) return; poll(++turn % 10 === 0); if (cur?.p && tab === "docs" && cur.d.live && $("doc")) showDoc(cur); }, 2000); // 보는 탭은 2초, 나머지는 20초마다
+setInterval(() => { if (document.hidden) return; poll(++turn % 10 === 0); if (cur?.p && tab === "docs" && cur.d.live && $("doc")) showDoc(cur); if (document.querySelector(SHOTS) || pics.size) paint(); }, 2000); // 보는 탭은 2초, 나머지는 20초마다
 addEventListener("focus", () => { if (P && P.d.live && Date.now() - P.at > 10000) refresh(cur); poll(true); });
 
 (async () => {
