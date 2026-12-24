@@ -207,7 +207,7 @@ dl div{padding:11px 16px;border-top:1px solid var(--line)}dl div:first-child{bor
 <script>
 {
 const $ = i => document.getElementById(i);
-const VERSION = "0.9.2"; // plugin.json의 version과 같아야 한다 (test_board.py가 확인)
+const VERSION = "0.9.3"; // plugin.json의 version과 같아야 한다 (test_board.py가 확인)
 document.title = `Docket 보드 ${VERSION}`;
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";");
 const store = {get(k, d) { try { return JSON.parse(localStorage.getItem("docket." + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem("docket." + k, JSON.stringify(v)); } catch {} }};
