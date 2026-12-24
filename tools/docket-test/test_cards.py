@@ -166,6 +166,17 @@ class CardCommand(CardBase):
         self.assertEqual(run(["card", "T-002", "진행", "--root", self.plain])[0], 2)
         self.assertIn("- 상태: 대기", self.read("docs/plan/phase-1/T-002.md"))  # 아무것도 안 바뀜
 
+    def test_failure_changes_nothing(self):
+        """STATUS를 읽지 못해 도중에 멈추면 카드와 목록도 바뀌지 않는다."""
+        with open(os.path.join(self.proj, "docs", "STATUS.md"), "wb") as f:
+            f.write("- 진행 중: 없음\n".encode("cp949"))
+        rels = ("docs/plan/phase-1.md", "docs/plan/phase-1/T-004.md")
+        before = [self.read(r) for r in rels]
+        code, _, err = self.card_cmd("T-004", "완료")
+        self.assertNotEqual(code, 0)
+        self.assertIn("UnicodeDecodeError", err)
+        self.assertEqual([self.read(r) for r in rels], before)
+
 
 class JobCommand(CardBase):
     """docket.sh job: 특수 작업을 STATUS 진행 중 줄에 적고 지운다."""

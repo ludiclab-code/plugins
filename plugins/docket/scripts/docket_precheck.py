@@ -253,7 +253,21 @@ class Check:
 
     def cards(self):
         """카드 파일 배치 (conventions §6): 단계 파일에는 목록만, 카드 본문은 phase-N/<ID>.md."""
-        card_states = {}  # 카드 파일 경로 -> (ID, 상태 낱말)
+        card_states = self.card_files()
+        for path, text in self.docs.items():
+            if self.kind_of(path) != "phase":
+                continue
+            lines = [line for _, line in plain_lines(text)]
+            self.pace(path, lines)
+            order, listed, batches = self.card_list(path, lines, card_states)
+            self.batches(path, order, batches, card_states)
+            for cp in sorted(card_states):
+                if cp.startswith(self.lay.card_dir(path)) and cp not in listed:
+                    self.add("작업 카드", f"{path} {card_states[cp][0]}", f"카드 파일 {cp}이 목록에 없음")
+
+    def card_files(self):
+        """카드 파일마다 제목과 필드. {카드 파일 경로: (ID, 상태 낱말)}을 돌려준다."""
+        card_states = {}
         for path, text in self.docs.items():
             if self.kind_of(path) != "card":
                 continue
@@ -270,83 +284,85 @@ class Check:
             card_states[path] = (m[1], state_word(st))
             if self.lay.phase_of(path) not in self.docs:
                 self.add("작업 카드", path, f"단계 파일 {self.lay.phase_of(path)}이 없음")
-        for path, text in self.docs.items():
-            if self.kind_of(path) != "phase":
+        return card_states
+
+    def pace(self, path, lines):
+        """단계 파일의 진행 방식 줄."""
+        pace = [l for l in lines if l.startswith("- 진행 방식:")]
+        if len(pace) > 1:
+            self.add("작업 카드", path, "진행 방식 줄이 두 번 있음")
+        for l in pace:
+            if not re.match(r"^- 진행 방식:\s*(카드마다|단계 이어서)\s*(\(|$)", l):
+                self.add("작업 카드", path, f"진행 방식 값 '{l[8:].strip()[:40]}' (카드마다/단계 이어서)")
+            elif "단계 이어서" in l and not re.search(r"\(\d{4}-\d\d-\d\d 사용자\)", l):
+                self.add("작업 카드", path, "단계 이어서에 정한 날짜와 사용자가 없음 (YYYY-MM-DD 사용자)")
+
+    def card_list(self, path, lines, card_states):
+        """단계 파일의 목록 줄과 카드 파일이 한 장씩 맞는지. ([작업 ID], {카드 파일 경로}, [(묶음 ID, [작업 ID], 상태, 절차, 앞에 나온 작업 수)])를 돌려준다."""
+        folder, base = self.lay.card_dir(path), os.path.dirname(path)
+        listed, order, batches = set(), [], []
+        for line in lines:
+            if line.startswith("- 묶음 "):
+                bm = batch_item(self.lay, line)
+                if not bm:
+                    self.add("작업 카드", path, f"묶음 줄 형식: '{line[:60]}' (- 묶음 B1 (T-001, T-002): <느린 검증> — 대기)")
+                else:
+                    bid, ids, proc, bst, _ = bm
+                    batches.append((bid, ids, bst, proc, len(order)))
                 continue
-            folder = self.lay.card_dir(path)
-            base = os.path.dirname(path)
-            listed = set()
-            order = []  # 목록 순서의 작업 ID
-            batches = []  # (묶음 ID, [작업 ID], 상태, 절차, 앞에 나온 작업 수)
-            lines = [line for _, line in plain_lines(text)]
-            pace = [l for l in lines if l.startswith("- 진행 방식:")]
-            if len(pace) > 1:
-                self.add("작업 카드", path, "진행 방식 줄이 두 번 있음")
-            for l in pace:
-                if not re.match(r"^- 진행 방식:\s*(카드마다|단계 이어서)\s*(\(|$)", l):
-                    self.add("작업 카드", path, f"진행 방식 값 '{l[8:].strip()[:40]}' (카드마다/단계 이어서)")
-                elif "단계 이어서" in l and not re.search(r"\(\d{4}-\d\d-\d\d 사용자\)", l):
-                    self.add("작업 카드", path, "단계 이어서에 정한 날짜와 사용자가 없음 (YYYY-MM-DD 사용자)")
-            for line in lines:
-                if line.startswith("- 묶음 "):
-                    bm = batch_item(self.lay, line)
-                    if not bm:
-                        self.add("작업 카드", path, f"묶음 줄 형식: '{line[:60]}' (- 묶음 B1 (T-001, T-002): <느린 검증> — 대기)")
-                    else:
-                        bid, ids, proc, bst, _ = bm
-                        batches.append((bid, ids, bst, proc, len(order)))
-                    continue
-                old = heading_task(self.lay, line)
-                if old and old[0] > 1:
-                    self.add("작업 카드", f"{path} {old[1]}",
-                             f"단계 파일 안 카드 본문: {folder}{old[1]}.md로 옮길 것")
-                    continue
-                m = list_item(self.lay, line)
-                if not m:
-                    continue
-                tid, link, _, lst, _ = m
-                expect = folder + tid + ".md"
-                target = os.path.normpath(os.path.join(base, link.split("#")[0])).replace("\\", "/")
-                if target != expect:
-                    self.add("작업 카드", f"{path} {tid}", f"목록 링크 {link}가 카드 파일 {expect}가 아님")
-                    continue
-                listed.add(expect)
-                order.append(tid)
-                if lst not in CARD_STATES:
-                    self.add("작업 카드", f"{path} {tid}", f"목록 상태 값 '{lst}' (대기/진행/검증대기/완료/막힘)")
-                if expect not in self.docs:
-                    self.add("작업 카드", f"{path} {tid}", f"카드 파일 {expect}이 없음")
-                elif lst in CARD_STATES and card_states.get(expect, (None, lst))[1] != lst:
-                    self.add("작업 카드", f"{path} {tid}",
-                             f"목록 상태 '{lst}'와 카드 상태 '{card_states[expect][1]}'가 다름 (원본은 카드 파일)")
-            seen_b, in_batch = set(), {}
-            for bid, ids, bst, proc, pos in batches:
-                where = f"{path} 묶음 {bid}"
-                if bid in seen_b:
-                    self.add("작업 카드", where, "같은 묶음 ID가 두 번 있음")
-                seen_b.add(bid)
-                if bst not in BATCH_STATES:
-                    self.add("작업 카드", where, f"묶음 상태 값 '{bst}' (대기/완료)")
-                if not proc:
-                    self.add("작업 카드", where, "느린 검증 절차가 없음")
-                if not ids:
-                    self.add("작업 카드", where, "카드가 없음")
-                    continue
-                for i in ids:
-                    if i not in order:
-                        self.add("작업 카드", where, f"{i}이 이 단계 목록에 없음")
-                    elif order.index(i) >= pos:
-                        self.add("작업 카드", where, f"묶음 줄이 {i}보다 앞에 있음 (묶음의 마지막 카드 다음 줄에 둘 것)")
-                    if i in in_batch:
-                        self.add("작업 카드", where, f"{i}이 묶음 {in_batch[i]}에도 있음")
-                    in_batch[i] = bid
-                if bst == "완료":
-                    open_ids = [i for i in ids if card_states.get(folder + i + ".md", (None, ""))[1] != "완료"]
-                    if open_ids:
-                        self.add("작업 카드", where, f"묶음은 완료인데 완료가 아닌 카드: {', '.join(open_ids)}")
-            for cp in sorted(card_states):
-                if cp.startswith(folder) and cp not in listed:
-                    self.add("작업 카드", f"{path} {card_states[cp][0]}", f"카드 파일 {cp}이 목록에 없음")
+            old = heading_task(self.lay, line)
+            if old and old[0] > 1:
+                self.add("작업 카드", f"{path} {old[1]}",
+                         f"단계 파일 안 카드 본문: {folder}{old[1]}.md로 옮길 것")
+                continue
+            m = list_item(self.lay, line)
+            if not m:
+                continue
+            tid, link, _, lst, _ = m
+            expect = folder + tid + ".md"
+            target = os.path.normpath(os.path.join(base, link.split("#")[0])).replace("\\", "/")
+            if target != expect:
+                self.add("작업 카드", f"{path} {tid}", f"목록 링크 {link}가 카드 파일 {expect}가 아님")
+                continue
+            listed.add(expect)
+            order.append(tid)
+            if lst not in CARD_STATES:
+                self.add("작업 카드", f"{path} {tid}", f"목록 상태 값 '{lst}' (대기/진행/검증대기/완료/막힘)")
+            if expect not in self.docs:
+                self.add("작업 카드", f"{path} {tid}", f"카드 파일 {expect}이 없음")
+            elif lst in CARD_STATES and card_states.get(expect, (None, lst))[1] != lst:
+                self.add("작업 카드", f"{path} {tid}",
+                         f"목록 상태 '{lst}'와 카드 상태 '{card_states[expect][1]}'가 다름 (원본은 카드 파일)")
+        return order, listed, batches
+
+    def batches(self, path, order, batches, card_states):
+        """단계 파일의 묶음 줄: 카드, 위치, 상태."""
+        folder = self.lay.card_dir(path)
+        seen_b, in_batch = set(), {}
+        for bid, ids, bst, proc, pos in batches:
+            where = f"{path} 묶음 {bid}"
+            if bid in seen_b:
+                self.add("작업 카드", where, "같은 묶음 ID가 두 번 있음")
+            seen_b.add(bid)
+            if bst not in BATCH_STATES:
+                self.add("작업 카드", where, f"묶음 상태 값 '{bst}' (대기/완료)")
+            if not proc:
+                self.add("작업 카드", where, "느린 검증 절차가 없음")
+            if not ids:
+                self.add("작업 카드", where, "카드가 없음")
+                continue
+            for i in ids:
+                if i not in order:
+                    self.add("작업 카드", where, f"{i}이 이 단계 목록에 없음")
+                elif order.index(i) >= pos:
+                    self.add("작업 카드", where, f"묶음 줄이 {i}보다 앞에 있음 (묶음의 마지막 카드 다음 줄에 둘 것)")
+                if i in in_batch:
+                    self.add("작업 카드", where, f"{i}이 묶음 {in_batch[i]}에도 있음")
+                in_batch[i] = bid
+            if bst == "완료":
+                open_ids = [i for i in ids if card_states.get(folder + i + ".md", (None, ""))[1] != "완료"]
+                if open_ids:
+                    self.add("작업 카드", where, f"묶음은 완료인데 완료가 아닌 카드: {', '.join(open_ids)}")
 
     def run(self):
         self.headers()
