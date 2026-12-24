@@ -72,7 +72,7 @@ Docket also has `board/`, which holds the board's page.
 - Each README holds both Korean and English; click a language name to switch. Korean is the original. When it changes, update the English in the same commit.
 - Commit messages start with the plugin name (for example `docket: T-001 ...`). Changes to the whole repository start with `repo:`.
 - Each plugin folder has its own `LICENSE`, and `plugin.json` states the `license`, because only that folder is copied on install.
-- To deliver a change to users, raise `version` in `plugin.json`. Commits that do not raise it never reach installed copies.
+- To deliver a change to users, raise `version` in `plugin.json`. Commits that do not raise it never reach installed copies. Docket shows its version in a few more places that must match ([docs/tech-stack.md](docs/tech-stack.md)).
 
 ## Testing during development
 
@@ -164,7 +164,7 @@ Docket에는 보드 화면을 담은 `board/`가 더 있다.
 - README 하나에 한국어와 영어를 함께 두고, 제목을 눌러 바꿔 본다. 한국어가 원본이고, 고치면 영어도 같은 커밋에서 고친다.
 - 커밋 메시지는 플러그인 이름으로 시작한다 (예: `docket: T-001 ...`). 저장소 공통 변경은 `repo:`로 시작한다.
 - 플러그인 폴더에도 `LICENSE`를 두고 `plugin.json`에 `license`를 적는다. 설치하면 그 폴더만 복사된다.
-- 사용자에게 변경을 보내려면 `plugin.json`의 `version`을 올린다. 버전을 올리지 않은 커밋은 설치된 쪽에 전달되지 않는다.
+- 사용자에게 변경을 보내려면 `plugin.json`의 `version`을 올린다. 버전을 올리지 않은 커밋은 설치된 쪽에 전달되지 않는다. Docket은 버전을 함께 맞출 곳이 더 있다 ([docs/tech-stack.md](docs/tech-stack.md)).
 
 ## 개발 중 시험
 

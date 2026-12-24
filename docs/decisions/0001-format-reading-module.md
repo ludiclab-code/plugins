@@ -1,7 +1,7 @@
 # ADR-0001 문서 형식을 읽는 코드를 `docket_format.py` 하나에 모으기
 
 - 상태: 채택   - 날짜: 2026-12-24
-- 관련: [architecture.md](../spec/architecture.md) 의존 규칙·스크립트, 구조 점검 2026-12-24 R-4·R-19, [T-025](../plan/phase-2/T-025.md), [T-026](../plan/phase-2/T-026.md)
+- 관련: [architecture.md](../spec/architecture.md) 의존 규칙·스크립트, 구조 점검 2026-12-24 R-4·R-19, [T-025](../archive/plan/phase-2/T-025.md), [T-026](../archive/plan/phase-2/T-026.md)
 
 ## 배경
 

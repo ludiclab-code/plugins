@@ -1,6 +1,6 @@
 # Docket 플러그인 문서 지도
 
-- 리비전: 1.2   - 상태: 확정   - 최근 개정: 2026-12-24
+- 리비전: 1.3   - 상태: 확정   - 최근 개정: 2026-12-24
 - 근거: [overview.md](docket/overview.md), [architecture.md](spec/architecture.md)
 - 표기: [가정] 아직 확인 안 됨(확인 방법 적음), [미정] 아직 안 정함
 
@@ -16,9 +16,9 @@
 | [decisions/README.md](decisions/README.md) | 채택된 ADR 목록 |
 | [plan/roadmap.md](plan/roadmap.md) | 단계 목록 |
 | [plan/backlog.md](plan/backlog.md) | 아직 단계에 넣지 않은 일 |
-| [plan/phase-2.md](plan/phase-2.md) | 지금 단계의 작업 목록 |
 | [plan/debt.md](plan/debt.md) | 구조 점검에서 미룬 지적 |
 | [archive/plan/phase-1.md](archive/plan/phase-1.md) | 끝난 단계 1의 작업 목록 |
+| [archive/plan/phase-2.md](archive/plan/phase-2.md) | 끝난 단계 2의 작업 목록. 카드는 같은 이름의 폴더에 있다 |
 | [archive/docket/plan.md](archive/docket/plan.md) | 제작 계획 (보관). 설계 배경, 처음의 작업 표, 참고한 플러그인 |
 | [docket/log/](docket/log/) | 작업마다 일지 항목 하나 |
 | [checklist.md](checklist.md) | 겪고 배운 점검 항목 |
@@ -39,3 +39,4 @@
 | 1.0 | 2026-12-24 | 처음 작성 | Docket 도입 |
 | 1.1 | 2026-12-24 | 아키텍처와 규칙 원본을 더하고 제작 계획을 보관으로 옮김 | D-010 |
 | 1.2 | 2026-12-24 | 단계 2와 구조 부채 목록 추가 | 구조 점검 2026-12-24 |
+| 1.3 | 2026-12-24 | 단계 2의 위치를 보관으로 바꿈 | 단계 2 정리 |
