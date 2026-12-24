@@ -56,7 +56,7 @@ docs/
 ├── log/YYYY-MM.md
 ├── checklist.md
 ├── review-guide.md
-├── ui/phase-N/          시안 (요청할 때만, /docket:ui)
+├── ui/phase-N/          시안 (/docket:ui, §16)
 └── archive/             끝난 내용 (구조는 docs/를 따름)
 ```
 
@@ -128,6 +128,7 @@ Do not read layer 3 or 4 documents whole when a search answers the question.
 - One task = one commit = one log entry. Plan tasks in this unit from the start.
 - A task gives one result that can be checked at once, and fits in one session. Split by result, not by size: small steps that share files and the same check are one card, and an `L` card is fine when it gives one result. If a task grows a second result or no longer fits a session, split it (`a`/`b`) and revise the plan.
 - Card format: `templates/docs/plan/card.md`. Kinds: `기능` (behavior changes) and `정리` (no behavior change).
+- Screen cards: whichever skill writes or changes a card (`plan`, `feedback`, `restructure`), a card that makes or changes a screen the user sees is the moment to ask, once and together with that skill's own question, whether it gets a mockup first; a yes writes `- 시안: 필요` (§16).
 - Open choices (정할 것): when a card leaves a choice that only the user can make (visible behavior, a trade-off, a name users see), `plan` writes it in the optional field `정할 것`, one numbered item per choice with the recommendation first: `(1) <질문> — 권장: <안> (<이유>), 다른 안: <안>`. A choice that can be settled while planning is asked then, not left in the card. `next` holds a briefing before writing code when the card has this field, or always when the `briefing` option is on: what will be done, each choice with its recommendation, then it waits for the answer. The answers go into the log entry as `D-` with who decided (§8), and the card's field is replaced by `- 정한 것: (1) <안> …`. A `검증대기` or `완료` card with an open `정할 것` is a problem the pre-check reports. A card without the field or with `없음` has no open choice.
 - Phase list (`plan/roadmap.md`, template `templates/docs/plan/roadmap.md`): the table under `## 단계` is the one list of phases, always at this path. Other documents link to it and do not keep a list of their own; the Docket board shows its phase list from it.
   - One row per phase, finished and named ones included: `단계` (the number, or the track's short name such as `BLE`), `목표` (`<이름>: <목표>`), `완료 기준`, `계획` (link to the phase file where it is now, `archive/` included; `없음` before it is planned), `상태`.
@@ -283,9 +284,12 @@ Showing a draft for approval: show a summary, not the whole document: the file l
 
 Doc reviewer model: `docket:doc-reviewer` runs on `sonnet` as a trial (agent front matter); if its findings get worse, remove the line to go back to the session's model. `code-reviewer` and `structure-reviewer` keep the session's model.
 
-## 16. UI mockups (on request only)
+## 16. UI mockups
 
-- Mockups are made only when the user explicitly asks (`/docket:ui`, or words such as "이번 작업은 시안을 먼저 만들어줘", "이전과 이후 시안 비교해줘"). No stage requires them, and no other skill starts or suggests them.
+- The user decides which cards get a mockup, and is asked once: when a card that makes or changes a screen the user sees is written (`plan` asks for the whole phase in one question, with the approval), and later only for a card that is new or whose screen changed, by the skill that writes it (§6). When the screen of a card changed after its mockup was made, the mockup is changed too: its lines go to `초안`, and a screen without a mockup adds `- 시안: 필요`. A phase or card without a screen is never asked about. The user can also ask at any time (`/docket:ui`, "이번 작업은 시안을 먼저 만들어줘"). A card the user did not choose gets no line and is worked on as before.
+- The order is: `필요` → mockup made (`초안`) → changed until the user approves it (`확정`) → built. `ui` makes, changes and approves mockups; `next` follows the same steps when the card it is about to start is not there yet.
+- Approval is the user's explicit word after seeing the mockup ("확정", or `/docket:ui <ID> 확정`, which the board sends from the card that shows it). "좋네요" with a change, silence, or a review by Claude is not approval. Changing an approved mockup sets it back to `초안`.
+- When the user says to go without a mockup, remove the card's `필요` and `초안` lines and start the card. A card that is `진행` when its mockup falls back to `초안` is not finished before the mockup is `확정` again. Mockup lines bump no revision of the phase file.
 - Mockups are grouped per phase, not per task: `docs/ui/phase-N/` (`paths.ui`), one self-contained HTML file per screen (the source, readable in git diffs) and its PNG made with `docket.sh shot`. The folder's `README.md` lists screens, files, related tasks and dates (an index: no revision, no history).
 - Mockup lines of a card (optional field, one line per screen, all lines count). The state is the word after `—`:
   - `- 시안: 필요`: the card needs a mockup and has none yet. It goes away when every screen of the card has its own line.
@@ -295,7 +299,7 @@ Doc reviewer model: `docket:doc-reviewer` runs on `sonnet` as a trial (agent fro
 - While a line says `필요` or `초안`, `docket.sh card <ID> 진행` refuses with exit code 3 and changes nothing, also for a `막힘` card and for one that is already `진행`. The message names the mockup, so it cannot be mistaken for a must line of `고칠 문서` (§9), which is reported first when both hold. The board shows the reason in place of its start buttons.
 - Cards that link the same mockup file share its state: whoever changes it changes the line in every card that is not `완료`. A `완료` card keeps its line as the record of what it was built from.
 - The pre-check reports an unknown mockup state in a card that is not `완료`, and `필요` or `초안` left in a `완료` or `검증대기` card.
-- When a UI spec (`spec/ui.md`, screen IDs `SCR-NNN`) exists, its screen list and design values are the source of truth and mockups are references; when they disagree, ask which is right (§9). Without a UI spec, mockups are only references.
+- An approved mockup is what its card is built to. What holds beyond one card lives in the UI spec (`spec/ui.md`, screen IDs `SCR-NNN`): its screen list and design values are the source of truth, and when a mockup disagrees with them, ask which is right before it is approved (§9). With each approval `ui` proposes adding the new screens and design values to the UI spec, or making the document when there is none.
 - `next` opens the mockup image of a card that has a `시안` line before implementing. When a mockup is revised, whatever the user did not mark or name stays as it was.
 - A before/after comparison image (`docket.sh shot compare`) can serve as verification evidence of a task when the user asked for it.
 
@@ -320,7 +324,7 @@ The user chooses per phase how far one `next` run goes. The choice lives in the 
 ```
 
 - `카드마다` (default, also when the line is missing): one card per run. `next` asks about the review findings and the commit, commits, and stops.
-- `단계 이어서`: `next` goes on to the next card without asking until the phase's cards are done or a stop below applies. Everything else stays per card: replan, verification evidence, fresh-context review, one commit, one log entry. The choice approves the local commits of this phase's cards and nothing more: no push, no other phase, no `DOC:` commit other than a `/docket:verify` record inside the run.
+- `단계 이어서`: `next` goes on to the next card without asking until the phase's cards are done or a stop below applies. Everything else stays per card: replan, verification evidence, fresh-context review, one commit, one log entry. The choice approves the local commits of this phase's cards and nothing more: no push, no other phase, no `DOC:` commit other than a `/docket:verify` record inside the run (a revision or a mockup is committed with the yes given for it at its stop).
 - `멈출 곳` (optional): places the user named for this phase, as `<ID> 전`, `<ID> 뒤` or a kind of action (`기기에 올리기 전`).
 - Only the user's own answer sets `단계 이어서`; the date and `사용자` record it. A line without them, or one Claude would add on its own, is not approval: ask. `plan` asks when the phase's cards are approved. Later the user changes it in words or with an argument of `next`: `단계 끝까지` writes `단계 이어서` to the phase file, `하나만` limits only that run, "카드마다로 바꿔줘" writes `카드마다`. Changing these two lines bumps no revision; they go into the next commit.
 - A message from the user during a run comes first ("T-001 끝나면 멈춰줘"). A request that holds for the rest of the phase is offered as a `멈출 곳` line.
@@ -329,7 +333,7 @@ Stops in `단계 이어서`. Finish what is safe, leave the documents in a true 
 
 1. Before anything that cannot be undone: burning eFuses, deleting or overwriting data that has no backup, deploying, sending something out, spending money. Being named in a card does not lift this. Flashing a development board as an approved card or batch line says is not such an act, unless `멈출 곳` or the project's `CLAUDE.md` says to ask.
 2. A place in `멈출 곳`.
-3. A card with an open `정할 것`, or missing information (`정할 것` of later cards can be asked in the same question).
+3. A card with an open `정할 것`, or missing information (`정할 것` of later cards can be asked in the same question). A card whose mockup is `필요` or `초안` (§16): make it, show it and ask for the approval, offering the later cards' mockups in the same stop; after the yes the run goes on.
 4. A must line of `고칠 문서` for the next card (§9): show the drafted revision and ask; after the yes the run goes on. Or Blocking (`next`): a file outside the card, a change to an approved document or decision, a structure that only fits with a workaround.
 5. The same check still fails after three different fixes, or a `차단`/`높음` finding remains after the second review, or stays `불확실`.
 6. A check only a person can do that the card cannot wait for. One that can wait is the card's `느린 검증`: the card becomes `검증대기` and the run goes on.

@@ -1,7 +1,7 @@
 ---
 name: ui
-description: Make UI mockups for a Docket project only when the user explicitly asks - mockups before a task or phase (HTML in docs/ui/phase-N/ rendered to PNG), a before/after comparison image, or the UI spec with screen IDs. Not part of any other stage; other Docket skills never start it. Use when the user says "이번 작업은 시안을 먼저 만들어줘", "시안 만들어줘", "이전과 이후 시안 비교해줘", "화면 비교 이미지", "UI 스펙 정리", "/docket:ui".
-argument-hint: "[작업 ID, 단계, 또는 화면 (선택)]"
+description: Make UI mockups for a Docket project and bring them to approval - mockups for a card, a whole phase or named screens (HTML in docs/ui/phase-N/ rendered to PNG), approving or changing a draft, a before/after comparison image, or the UI spec with screen IDs. Use for cards marked "시안: 필요" or "초안", when /docket:next or the board points here, or when the user says "이번 작업은 시안을 먼저 만들어줘", "시안 만들어줘", "시안 확정", "이전과 이후 시안 비교해줘", "화면 비교 이미지", "UI 스펙 정리", "/docket:ui".
+argument-hint: "[작업 ID, 단계, 또는 화면 (선택)] [확정]"
 ---
 
 # Docket ui
@@ -10,17 +10,18 @@ Language rule: write everything the user sees in Korean, every sentence of every
 
 Before starting, read `../../reference/conventions.md` (relative to this skill's folder), especially §16. Templates: `../../templates/docs/spec/ui.md`, `../../templates/docs/ui/README.md`. The image command is `sh "${CLAUDE_PLUGIN_ROOT}/scripts/docket.sh" shot` (run from the repository root).
 
-This skill runs only on an explicit request. Do nothing UI-related that the user did not ask for: do not add mockups to other cards, do not start it from `next`, `plan` or `phase-end`, and do not ask for mockups at the end.
+Which cards get a mockup is the user's choice (conventions §16): work on the cards and screens that were asked for or are marked `필요` or `초안`, and do not add mockups to other cards. `next` follows step 1 when the card it is about to start waits for its mockup; then `next` asks the closing question and commits.
 
 ## 0. Readiness
 
 1. If neither `docs/.docket.json` nor the older `docs/.ld.json` (conventions §2) exists, say only: "이 저장소는 Docket을 쓰지 않습니다. `/docket:kickoff` 또는 `/docket:adopt`로 시작하세요." and stop.
 2. Read `docs/STATUS.md` and `.docket.json` (`paths.ui`, default `docs/ui/`; `paths.spec`). If the UI spec `spec/ui.md` exists, read its screen list and design values.
-3. Decide the kind of request from the user's words; if it is unclear, ask one question:
-   - **시안 먼저**: mockups for a task, a phase or named screens, before they are built (step 1);
+3. Decide the kind of request from the user's words; if it is unclear, ask one question. Without an argument, take the cards of the current phase that are `필요` or `초안`; if there are none, ask what to make.
+   - **시안 먼저**: mockups for a task, a phase or named screens, before they are built, or changes to a draft (step 1);
+   - **확정** (`<작업 ID> 확정`, `단계 N 확정`): approve the drafts as they are (step 1.6);
    - **전후 비교**: one image with the screen before and after a task or change (step 2);
    - **UI 스펙**: write or update `spec/ui.md` (step 3).
-4. Scope: a task ID → its card file (read only its 목표, 완료 기준, 근거 and what `읽을 것` lists for screens) and its phase; a phase → its phase file's list; named screens → those. The folder is always the phase's: `docs/ui/phase-N/` (named after the phase file, e.g. `docs/ui/phase-track/`). Without a phase (before planning), use `docs/ui/draft/`.
+4. Scope: a task ID → its card file (read only its 목표, 완료 기준, 근거 and what `읽을 것` lists for screens) and its phase; a phase → its phase file's list, and there the cards marked `필요` or `초안` (all of them in one go, so the user sees and approves the phase's screens together); named screens → those. The folder is always the phase's: `docs/ui/phase-N/` (named after the phase file, e.g. `docs/ui/phase-track/`). Without a phase (before planning), use `docs/ui/draft/`.
 
 ## 1. Mockups first (시안 먼저)
 
@@ -28,14 +29,21 @@ If the user gives a sketch, photo or screenshot, open it and work from the image
 
 1. List the screens in scope with their ID (`SCR-NNN` from the UI spec if it exists; otherwise a short English kebab name such as `home`, and say that IDs come with the UI spec). For each, one line on what it must show, from the card's 완료 기준 and the REQ acceptance criteria.
 2. Screen size: from the UI spec, the tech stack or the PRD (a device screen, a window, a phone width). If none says it, ask once and propose recording it in the UI spec.
-3. Write one self-contained HTML file per screen: `docs/ui/phase-N/<screen>.html`, with `<meta charset="utf-8">` and `<meta name="docket-size" content="WxH">`, inline CSS only, no network resources, realistic sample data, the states the card needs (normal, empty, error) as separate files `<screen>-empty.html` when they differ. Use the UI spec's design values; mark a new value with an HTML comment `<!-- 새 값 -->` so it can go into the spec. Make 2-3 variants (`<screen>-a.html`, `-b`) only when the user asks or a layout choice is genuinely open; recommend one.
+3. Write one self-contained HTML file per screen: `docs/ui/phase-N/<screen>.html`, with `<meta charset="utf-8">` and `<meta name="docket-size" content="WxH">`, inline CSS only, no network resources, realistic sample data, the states the card needs (normal, empty, error) as separate files `<screen>-empty.html` when they differ. Use the UI spec's design values; mark a new value with an HTML comment `<!-- 새 값 -->` so it can go into the spec. Make 2-3 variants (`<screen>-a.html`, `-b`) only when the user asks or a layout choice is genuinely open; recommend one. Only the variant the user picks gets a line in the card.
+   A `초안` that exists is compared with the card's 목표 and 완료 기준; change it only where it no longer fits.
 4. Render each: `sh "${CLAUDE_PLUGIN_ROOT}/scripts/docket.sh" shot docs/ui/phase-N/<screen>.html`. If it fails (no browser), keep the HTML, say the image could not be made and why, and go on.
-5. Show the result: the image files (open them so the user sees them, or give the paths), one line per screen on what it shows, and the new design values. Ask what to change ("고칠 곳만 알려 주세요"; the user may mark up the image and give it back, so open it and read the marks), apply only that, and render again. Whatever is not marked or named stays as it was. Repeat until the user is satisfied.
-6. Record:
+5. Show the result: the image files (open them so the user sees them, or give the paths), one line per screen on what it shows, and the new design values. Ask what to change ("고칠 곳만 알려 주세요"; the user may mark up the image and give it back, so open it and read the marks), apply only that, and render again. Whatever is not marked or named stays as it was. Repeat until the user approves.
+   Record the draft as soon as it is shown, so an interrupted run can go on from it:
    - `docs/ui/phase-N/README.md` (from the template if missing): one row per screen with links to HTML and PNG, the related task IDs, and the date. Keep earlier rows; a changed screen updates its row.
-   - For a task: add the line `- 시안: [<screen>](<relative link to the PNG>)` to the card file (one line per screen). This is not one of the card's required fields and does not change its state.
-   - New design values the user accepted: if `spec/ui.md` exists, propose adding them (it is a revision: +0.1 with a history row); otherwise list them in the phase README under `새 디자인 값`.
-7. Commit: if the task is `진행`, these files belong to that task's commit; say so and do not commit here. Otherwise list the files and propose `DOC: 시안 — <작업 ID 또는 단계>`; commit only after the user says yes. Do not push.
+   - For a task: one line per screen in the card file, `- 시안: [<screen>](<relative link to the PNG, or to the HTML when there is no PNG>) — 초안`. When every screen of the card has its line, remove the `필요` line, not before.
+   - Changing a mockup that was `확정` sets it back to `초안` in every card that links it and is not `완료` (Grep the file name in the phase folders). Say which cards that locks again.
+6. Approval (conventions §16). Before asking, name anything in which the mockup disagrees with the UI spec and settle which is right.
+   - Ask once, for all screens shown: "이 시안으로 확정하고 커밋할까요?" (without "커밋" for a task that is `진행`, step 7), and with it the UI spec: if `spec/ui.md` exists, propose adding the new screens and design values (a revision: +0.1 with a history row whose 이유 is the task ID or phase); if it does not, propose making it with these screens and values: do items 1 and 2 of step 3, show the summary here, and let this one yes approve it and put it into the same commit. The user may take the approval and leave out the rest; an answer that only approves the mockup is no yes to the commit.
+   - `확정` in the argument is the user's approval of the drafts named. Do not ask for it again; show the images, set the lines, and ask only about the UI spec and the commit. Drafts of another card or a screen still `필요` are not covered: say what is left.
+   - After the yes, set `— 확정 (YYYY-MM-DD)` on the line in every card that links the same file and is not `완료`. Without a yes the lines stay `초안`.
+   - Design values that did not go into a UI spec are listed in the phase README under `새 디자인 값`.
+   - When the user says to go without a mockup, remove the card's `필요` and `초안` lines; the files stay unless the user says otherwise.
+7. Commit: if the task is `진행`, these files belong to that task's commit; say so and do not commit here. Otherwise list the files (mockups, phase README, card files, the UI spec if it changed) and propose `DOC: 시안 — <작업 ID 또는 단계>`; commit only after the user says yes (asked in step 6). When the run ends without an approval, offer to commit the draft (`DOC: 시안 초안 — <작업 ID 또는 단계>`). Do not push.
 
 ## 2. Before and after (전후 비교)
 
@@ -53,4 +61,4 @@ If the user gives a sketch, photo or screenshot, open it and work from the image
 
 ## Finish
 
-Say what was made and where (paths), what was committed or is left for the task commit, and stop. Do not suggest mockups for other tasks.
+Say what was made and where (paths), what was committed or is left for the task commit, and which cards are still `필요` or `초안`. When the approved card is the next task, name `/docket:next`. Do not suggest mockups for cards the user did not choose.

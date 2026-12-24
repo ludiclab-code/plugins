@@ -1,6 +1,6 @@
 # Docket 플러그인 아키텍처
 
-- 리비전: 2.3   - 상태: 확정   - 최근 개정: 2026-12-24
+- 리비전: 2.4   - 상태: 확정   - 최근 개정: 2026-12-24
 - 근거: [overview.md](../docket/overview.md), [tech-stack.md](../tech-stack.md), 보관한 [제작 계획](../archive/docket/plan.md) 6~8절·11절, [ADR-0001](../decisions/0001-format-reading-module.md), `plugins/docket/`의 코드(0.9.4)
 - 표기: [가정] 아직 확인 안 됨(확인 방법 적음), [미정] 아직 안 정함
 
@@ -46,10 +46,10 @@ flowchart LR
 | --- | --- |
 | 시작 | `kickoff` (새 프로젝트), `adopt` (이미 있는 프로젝트) |
 | 문서 단계 | `prd`, `tech-stack`, `spec`, `plan` |
-| 개발 | `next` (작업 하나), `verify` (묶음 검증), `phase-end` (단계 정리) |
+| 개발 | `ui` (시안 만들기와 확정), `next` (작업 하나), `verify` (묶음 검증), `phase-end` (단계 정리) |
 | 문서와 구조 고치기 | `decide` (ADR), `revise` (문서 개정), `feedback`, `restructure` (구조 점검) |
 | 찾기 (읽기만) | `status`, `find` |
-| 요청할 때만 | `ui` (시안), `board` (보드 만들기와 업데이트) |
+| 요청할 때만 | `board` (보드 만들기와 업데이트) |
 
 리뷰어를 부르는 스킬은 다음과 같다.
 
@@ -135,10 +135,10 @@ plugins/                     저장소 루트 = 마켓플레이스 ludiclab
 
 | 리비전 | 날짜 | 바뀐 내용 | 이유 |
 | --- | --- | --- | --- |
-| 1.1 | 2026-12-24 | 테스트 전략: 시험 파일을 대상별로 나눔 | T-023 |
 | 2.0 | 2026-12-24 | 의존 규칙과 스크립트 표에 `docket_format.py` 추가, `structure-reviewer`를 부르는 스킬 바로잡음, 잘못된 설정값 원칙 추가 | ADR-0001, 구조 점검 2026-12-24 R-21, T-017 |
 | 2.1 | 2026-12-24 | 스크립트 표: `docket_format.py`가 맡는 형식에 옛 형식의 작업과 합친 작업을 적음 | T-025 |
 | 2.2 | 2026-12-24 | 오류 원칙에 종료 코드 3과 127의 뜻, `card`가 한꺼번에 쓰는 규칙을 옮겨 적음 (T-018, T-027). 잘못된 설정값 원칙의 범위를 바로잡음 | 단계 2 정리 |
 | 2.3 | 2026-12-24 | 종료 코드 3의 뜻과 `docket_format.py`가 맡는 형식에 시안을 더함 | T-038 |
+| 2.4 | 2026-12-24 | 스킬 표: `ui`를 요청할 때만 쓰는 묶음에서 개발 묶음으로 옮김 | T-039 |
 
 이전 이력: [spec-architecture.changelog.md](../archive/changelog/spec-architecture.changelog.md)

@@ -74,7 +74,7 @@ If you have a clone of this repository, you can install from it with `claude plu
 | `/docket:feedback` | Record and handle feedback |
 | `/docket:status` | Where the project stands and what to do next |
 | `/docket:find` | Find an earlier decision and its reason |
-| `/docket:ui` | UI mockups, only when you ask |
+| `/docket:ui` | UI mockups: make, change, approve |
 | `/docket:board` | Create or update Docket Board |
 
 ## Options
@@ -127,7 +127,7 @@ The skills also run these scripts. The arguments are Korean words.
 - **Pace** (`진행 방식`): `/docket:plan` asks when it confirms a phase's cards and writes one line in the phase file. Without that line, the pace is `카드마다`.
   - `카드마다` (card by card): stop after each card and ask about review findings and the commit.
   - `단계 이어서` (through the phase): go through the phase's cards without asking. Each card is still verified, reviewed, committed and logged, and review findings that prove right are fixed at once. Choosing this approves the phase's local commits. It never pushes.
-  - Even then it stops before anything irreversible, when an approved document must change, when the same check keeps failing, when a choice is left open, and when a person has to check something. You can add stopping points: `- 멈출 곳: 기기에 올리기 전, T-003 뒤` (stop before flashing the device, after T-003).
+  - Even then it stops before anything irreversible, when an approved document must change, when the same check keeps failing, when a choice is left open, when a mockup needs your approval, and when a person has to check something. You can add stopping points: `- 멈출 곳: 기기에 올리기 전, T-003 뒤` (stop before flashing the device, after T-003).
   - To change it midway: `/docket:next 하나만` (just one), `/docket:next 단계 끝까지` (to the end of the phase), or say so.
 - **Task cards** are split by "one result you can check at once", not by size. Small cards that share files and checks are merged. You can ask `/docket:plan` to merge cards that are still waiting.
 - **Files:** each card is one file. The phase file `docs/plan/phase-1.md` holds the goal, the readiness check and the card list; the card itself is `docs/plan/phase-1/T-001.md` and is the source of truth for its state. If cards are still inside the phase file, as in 0.2.x, `/docket:plan` moves them out.
@@ -148,7 +148,7 @@ This is for projects where checks such as builds, flashing or device tests are s
 
 **UI mockups** (`/docket:ui`)
 
-Used only when you ask, for example "make a mockup first for this task" or "compare the mockups before and after". It writes HTML mockups and PNGs to `docs/ui/phase-N/`, and can make before and after images and a UI spec (`SCR-NNN`). It never joins other stages by itself.
+When a phase has cards that make or change a screen, `/docket:plan` asks once which of them get a mockup first. Those cards are marked `시안: 필요` and do not start until you approve the mockup: `/docket:ui` (or `/docket:next`, when it reaches the card) writes HTML mockups and PNGs to `docs/ui/phase-N/`, changes what you point out, and marks them `확정` when you say so. `/docket:ui 단계 N` does a whole phase at once, and you can always say "start without a mockup". Cards without a screen, and cards you did not choose, work as before. You can also ask at any time, for example "make a mockup first for this task" or "compare the mockups before and after". Screens and design values that last go into a UI spec (`SCR-NNN`).
 
 **What is recorded**
 
@@ -343,7 +343,7 @@ claude plugin update docket@ludiclab
 | `/docket:feedback` | 피드백 기록과 처리 |
 | `/docket:status` | 현황과 다음 할 일 |
 | `/docket:find` | 지난 결정과 이유 찾기 |
-| `/docket:ui` | UI 시안 (요청할 때만) |
+| `/docket:ui` | UI 시안 만들기, 고치기, 확정 |
 | `/docket:board` | Docket 보드 만들기와 업데이트 |
 
 ## 옵션
@@ -392,7 +392,7 @@ claude plugin update docket@ludiclab
 - 진행 방식: `/docket:plan`이 단계의 카드를 확정할 때 묻고, 단계 파일에 `- 진행 방식: …` 한 줄로 적는다. 줄이 없으면 `카드마다`다
   - `카드마다`: 카드 하나를 끝낼 때마다 멈추고 리뷰 지적과 커밋을 묻는다
   - `단계 이어서`: 묻지 않고 그 단계의 카드를 이어서 진행한다. 카드마다 검증, 리뷰, 커밋, 일지는 그대로 하고, 확인해서 맞는 지적은 바로 고친다. 이 방식을 고르면 그 단계의 로컬 커밋을 승인한 것이 되며, 푸시는 하지 않는다
-  - `단계 이어서`라도 되돌릴 수 없는 일을 하기 전, 확정된 문서를 바꿔야 할 때, 같은 검증이 계속 실패할 때, `정할 것`이 남았을 때, 사람이 확인해야 할 때는 멈춘다. `- 멈출 곳: 기기에 올리기 전, T-003 뒤`처럼 멈출 곳을 더 정할 수 있다
+  - `단계 이어서`라도 되돌릴 수 없는 일을 하기 전, 확정된 문서를 바꿔야 할 때, 같은 검증이 계속 실패할 때, `정할 것`이 남았을 때, 시안을 확정받아야 할 때, 사람이 확인해야 할 때는 멈춘다. `- 멈출 곳: 기기에 올리기 전, T-003 뒤`처럼 멈출 곳을 더 정할 수 있다
   - 도중에 바꾸기: `/docket:next 하나만`, `/docket:next 단계 끝까지`, 또는 "카드마다로 바꿔줘"
 - 고칠 문서는 `STATUS.md`의 `고칠 문서`에 한 줄씩 모으고 둘로 나눈다
   - 작업 전에 꼭(`… — 출처, T-014 전에: 틀어지는 것`): 고치지 않으면 그 작업이 틀리게 만들어질 때만 쓴다. 줄이 있는 동안 그 작업은 시작되지 않는다. `/docket:next`가 개정안을 보이고, 승인하면 개정을 따로 커밋한 뒤 이어서 시작한다. 확인해 보니 관계없으면 이유를 적고 나중으로 내린다. 남은 목록이 짧고 간단하면 나중 것까지 함께 고친다. 직접 정하려면 `/docket:next T-014 문서 모두`나 `/docket:next T-014 꼭 고칠 문서만`이라고 한다
@@ -409,7 +409,7 @@ claude plugin update docket@ludiclab
 - 아직 단계에 넣지 않은 기능은 `docs/plan/backlog.md`에 모으고, `/docket:plan`이 단계를 계획할 때 본다. 작업 중 발견한 일은 `/docket:next`가 리뷰 지적과 함께 물어보고, 고른 것만 적는다
 - 결정 `/docket:decide`, 문서 개정 `/docket:revise`, 피드백 `/docket:feedback`, 현황 `/docket:status`, 찾기 `/docket:find`, 단계 정리 `/docket:phase-end`, 구조 점검 `/docket:restructure`
 - 묶음 검증 `/docket:verify` — 빌드·플래시·기기 확인처럼 느린 검증이 오래 걸리는 프로젝트용. 작은 카드는 빠른 검증·리뷰·커밋까지 하고 `검증대기`로 두었다가, 계획 때 정한 묶음(`- 묶음 B1 (T-012, T-013): … — 대기`)이 다 커밋되면 한 번에 빌드해 확인하고 `완료`로 바꾼다. "이번 작업은 바로 빌드까지 해줘", "빌드는 나중에 묶어서"로 카드마다 바꿀 수 있다.
-- UI 시안 `/docket:ui` — 요청할 때만 쓴다. "이번 작업은 시안을 먼저 만들어줘", "이전과 이후 시안 비교해줘"처럼 말하면 단계별 폴더 `docs/ui/phase-N/`에 HTML 시안과 PNG(`docket.sh shot`, Edge·Chrome 헤드리스)를 만들고, 전후 비교 이미지와 UI 스펙(`SCR-NNN`)도 만든다. 다른 단계에 자동으로 끼어들지 않는다.
+- UI 시안 `/docket:ui` — 화면을 만들거나 바꾸는 카드가 있으면 `/docket:plan`이 어떤 카드에 시안을 먼저 만들지 한 번 묻는다. 고른 카드는 `시안: 필요`로 적히고, 시안을 확정하기 전에는 시작되지 않는다. `/docket:ui`(또는 그 카드에 이른 `/docket:next`)가 `docs/ui/phase-N/`에 HTML 시안과 PNG(`docket.sh shot`, Edge·Chrome 헤드리스)를 만들고, 말한 곳을 고치고, 확정한다고 하면 `확정`으로 적는다. `/docket:ui 단계 N`은 단계의 시안을 한 번에 하고, "시안 없이 하자"고 하면 바로 시작한다. 화면이 없는 카드와 고르지 않은 카드는 전과 같다. "이번 작업은 시안을 먼저 만들어줘", "이전과 이후 시안 비교해줘"처럼 언제든 말해도 된다. 오래 가는 화면과 디자인 값은 UI 스펙(`SCR-NNN`)에 모은다.
 
 문서와 출력은 한국어다.
 

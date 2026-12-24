@@ -8,7 +8,7 @@
 - 출력이 없으면 시안 파일 옆에 같은 이름의 .png.
 - 브라우저: 환경 변수 DOCKET_BROWSER, 그다음 Edge·Chrome·Chromium을 찾아 헤드리스로 찍는다.
 종료 코드 0 = 만듦, 1 = 만들지 못함 (브라우저 없음, 결과 없음), 2 = 사용법 오류.
-표준 라이브러리만 쓴다. /docket:ui가 쓴다 (사용자가 시안을 요청했을 때만).
+표준 라이브러리만 쓴다. /docket:ui가 쓴다.
 """
 import html
 import os
