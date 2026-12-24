@@ -123,11 +123,8 @@ class Layout:
         if not isinstance(self.limits, dict):
             self.notes.append("limits: { }로 묶인 객체가 아님")
             self.limits = {}
-        try:
-            self.doc_lines = int(self.limits.get("docLines", 300))
-        except (TypeError, ValueError, OverflowError):
-            self.notes.append("limits.docLines: 숫자가 아님")
-            self.doc_lines = 300
+        self.doc_lines = self._limit("docLines", 300)
+        self.pending_verify = self._limit("pendingVerify", 5)
         self.paths = {}
         for k, d in DEFAULTS.items():
             v = paths.get(k)
@@ -153,6 +150,14 @@ class Layout:
             pattern = default
             self.task_re = self._task_re(pattern)
         self.task_pattern = pattern
+
+    def _limit(self, key, default):
+        """limits의 숫자. 숫자로 읽을 수 없으면 notes에 적고 기본값."""
+        try:
+            return int(self.limits.get(key, default))
+        except (TypeError, ValueError, OverflowError):
+            self.notes.append(f"limits.{key}: 숫자가 아님")
+            return default
 
     @staticmethod
     def _task_re(pattern):

@@ -298,8 +298,8 @@ def main(argv):
     changed, notes = [f"{card_rel}: 상태 {word}"] + ([f"{card_rel}: {spent}"] if spent else []) + [f"{phase}: 목록 줄 — {state}"], []
     new_batches(files, lay, phase, tid, state, changed, notes)
     waiting = pending(files, lay, phases)
-    limit = lay.limits.get("pendingVerify", 5)
-    if state == "검증대기" and isinstance(limit, int) and len(waiting) >= limit:
+    limit = lay.pending_verify
+    if state == "검증대기" and len(waiting) >= limit:
         notes.append(f"검증대기 카드가 {len(waiting)}개 (기준 {limit}) → 다음 작업 전에 /docket:verify")
     new_status(files, lay, phases, phase, tid, state, reason, waiting, changed, notes)
     files.save()

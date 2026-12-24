@@ -272,6 +272,20 @@ class Batches(Base):
         self.assertIn("검증대기 카드가 3개 (기준 2)", out)
         self.assertIn("작업 끝 → /docket:verify (검증대기 3개) 뒤 /docket:phase-end", self.read("docs/STATUS.md"))
 
+    def test_limit_values(self):
+        """숫자로 읽을 수 없으면 알리고 5로, 글자로 적은 숫자는 그 숫자로 읽는다."""
+        write(self.proj, {f"docs/plan/phase-1/T-00{n}.md": card(f"T-00{n}", "쌓임", "검증대기") for n in (1, 2, 3)})
+        write(self.proj, {"docs/plan/phase-1.md": self.read("docs/plan/phase-1.md") + "- [T-005](phase-1/T-005.md) 더 — 대기\n"})
+        for value, limit in (("많이", 5), (None, 5), ("4", 4), (4, 4), (4.5, 4), (0, 0)):
+            with self.subTest(value):
+                write(self.proj, {"docs/.docket.json": json.dumps({"docket": "1", "limits": {"pendingVerify": value}}),
+                                  "docs/plan/phase-1/T-004.md": card("T-004", "저장"), "docs/plan/phase-1/T-005.md": card("T-005", "더")})
+                code, out, err = self.card_cmd("T-004", "검증대기")
+                self.assertEqual(code, 0, err)
+                self.assertEqual("검증대기 카드가 4개" in out, limit <= 4)
+                self.assertEqual("limits.pendingVerify: 숫자가 아님" in err, limit == 5)
+                self.assertIn(f"검증대기 카드가 5개 (기준 {limit})", self.card_cmd("T-005", "검증대기")[1])
+
     def test_precheck_batch_problems(self):
         write(self.proj, {
             "docs/plan/phase-1.md": PHASE_HEAD + "- [T-001](phase-1/T-001.md) 뼈대 — 완료\n"

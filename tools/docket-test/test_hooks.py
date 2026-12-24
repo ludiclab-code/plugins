@@ -70,7 +70,8 @@ class BadMarker(Base):
     STOP = (({"taskPattern": "T-(\\d+"}, "taskPattern"), ({"taskPattern": "(?i)T-\\d+"}, "taskPattern"),
             ({"taskPattern": "(T|P)-\\d+"}, "taskPattern"), ({"paths": ["docs/STATUS.md"]}, "paths"),
             ({"taskPrefix": 7}, "taskPrefix"), ("{ 깨짐", "JSON"))
-    NOTE = {"paths": {"ui": 3, "phases": {}}, "limits": {"docLines": "많이"}}, ("paths.ui", "paths.phases", "limits.docLines")
+    NOTE = {"paths": {"ui": 3, "phases": {}}, "limits": {"docLines": "많이", "pendingVerify": "많이"}}, (
+        "paths.ui", "paths.phases", "limits.docLines", "limits.pendingVerify")
 
     def put(self, value):
         write(self.proj, {"docs/.docket.json": value if isinstance(value, str) else json.dumps(value, ensure_ascii=False)})
