@@ -116,6 +116,8 @@ Exceptions:
 - STATUS: overwritten freely, no revision, no history.
 - `decisions/README.md`: a plain index, no revision.
 - Feedback items (`feedback/FB-NNN-<title>.md`, template `templates/docs/feedback/item.md`): records, no revision. Status `열림` → `처리됨`.
+- Mockup folder README (`ui/phase-N/README.md`, §16): a plain index, no header, no history.
+- Card files (`plan/phase-N/<ID>.md`, §6): no header of their own; their revision is the phase file's.
 
 ## 5. What to read (read layers)
 
@@ -296,7 +298,7 @@ Doc reviewer model: `docket:doc-reviewer` runs on `sonnet` as a trial (agent fro
 - Mockups are grouped per phase, not per task: `docs/ui/phase-N/` (`paths.ui`), one self-contained HTML file per screen (the source, readable in git diffs) and its PNG made with `docket.sh shot`. The folder's `README.md` lists screens, files, related tasks and dates (an index: no revision, no history). The folder stays there when the phase is closed: the UI spec and later cards link to it.
 - Mockup lines of a card (optional field, one line per screen, all lines count). The state is the word after `—`:
   - `- 시안: 필요`: the card needs a mockup and has none yet. It goes away when every screen of the card has its own line.
-  - `- 시안: [home](../../ui/phase-1/home.png) — 초안`: made, not approved. The link names the PNG, or the HTML file when no PNG could be made.
+  - `- 시안: [home](../../ui/phase-1/home.png) — 초안`: made, not approved. The link names the PNG, or the HTML file when no PNG could be made. A `%` that belongs to a file name is written `%25` in the link.
   - `- 시안: [home](../../ui/phase-1/home.png) — 확정 (YYYY-MM-DD)`: approved by the user on that day.
   - No line, or `없음`: the card has no mockup and nothing about it changes. An older line with a link and no state is a reference and locks nothing.
 - While a line says `필요` or `초안`, `docket.sh card <ID> 진행` refuses with exit code 3 and changes nothing, also for a `막힘` card and for one that is already `진행`. The message names the mockup, so it cannot be mistaken for a must line of `고칠 문서` (§9), which is reported first when both hold. The board shows the reason in place of its start buttons.
@@ -306,6 +308,7 @@ Doc reviewer model: `docket:doc-reviewer` runs on `sonnet` as a trial (agent fro
 - `next` opens the mockup image of a card that has a `시안` line before implementing. When a mockup is revised, whatever the user did not mark or name stays as it was.
 - Comparing with the approved mockup: a card with a `확정` mockup is `완료` only after the built screen was compared with it, screen by screen.
   - Files, in the folder of the mockup itself: the built screen `<screen>-built-<ID>.png`, taken at the mockup's size, and the comparison `<screen>-compare-<ID>.png` with the mockup on the left (`docket.sh shot compare`). `<screen>` is the mockup's file name without its extension. The board finds the comparison by this name. These images and the folder's README go into the task's commit and need not be listed in `바뀔 파일`.
+  - The built screen counts only when it was laid out at the mockup's size. When `docket.sh shot` warns that the address refuses to be framed, the picture is laid out smaller or cut off on the right: do not compare with it and do not change code because of it. Turn the header off on the development server and capture again, or ask the user for a screenshot.
   - A screen Claude cannot capture (a device, a native window): ask the user for a photo or a screenshot file. When only the slow check shows the screen, the comparison is part of that check: `next` adds `시안 비교 (conventions §16)` to the card's `느린 검증`, which `verify` runs.
   - A difference is anything visible that the mockup does not have or has otherwise. Sample data and the way a browser draws edges and fonts are not differences.
   - Changing the code to match the mockup needs no question. Changing the mockup, or leaving a difference as it is, is the user's choice, in both paces: list those differences in one question. A changed mockup goes to `초안` and is approved again before the card is finished, and the screen is compared again.

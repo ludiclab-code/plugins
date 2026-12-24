@@ -18,6 +18,7 @@ Docket is a Claude Code plugin. Say "I want to start a new project" and it inter
 | [Claude Code](https://code.claude.com/docs/en/setup) | All skills, and handing work to Claude from the board | The board can only show documents and cards |
 | Git | Commits, and showing cards that still need a commit. On Windows, hooks run with the `sh` in Git for Windows | No commits, and on Windows no hooks |
 | Python 3 | Hooks, document checks and changing card states (standard library only) | Hooks are skipped silently, and skills do the scripts' work themselves |
+| Edge, Chrome or Chromium | Mockup images and comparing the built screen with its mockup | Mockups stay HTML files, and a card with an approved mockup is finished without the comparison only if you accept that |
 | Claude desktop app | Creating and installing Docket Board | Use Docket in Claude Code without the board |
 
 ## Install
@@ -109,7 +110,7 @@ The skills also run these scripts. The arguments are Korean words.
 
 - **Change a card's state:** `sh scripts/docket.sh card <task ID> <대기|진행|검증대기|완료|막힘> [reason]` (waiting, in progress, awaiting verification, done, blocked). It updates the card file, its line in the phase file, the batch line and STATUS together. Used by `/docket:next`.
 - **Mark a special job:** `sh scripts/docket.sh job <문서개정|구조점검|묶음검증> <시작 [target]|끝>` (document revision, structure review, batch verification; start, end). It writes and removes the job on the `진행 중` (in progress) line of STATUS, for example `문서 개정 (T-014 전)`. These jobs are not task cards, so they have no card file or number; one log entry remains when they end.
-- **Mockup images:** `sh scripts/docket.sh shot <mockup.html> [out.png] [--size WxH]`, and for two images side by side (mockup and built screen, or before and after), `sh scripts/docket.sh shot compare <before.png> <after.png> <out.png>`. It uses headless Edge, Chrome or Chromium (set `DOCKET_BROWSER` to choose). Used by `/docket:ui`.
+- **Mockup images:** `sh scripts/docket.sh shot <mockup.html> [out.png] [--size WxH]`, and for two images side by side (mockup and built screen, or before and after), `sh scripts/docket.sh shot compare <before.png> <after.png> <out.png>`. It uses headless Edge, Chrome or Chromium (set `DOCKET_BROWSER` to choose). When it warns that an address refuses to be framed, the picture may be cut off: turn that header off on the development server, or use your own screenshot. Used by `/docket:ui`.
 - **Check documents:** `sh scripts/docket.sh precheck [repository]`. It checks headers, placeholders, broken links, length, duplicate or undefined IDs, the phase list and the task cards. Skills run it before a document review.
 - **Move phase files:** `sh scripts/docket.sh relocate [repository] [--apply]`. It moves phase files and cards to `docs/plan/` and `docs/archive/plan/` and fixes links and `.docket.json`. Without `--apply` it only shows what it would do, and it never commits. Used by `/docket:adopt`.
 
@@ -289,6 +290,7 @@ The exact terms are in [LICENSE](LICENSE).
 | [Claude Code](https://code.claude.com/docs/en/setup) | 모든 스킬, 보드에서 일 시키기 | 보드로 문서와 카드를 보는 것만 된다 |
 | Git | 커밋, 커밋이 남은 카드 표시. Windows에서는 Git for Windows의 `sh`로 훅을 돌린다 | 커밋을 할 수 없고, Windows에서는 훅도 동작하지 않는다 |
 | Python 3 | 훅과 문서 점검, 카드 상태 바꾸기 (표준 라이브러리만 쓴다) | 훅은 조용히 건너뛰고, 스킬은 스크립트가 하던 일을 직접 한다 |
+| Edge, Chrome, Chromium 중 하나 | 시안 이미지 만들기, 구현 화면을 시안과 비교하기 | 시안은 HTML로만 남고, 시안을 확정한 카드는 비교 없이 끝내도 된다고 해야 완료된다 |
 | Claude 데스크톱 앱 | Docket 보드를 만들고 설치할 때 | 보드 없이 Claude Code에서 쓴다 |
 
 ## 설치
@@ -380,7 +382,7 @@ claude plugin update docket@ludiclab
 
 특수 작업 적기: `sh scripts/docket.sh job <문서개정|구조점검|묶음검증> <시작 [대상]|끝>` — 문서 개정, 구조 점검, 묶음 검증이 진행 중임을 STATUS의 `진행 중` 줄에 적고 지운다(`문서 개정 (T-014 전)`). 작업 카드가 아니므로 카드 파일과 번호가 없고, 끝나면 일지에 기록 하나가 남는다. 각 스킬이 쓴다.
 
-시안 이미지: `sh scripts/docket.sh shot <시안.html> [출력.png] [--size WxH]`, 두 이미지 비교(시안과 구현, 또는 전과 후) `sh scripts/docket.sh shot compare <이전.png> <이후.png> <출력.png>` — Edge·Chrome·Chromium 헤드리스로 찍는다 (`DOCKET_BROWSER`로 지정 가능). `/docket:ui`가 쓴다.
+시안 이미지: `sh scripts/docket.sh shot <시안.html> [출력.png] [--size WxH]`, 두 이미지 비교(시안과 구현, 또는 전과 후) `sh scripts/docket.sh shot compare <이전.png> <이후.png> <출력.png>` — Edge·Chrome·Chromium 헤드리스로 찍는다 (`DOCKET_BROWSER`로 지정 가능). 주소가 틀 안에 넣는 것을 거부한다고 경고하면 그림이 잘렸을 수 있으니, 개발 서버에서 그 헤더를 끄거나 직접 찍은 스크린샷을 쓴다. `/docket:ui`가 쓴다.
 
 문서 사전 점검: `sh scripts/docket.sh precheck [저장소]` — 머리말, 자리표시, 깨진 링크, 줄 수, 중복·정의 없는 ID, 단계 목록, 작업 카드(카드 파일 필드, 단계 파일 목록과 카드 파일의 짝·상태). 문서 리뷰 전에 스킬이 돌린다.
 
