@@ -1,6 +1,6 @@
 # 구조 부채
 
-- 리비전: 1.3   - 상태: 확정   - 최근 개정: 2026-12-24
+- 리비전: 1.4   - 상태: 확정   - 최근 개정: 2026-12-24
 - 근거: [architecture.md](../spec/architecture.md), [일지](../docket/log/2026-12.md)의 `구조 점검 — 2026-12-24`(1차, 2차)
 - 표기: [가정] 아직 확인 안 됨(확인 방법 적음), [미정] 아직 안 정함
 
@@ -8,14 +8,14 @@
 
 | 지적 | 문제 | 위치 | 영향 | 갚을 시점 | 보류 이유 |
 | --- | --- | --- | --- | --- | --- |
-| R-5 (2026-12-24 점검) | `.docket.json`의 특별한 값(`records`의 `*`, `pendingVerify` 0, 쓸 수 없는 `taskPattern`, 번호 묶음이 있는 `taskPattern` 등)을 스크립트와 보드가 다르게 해석함. BOM이 있는 파일도 다를 수 있음 [가정] (앱에서 BOM이 있는 파일을 열어 보면 확인됨) | `docket_paths.py`의 `Layout`, `plugins/docket/board/index.html`의 `layout` | 같은 저장소에서 보드와 스크립트의 카드 수나 권하는 때가 달라질 수 있음 | 단계 3 계획 때 | 기본 설정에서는 드러나지 않고, 읽는 코드를 모은 뒤(T-025) 맞추는 편이 쉬움 |
-| R-9 (2026-12-24 점검) | Claude Code 대화 기록을 찾는 방법이 다름. 스크립트만 `CLAUDE_CONFIG_DIR`을 따르고, 맥의 한글 폴더 이름은 보드만 다룸 | `docket_time.py`의 `_transcripts`, `plugins/docket/board/index.html`의 `logNames` | 설정 폴더를 바꾼 PC의 보드에 답과 진행 표시가 나오지 않음. 맥에서 걸린 시간이 틀릴 수 있음 | 단계 3 계획 때 | 기본 설정의 Windows에서는 드러나지 않음 |
-| R-13 (2026-12-24 점검) | 보드 스크립트 약 1,000줄에 여러 역할과 되풀이되는 코드가 섞임 | `plugins/docket/board/index.html`의 스크립트 전체 | 형식을 바꿀 때 고칠 곳을 놓치기 쉬움 | 보드 기능을 바꾸는 다음 단계의 첫 작업 | 크기가 크고 보드 시험이 적어 동작을 고정하는 시험부터 필요함 |
-| R-16 (2026-12-24 점검) | 스킬이 `conventions.md`의 규칙(언어, 시작 확인, ID 번호, 리뷰 호출, 묶음 계획)을 되풀이함. 확정 문서를 고칠 때의 규칙(ADR의 커밋, 문답 기록, 문서 상태)도 `prd`, `tech-stack`, `spec`에 세 번 적혀 있어 `revise`로 옮기는 것이 맞음 | `plugins/docket/skills/*/SKILL.md`, 특히 `plan/SKILL.md`의 묶음 계획 | 규칙을 바꿀 때 여러 곳을 고쳐야 함 | 단계 3 계획 때 | 언어 규칙은 일부러 되풀이한 것이고, 줄이면 스킬을 모두 다시 시험해야 함 |
-| R-18 (2026-12-24 점검) | `card`가 파일의 줄 끝(CRLF)을 LF로 바꾸고, 저장소를 지정하는 인자가 명령마다 다름 | 줄 끝은 `docket_card.py`의 `Files`, 인자는 `docket_card.py`·`docket_job.py`·`docket_precheck.py`·`docket_relocate.py`의 `main` | Windows의 CRLF 문서에서 파일 전체가 바뀐 것으로 보임 | 단계 3 계획 때 | 글의 내용은 그대로임. `card`가 읽고 쓰는 곳은 `Files` 하나라 그곳에서 고치면 됨 |
-| R-7 (2026-12-24 2차 점검) | 저장소를 여는 절차(표시 파일 확인, 값 검사, `Layout` 만들기)가 네 명령에 되풀이되고 `.docket.json`을 두 번 읽음 | `docket_card.py`, `docket_job.py`, `docket_precheck.py`, `docket_relocate.py`의 `main`, `docket_hooks.py`의 `session_start` | 새 명령을 만들 때 검사를 빠뜨리기 쉬움 | 단계 3 계획 때 | 저장소를 지정하는 인자가 다른 R-18과 같은 자리라 함께 고치는 편이 나음 |
-| R-9 (2026-12-24 2차 점검) | 링크 검사가 두 벌이고, 플러그인 README가 `docs/`로 거는 링크는 둘 다 보지 않음 | `tools/docket-test/check_links.py`, `docket_precheck.py`의 `links` | 문서를 옮겨도 플러그인 README의 깨진 링크를 놓침 | 단계 3 계획 때 | 두 결과가 어긋난 사례가 없고, T-026에서 코드 블록 기준이 정해진 뒤 맞추는 편이 나음 |
-| T-029 R-2 (2026-12-24 코드 리뷰) | 어긋난 문서의 네 경우를 보드와 스크립트가 다르게 읽음: 두 단계에 같은 ID가 있음, 합쳐진 ID의 목록 줄이 남음, 체크박스와 카드 파일이 함께 있음, 빈 값과 들여 쓴 줄 사이에 빈 줄이 있음 | `plugins/docket/board/index.html`의 `readPhase`·`waits`·`one`, `docket_card.py`의 `open_tasks` | 그런 문서에서 보드와 `card`의 다음 작업이 다를 수 있음 | 단계 3 계획 때 R-5와 함께 | 문서가 어긋났을 때만 생기는 드문 경우임 |
+| R-5 (2026-12-24 점검) | `.docket.json`의 특별한 값(`records`의 `*`, `pendingVerify` 0, 쓸 수 없는 `taskPattern`, 번호 묶음이 있는 `taskPattern` 등)을 스크립트와 보드가 다르게 해석함. BOM이 있는 파일도 다를 수 있음 [가정] (앱에서 BOM이 있는 파일을 열어 보면 확인됨) | `docket_paths.py`의 `Layout`, `plugins/docket/board/index.html`의 `layout` | 같은 저장소에서 보드와 스크립트의 카드 수나 권하는 때가 달라질 수 있음 | 다음 구조 점검 때 | 기본 설정에서는 드러나지 않고, 읽는 코드를 모은 뒤(T-025) 맞추는 편이 쉬움 |
+| R-9 (2026-12-24 점검) | Claude Code 대화 기록을 찾는 방법이 다름. 스크립트만 `CLAUDE_CONFIG_DIR`을 따르고, 맥의 한글 폴더 이름은 보드만 다룸 | `docket_time.py`의 `_transcripts`, `plugins/docket/board/index.html`의 `logNames` | 설정 폴더를 바꾼 PC의 보드에 답과 진행 표시가 나오지 않음. 맥에서 걸린 시간이 틀릴 수 있음 | 다음 구조 점검 때 | 기본 설정의 Windows에서는 드러나지 않음 |
+| R-13 (2026-12-24 점검) | 보드 스크립트 약 1,000줄에 여러 역할과 되풀이되는 코드가 섞임 | `plugins/docket/board/index.html`의 스크립트 전체 | 형식을 바꿀 때 고칠 곳을 놓치기 쉬움 | 보드의 화면이나 읽기를 크게 바꾸기 전 (T-036은 특수 작업 한 종류만 더해 해당하지 않음) | 크기가 크고 보드 시험이 적어 동작을 고정하는 시험부터 필요함 |
+| R-16 (2026-12-24 점검) | 스킬이 `conventions.md`의 규칙(언어, 시작 확인, ID 번호, 리뷰 호출, 묶음 계획)을 되풀이함. 확정 문서를 고칠 때의 규칙(ADR의 커밋, 문답 기록, 문서 상태)도 `prd`, `tech-stack`, `spec`에 세 번 적혀 있어 `revise`로 옮기는 것이 맞음 | `plugins/docket/skills/*/SKILL.md`, 특히 `plan/SKILL.md`의 묶음 계획 | 규칙을 바꿀 때 여러 곳을 고쳐야 함 | 다음 구조 점검 때 | 언어 규칙은 일부러 되풀이한 것이고, 줄이면 스킬을 모두 다시 시험해야 함 |
+| R-18 (2026-12-24 점검) | `card`가 파일의 줄 끝(CRLF)을 LF로 바꾸고, 저장소를 지정하는 인자가 명령마다 다름 | 줄 끝은 `docket_card.py`의 `Files`, 인자는 `docket_card.py`·`docket_job.py`·`docket_precheck.py`·`docket_relocate.py`의 `main` | Windows의 CRLF 문서에서 파일 전체가 바뀐 것으로 보임 | 줄 끝은 → T-035, 인자는 다음 구조 점검 때 | 글의 내용은 그대로임. `card`가 읽고 쓰는 곳은 `Files` 하나라 그곳에서 고치면 됨 |
+| R-7 (2026-12-24 2차 점검) | 저장소를 여는 절차(표시 파일 확인, 값 검사, `Layout` 만들기)가 네 명령에 되풀이되고 `.docket.json`을 두 번 읽음 | `docket_card.py`, `docket_job.py`, `docket_precheck.py`, `docket_relocate.py`의 `main`, `docket_hooks.py`의 `session_start` | 새 명령을 만들 때 검사를 빠뜨리기 쉬움 | 다음 구조 점검 때 | 저장소를 지정하는 인자가 다른 R-18과 같은 자리라 함께 고치는 편이 나음 |
+| R-9 (2026-12-24 2차 점검) | 링크 검사가 두 벌이고, 플러그인 README가 `docs/`로 거는 링크는 둘 다 보지 않음 | `tools/docket-test/check_links.py`, `docket_precheck.py`의 `links` | 문서를 옮겨도 플러그인 README의 깨진 링크를 놓침 | 다음 구조 점검 때 | 두 결과가 어긋난 사례가 없고, T-026에서 코드 블록 기준이 정해진 뒤 맞추는 편이 나음 |
+| T-029 R-2 (2026-12-24 코드 리뷰) | 어긋난 문서의 네 경우를 보드와 스크립트가 다르게 읽음: 두 단계에 같은 ID가 있음, 합쳐진 ID의 목록 줄이 남음, 체크박스와 카드 파일이 함께 있음, 빈 값과 들여 쓴 줄 사이에 빈 줄이 있음 | `plugins/docket/board/index.html`의 `readPhase`·`waits`·`one`, `docket_card.py`의 `open_tasks` | 그런 문서에서 보드와 `card`의 다음 작업이 다를 수 있음 | 다음 구조 점검 때 R-5와 함께 | 문서가 어긋났을 때만 생기는 드문 경우임 |
 
 ## 변경 이력 (최근 5줄)
 
@@ -25,3 +25,4 @@
 | 1.1 | 2026-12-24 | R-5에서 깨진 JSON을 빼고(이제 스크립트와 보드가 모두 알림) 쓸 수 없는 `taskPattern`을 더함, 위치를 고침 | T-017 |
 | 1.2 | 2026-12-24 | 2차 점검의 R-7, R-9 추가, 1차 R-5와 R-16의 설명 보완 | 구조 점검 2026-12-24 2차 |
 | 1.3 | 2026-12-24 | T-029 R-2 추가, 위치를 줄 번호 대신 함수 이름으로 고침 | 단계 2 정리 |
+| 1.4 | 2026-12-24 | 갚을 시점을 다시 정함, R-18의 줄 끝을 T-035로 넘김 | 계획 — 단계 3 |
