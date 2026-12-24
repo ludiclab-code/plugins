@@ -3,12 +3,15 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DOCKET_SH = os.path.normpath(os.path.join(HERE, "..", "..", "plugins", "docket", "scripts", "docket.sh"))
 SH = os.environ.get("DOCKET_TEST_SH") or shutil.which("sh")  # 예: DOCKET_TEST_SH=dash
+sys.path.insert(0, os.path.dirname(DOCKET_SH))
+import docket_format  # noqa: E402  읽는 함수를 바로 확인할 때
 
 
 def run(args, data=None, env=None, cwd=None):
@@ -76,6 +79,29 @@ def write(root, files):
 def card(tid, name, state="대기"):
     return f"# {tid} {name}\n\n- 상태: {state}\n- 목표: a\n- 완료 기준: b\n- 바뀔 파일: c\n"
 
+
+# 카드의 시안 줄 (conventions §16): (이름, 줄, 시작을 막는지). card와 보드가 같은 답을 내야 한다
+MOCKUPS = [
+    ("줄 없음", "", False),
+    ("없음", "- 시안: 없음\n", False),
+    ("필요", "- 시안: 필요\n", True),
+    ("이유를 붙인 필요", "- 시안: 필요 (홈, 설정)\n", True),
+    ("필요 없음", "- 시안: 필요 없음\n", False),
+    ("초안", "- 시안: [home](../../ui/phase-1/home.png) — 초안\n", True),
+    ("확정", "- 시안: [home](../../ui/phase-1/home.png) — 확정 (2026-12-24)\n", False),
+    ("첫 줄 확정, 둘째 줄 초안", "- 시안: [home](a.png) — 확정 (2026-12-24)\n- 시안: [set](b.png) — 초안\n", True),
+    ("화면을 만든 뒤 남은 필요", "- 시안: [home](a.png) — 확정 (2026-12-24)\n- 시안: 필요\n", True),
+    ("둘 다 확정", "- 시안: [home](a.png) — 확정 (2026-12-24)\n- 시안: [set](b.html) — 확정 (2026-12-24)\n", False),
+    ("값 아래에 들여 쓴 줄", "- 시안:\n  - [home](a.png) — 초안\n  - [set](b.png) — 확정 (2026-12-24)\n", True),
+    ("옛 형식", "- 시안: [home](a.png)\n", False),
+    ("옛 형식에 붙인 말", "- 시안: [home — 초안](a.png) (참고)\n", False),
+    ("한 줄에 링크 둘", "- 시안: [home](a.png) — 초안, [set](b.png) — 확정 (2026-12-24)\n", True),
+    ("하이픈", "- 시안: [home](a.png) - 초안\n", True),
+    ("상태 뒤의 설명", "- 시안: [home](a.png) — 초안 — 버튼 위치 확인 중\n", True),
+    ("알 수 없는 말", "- 시안: [home](a.png) — 홈 화면\n", False),
+    ("빈 자리표시", "- 시안: {{필요. [home](a.png) — 초안}}\n", False),
+    ("코드 블록 안", "\n```\n- 시안: 필요\n```\n", False),
+]
 
 PHASE_HEAD = "# 단계 1\n\n- 리비전: 1.0   - 상태: 확정\n\n## 작업\n\n"
 

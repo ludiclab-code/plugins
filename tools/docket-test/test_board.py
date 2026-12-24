@@ -6,7 +6,7 @@ import shutil
 import subprocess
 import unittest
 
-from base import HERE
+from base import HERE, MOCKUPS, docket_format
 
 
 def board_page():
@@ -183,6 +183,42 @@ class BoardReads(unittest.TestCase):
         for fix, want in (("## 고칠 문서\n\n" + must, 1), ("## 고칠 문서\n\n```\n" + must + "```\n", 0), ("```\n## 고칠 문서\n```\n" + must, 0)):
             with self.subTest(fix):
                 self.assertEqual(self.read(self.line("T-001"), {"T-001": "- 상태: 대기"}, fix)["locks"], {"T-001": want})
+
+
+@unittest.skipUnless(shutil.which("node"), "node가 없음")
+class BoardMockups(unittest.TestCase):
+    """확정되지 않은 시안이 있으면 시작 버튼 대신 시안 버튼과 이유를 보인다. 막는 기준은 card 명령과 같다."""
+
+    def test_same_reading(self):
+        """화면, 링크, 상태를 docket_format.py와 똑같이 읽는다."""
+        texts = ["# T-001 이름\n\n- 상태: 대기\n" + lines for _, lines, _ in MOCKUPS]
+        code = cut("function coded(", "function fields(") + cut("function mockups(", "function layout(")
+        code += "console.log(JSON.stringify(%s.map(t => mockups(t).map(m => [m.name, m.file, m.state]))));"
+        want = [[list(m) for m in docket_format.mockups(t)] for t in texts]
+        self.assertEqual(run_node(code % json.dumps(texts)), want)
+        self.assertEqual(run_node(code % json.dumps([t.replace("\n", "\r\n") for t in texts])), want)
+
+    def test_same_as_card(self):
+        code = "let P;\n" + cut("const STATES =", ", SC =") + ";\n" + cut("const slash =", "\n") + cut("const word =", "function fields(") + cut("function mockups(", "function layout(")
+        code += cut("const undrawn =", "\n") + cut("function orders(c)", "/* ---------- 카드 자세히")
+        code += """const locks = c => c.must || [], waits = () => [], redo = () => ({l: P.must}), all = () => [], PACE = {};
+            const see = ([state, text, must]) => { P = {must}; const c = {id: "T-001", state, must, mocks: mockups(text), phase: {cards: [], batches: []}}, o = orders(c);
+              return [o.list.map(x => x[1]), o.why || ""]; };
+            console.log(JSON.stringify(%s.map(see)));"""
+        card = "# T-001 이름\n\n- 상태: 대기\n"
+        cases = [(st, card + lines, []) for st in ("대기", "진행", "막힘") for _, lines, _ in MOCKUPS]
+        got = run_node(code % json.dumps(cases))
+        want = [locked for _ in range(3) for _, _, locked in MOCKUPS]
+        for (st, text, _), locked, (cmds, why) in zip(cases, want, got):
+            with self.subTest(st + text[-60:]):
+                self.assertEqual("/docket:next T-001" not in cmds, locked)
+                self.assertEqual("/docket:ui T-001" in cmds, locked)
+                self.assertEqual("시안을 확정해야" in why, locked)
+        (cmds, why), = run_node(code % json.dumps([("대기", card + "- 시안: 필요\n", ["a.md: x"])]))
+        self.assertIn("/docket:next T-001", cmds, "고칠 문서가 있으면 문서부터")
+        self.assertIn("커밋한 뒤 시안을 확정하고", why)
+        (cmds, _), = run_node(code % json.dumps([("완료", card + "- 시안: 필요\n", [])]))
+        self.assertEqual(cmds, [])
 
 
 class BoardSteps(unittest.TestCase):

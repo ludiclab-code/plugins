@@ -1,13 +1,15 @@
-"""Docket 문서 형식 읽기: 작업·묶음 상태값, 카드 필드, 목록 줄, 묶음 줄, 옛 형식의 작업, 코드 거르기, STATUS의 고칠 문서와 진행 중 값.
+"""Docket 문서 형식 읽기: 작업·묶음·시안 상태값, 카드 필드, 시안 줄, 목록 줄, 묶음 줄, 옛 형식의 작업, 코드 거르기, STATUS의 고칠 문서와 진행 중 값.
 
 docket_card.py, docket_precheck.py, docket_job.py, docket_time.py, docket_relocate.py가 함께 쓴다 (ADR-0001). 글을 받아
-값을 돌려주며, 파일을 읽거나 쓰지 않는다. lay는 docket_paths.py의 Layout이다. 형식은 conventions §6과 §9에 있다. 표준 라이브러리만 쓴다.
+값을 돌려주며, 파일을 읽거나 쓰지 않는다. lay는 docket_paths.py의 Layout이다. 형식은 conventions §6, §9, §16에 있다. 표준 라이브러리만 쓴다.
 """
 import re
 
 CARD_STATES = ("대기", "진행", "검증대기", "완료", "막힘")
 DONE_STATES = ("완료", "검증대기")  # 뒤 작업을 시작해도 되는 상태
 BATCH_STATES = ("대기", "완료")
+MOCKUP_STATES = ("필요", "초안", "확정")
+OPEN_MOCKUPS = ("필요", "초안")  # 카드를 시작할 수 없는 시안 상태
 
 JOBS = ("문서 개정", "구조 점검", "묶음 검증")
 JOB_RE = re.compile(r"^(" + "|".join(JOBS) + r")(?:\s*\(([^)]*)\))?$")
@@ -103,6 +105,38 @@ def is_done(value):
 def merged_ids(lay, text):
     """합쳐서 없어진 카드: 남은 카드의 `- 합친 작업: T-013, T-014`."""
     return lay.task_re.findall(card_field(text, "합친 작업") or "")
+
+
+def mockups(text):
+    """카드의 `- 시안:` 줄 모두 (conventions §16): [(화면, 링크, 상태)]. 값 아래에 들여 쓴 줄은 줄마다 하나로 읽는다.
+
+    `필요`는 화면과 링크가 빈 글이다. 한 줄에 링크가 여럿이면 링크마다 다음 링크 앞까지에서 상태를 읽는다. 상태를 적지 않은 옛 줄은 상태가 빈 글이고, 알 수 없는 말은 그대로 돌려준다.
+    보드의 mockups와 같은 기준이다."""
+    out, more = [], False
+    for _, line in plain_lines(text):
+        m = re.match(r"^- 시안:(.*)$", line)
+        if m:
+            value = m.group(1).strip()
+            more = not value
+        elif more and line.strip() and line[0] in " \t":
+            value = re.sub(r"^-\s+", "", line.strip())
+        else:
+            more = False
+            continue
+        if not value or value.startswith("{{") or re.match(r"없음(?![가-힣])", value):
+            continue
+        links = list(re.finditer(r"\[([^\]]*)\]\(([^)\s]+)\)", value))
+        for link, end in zip(links, [x.start() for x in links[1:]] + [len(value)]):
+            words = re.findall(r"(?:[—–]|\s-\s)\s*([^\s,(—–]+)", value[link.end():end])
+            out.append((link.group(1), link.group(2), next((w for w in words if w in MOCKUP_STATES), words[0] if words else "")))
+        if not links:
+            out.append(("", "", "필요" if re.match(r"필요(?![가-힣]|\s*없)", value) else value))
+    return out
+
+
+def open_mockups(text):
+    """확정되지 않아 카드를 시작할 수 없게 하는 시안."""
+    return [m for m in mockups(text) if m[2] in OPEN_MOCKUPS]
 
 
 # 단계 파일

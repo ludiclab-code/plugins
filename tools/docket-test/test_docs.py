@@ -310,6 +310,25 @@ class PrecheckReading(CardBase):
         code, out = self.check(T_002=card("T-002", "할 일 — 추가") + "- 앞 작업 메모: a\n- 앞 작업 메모: b\n\n```\n- 상태: 완료\n```\n")
         self.assertEqual(code, 0, out)
 
+    def test_mockup_states(self):
+        """알 수 없는 시안 상태와 끝난 카드에 남은 필요, 초안을 알린다. 시안 줄은 여러 번 적어도 된다."""
+        home, shop = "- 시안: [home](../../STATUS.md) — ", "- 시안: [shop](../../STATUS.md) — "
+        code, out = self.check(T_002=card("T-002", "할 일 — 추가") + home + "초안\n" + shop + "확정 (2026-12-24)\n")
+        self.assertEqual(code, 0, out)
+        _, out = self.check(T_002=card("T-002", "할 일 — 추가") + home + "확정 (2026-12-24)\n" + shop + "검토중\n")
+        self.assertIn("시안 상태 '검토중'", out)
+        _, out = self.check(T_002=card("T-002", "할 일 — 추가") + "- 시안: 나중에\n")
+        self.assertIn("시안 상태 '나중에'", out)
+        for lines, want in ((home + "초안\n", "완료인데 시안 home '초안'이 남음"), ("- 시안: 필요\n", "완료인데 시안 '필요'이 남음")):
+            _, out = self.check(T_001=card("T-001", "뼈대", "완료") + lines)
+            self.assertIn(want, out)
+        write(self.proj, {"docs/plan/phase-1/T-002.md": card("T-002", "할 일 — 추가")})
+        for tail in ("확정 (2026-12-24)\n", "홈 화면\n"):  # 완료 카드의 옛 줄은 기록이다
+            code, out = self.check(T_001=card("T-001", "뼈대", "완료") + home + tail)
+            self.assertEqual(code, 0, out)
+        _, out = self.check(T_001=card("T-001", "뼈대", "검증대기") + home + "초안\n")
+        self.assertIn("검증대기인데 시안 home '초안'이 남음", out)
+
     def test_inline_code(self):
         """줄 안의 코드 표시는 그대로 읽고, 한 줄로 여닫은 ``` 뒤는 본문으로 본다."""
         _, out = self.check("- 묶음 B1 (T-004): `make all` — 대기", "", "```x```", "- [T-009](phase-1/T-009.md) 예시 — 대기")

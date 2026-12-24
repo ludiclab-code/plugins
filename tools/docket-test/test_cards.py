@@ -6,7 +6,7 @@ import shutil
 import unittest
 from datetime import datetime, timedelta
 
-from base import Base, CardBase, PHASE_HEAD, card, roadmap, run, write
+from base import MOCKUPS, Base, CardBase, PHASE_HEAD, card, docket_format, roadmap, run, write
 
 
 class CardCommand(CardBase):
@@ -158,6 +158,41 @@ class CardCommand(CardBase):
         # 막힌 카드를 다시 시작할 때도 막는다
         self.card_cmd("T-003", "막힘", "스펙이", "틀림")
         self.assertEqual(self.card_cmd("T-003", "진행")[0], 3)
+
+    def test_mockup_locks_start(self):
+        """확정되지 않은 시안이 있으면 시작하지 않는다 (conventions §16)."""
+        rels = ("docs/plan/phase-1.md", "docs/plan/phase-1/T-002.md", "docs/STATUS.md")
+        def start(lines):
+            write(self.proj, {rels[1]: card("T-002", "할 일 — 추가") + lines})
+            before = [self.read(r) for r in rels]
+            code, _, err = self.card_cmd("T-002", "진행")
+            if code:
+                self.assertEqual([self.read(r) for r in rels], before)
+            else:
+                self.assertEqual(self.card_cmd("T-002", "대기")[0], 0)
+            return code, err
+        for name, lines, locked in MOCKUPS:  # 줄 모양은 읽는 함수로 모두 보고, 명령은 대표만 돌린다
+            with self.subTest(name):
+                self.assertEqual(bool(docket_format.open_mockups("# T-002 이름\n\n" + lines)), locked)
+                if name not in ("줄 없음", "옛 형식", "필요", "확정", "첫 줄 확정, 둘째 줄 초안"):
+                    continue
+                code, err = start(lines)
+                self.assertEqual(code, 3 if locked else 0, err)
+                if locked:
+                    self.assertIn("시안이 확정되지 않아", err)
+                    self.assertIn("/docket:ui T-002", err)
+        # 이미 진행 중이거나 막힌 카드도 같다
+        for state in ("진행", "막힘(이유)"):
+            write(self.proj, {rels[1]: card("T-002", "할 일 — 추가", state) + "- 시안: 필요\n"})
+            self.assertEqual(self.card_cmd("T-002", "진행")[0], 3, state)
+        # 시작이 아닌 상태는 막지 않는다
+        self.assertEqual(self.card_cmd("T-002", "막힘", "이유")[0], 0)
+        # 고칠 문서도 있으면 문서를 먼저 알린다
+        write(self.proj, {rels[2]: self.read(rels[2]) + "\n## 고칠 문서\n\n- a.md: x — R-1, T-002 전에: y\n"})
+        code, _, err = self.card_cmd("T-002", "진행")
+        self.assertEqual(code, 3)
+        self.assertIn("고칠 문서가 1건", err)
+        self.assertNotIn("시안", err)
 
     def test_errors(self):
         self.assertEqual(self.card_cmd("T-009", "진행")[0], 1)       # 목록에 없음

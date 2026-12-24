@@ -18,15 +18,15 @@ from collections import defaultdict
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from docket_format import (  # noqa: E402
-    BATCH_STATES, CARD_STATES, DONE_STATES, archived_task, batch_item, card_fields, checkbox_task, field_items, heading_task,
-    list_item, plain_lines, state_word, strip_code)
+    BATCH_STATES, CARD_STATES, DONE_STATES, MOCKUP_STATES, OPEN_MOCKUPS, archived_task, batch_item, card_fields, checkbox_task,
+    field_items, heading_task, list_item, mockups, plain_lines, state_word, strip_code)
 from docket_paths import load_marker, Layout, marker_path, report_problems  # noqa: E402
 
 DOC_STATES = {"초안", "검토됨", "확정"}
 ADR_STATES = {"제안", "채택"}
 FB_STATES = {"열림", "처리됨"}
 CARD_FIELDS = ["상태", "종류", "목표", "근거", "선행 작업", "완료 기준", "검증 방법", "바뀔 파일", "읽을 것", "바뀔 것 같은 문서", "크기"]
-ONCE_FIELDS = CARD_FIELDS + ["느린 검증", "합친 작업", "정할 것", "시작", "다시 시작", "끝", "걸린 시간"]  # `앞 작업 메모`, `다시 볼 것`은 여러 줄이어도 됨
+ONCE_FIELDS = CARD_FIELDS + ["느린 검증", "합친 작업", "정할 것", "시작", "다시 시작", "끝", "걸린 시간"]  # `앞 작업 메모`, `다시 볼 것`, `시안`은 여러 줄이어도 됨
 SHORT_CARD_FIELDS = ["상태", "목표", "완료 기준", "바뀔 파일"]
 PHASE_STATES = {"대기", "진행", "보류", "완료"}
 
@@ -209,6 +209,11 @@ class Check:
         choice = fields.get("정할 것", "").strip()
         if st in DONE_STATES and choice and not re.match(r"없음(?![가-힣])", choice):
             probs.append(f"{st}인데 '정할 것'이 남음 (답은 '정한 것'으로 바꿀 것)")
+        for name, _, mock in mockups(text):
+            if mock and mock not in MOCKUP_STATES and st != "완료":  # 완료 카드의 줄은 기록이라 고치지 않는다
+                probs.append(f"시안 상태 '{mock}' ({'/'.join(MOCKUP_STATES)})")
+            elif st in DONE_STATES and mock in OPEN_MOCKUPS:
+                probs.append(f"{st}인데 시안 {name + ' ' if name else ''}'{mock}'이 남음")
         if not short:
             if fields.get("종류") and fields["종류"] not in ("기능", "정리"):
                 probs.append(f"종류 값 '{fields['종류']}'")

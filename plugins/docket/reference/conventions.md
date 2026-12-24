@@ -141,7 +141,7 @@ Do not read layer 3 or 4 documents whole when a search answers the question.
   - Phase file `plan/phase-N.md` (template `templates/docs/plan/phase.md`): header, goal and done criterion, readiness check, the card list, history. The card list under `## 작업` has one line per card, in working order: `- [T-001](phase-1/T-001.md) <이름> — <상태>`.
   - Card file `plan/phase-N/<ID>.md` in the folder named after the phase file: `# <ID> <이름>`, then the field lines. The file name is the ID. A card file has no document header: it belongs to its phase file, whose revision and history row cover any change to a card's content (a change of only the `상태` line bumps nothing, as before).
   - Status lives in both places; the card file is the source. The list line repeats only the state word (`대기` / `진행` / `검증대기` / `완료` / `막힘`, without the reason). Whoever changes a card's state changes the list line in the same edit. Progress (`status`) is counted from the card files. The pre-check reports a state mismatch, a card file missing from the list, a list line without a card file, and a file name that differs from the card's ID.
-  - A field is written once. When it appears twice, the commands read the first line and the pre-check reports it. Only `앞 작업 메모` and `다시 볼 것` may have several lines.
+  - A field is written once. When it appears twice, the commands read the first line and the pre-check reports it. Only `앞 작업 메모`, `다시 볼 것` and `시안` (§16) may have several lines, and every one of them is read.
   - Relative links in a card file are relative to its own folder (`../../spec/auth.md`).
   - Splitting `T-012` into `T-012a` and `T-012b` creates both card files, removes `T-012.md`, and replaces its list line with two.
   - Merging cards keeps the first ID; its card file gets `- 합친 작업: T-013, T-014` and the other card files and list lines are removed (`/docket:plan`).
@@ -287,7 +287,14 @@ Doc reviewer model: `docket:doc-reviewer` runs on `sonnet` as a trial (agent fro
 
 - Mockups are made only when the user explicitly asks (`/docket:ui`, or words such as "이번 작업은 시안을 먼저 만들어줘", "이전과 이후 시안 비교해줘"). No stage requires them, and no other skill starts or suggests them.
 - Mockups are grouped per phase, not per task: `docs/ui/phase-N/` (`paths.ui`), one self-contained HTML file per screen (the source, readable in git diffs) and its PNG made with `docket.sh shot`. The folder's `README.md` lists screens, files, related tasks and dates (an index: no revision, no history).
-- A card that has a mockup gets the line `- 시안: [<screen>](<link to the PNG>)`; it is optional and not a required field.
+- Mockup lines of a card (optional field, one line per screen, all lines count). The state is the word after `—`:
+  - `- 시안: 필요`: the card needs a mockup and has none yet. It goes away when every screen of the card has its own line.
+  - `- 시안: [home](../../ui/phase-1/home.png) — 초안`: made, not approved. The link names the PNG, or the HTML file when no PNG could be made.
+  - `- 시안: [home](../../ui/phase-1/home.png) — 확정 (YYYY-MM-DD)`: approved by the user on that day.
+  - No line, or `없음`: the card has no mockup and nothing about it changes. An older line with a link and no state is a reference and locks nothing.
+- While a line says `필요` or `초안`, `docket.sh card <ID> 진행` refuses with exit code 3 and changes nothing, also for a `막힘` card and for one that is already `진행`. The message names the mockup, so it cannot be mistaken for a must line of `고칠 문서` (§9), which is reported first when both hold. The board shows the reason in place of its start buttons.
+- Cards that link the same mockup file share its state: whoever changes it changes the line in every card that is not `완료`. A `완료` card keeps its line as the record of what it was built from.
+- The pre-check reports an unknown mockup state in a card that is not `완료`, and `필요` or `초안` left in a `완료` or `검증대기` card.
 - When a UI spec (`spec/ui.md`, screen IDs `SCR-NNN`) exists, its screen list and design values are the source of truth and mockups are references; when they disagree, ask which is right (§9). Without a UI spec, mockups are only references.
 - `next` opens the mockup image of a card that has a `시안` line before implementing. When a mockup is revised, whatever the user did not mark or name stays as it was.
 - A before/after comparison image (`docket.sh shot compare`) can serve as verification evidence of a task when the user asked for it.

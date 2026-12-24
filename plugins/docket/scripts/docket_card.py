@@ -14,7 +14,8 @@
   묶음 줄        `- 묶음 B1 (T-012, T-013): <느린 검증> — 대기`: 묶음의 카드가 모두 완료이면 완료,
                  아니면 대기 (conventions §6 묶음 검증).
 진행으로 바꿀 때 STATUS `## 고칠 문서`에 `<ID> 전에`인 줄이 있으면 아무것도 고치지 않고 멈춘다 (conventions §9).
-종료 코드 0 = 고침, 3 = 문서를 먼저 고쳐야 함, 1 = 고칠 수 없음 (카드를 못 찾음, .docket.json의 잘못된 값 등), 2 = Docket 저장소가 아님 또는 사용법 오류.
+카드의 `시안` 줄에 `필요`나 `초안`이 하나라도 있어도 멈춘다 (conventions §16). 이미 진행 중인 카드도 같다.
+종료 코드 0 = 고침, 3 = 먼저 할 일이 있음 (고칠 문서 또는 확정되지 않은 시안), 1 = 고칠 수 없음 (카드를 못 찾음, .docket.json의 잘못된 값 등), 2 = Docket 저장소가 아님 또는 사용법 오류.
 표준 라이브러리만 쓴다.
 """
 import glob
@@ -24,8 +25,8 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from docket_format import (  # noqa: E402
-    CARD_STATES, DONE_STATES, RUN, batch_lines, card_field, is_done, join_run, list_lines, merged_ids, must_revise, phase_tasks,
-    split_run, state_word)
+    CARD_STATES, DONE_STATES, RUN, batch_lines, card_field, is_done, join_run, list_lines, merged_ids, must_revise, open_mockups,
+    phase_tasks, split_run, state_word)
 from docket_paths import load_marker, Layout, marker_path, report_problems  # noqa: E402
 from docket_time import stamp_card  # noqa: E402
 
@@ -288,6 +289,13 @@ def main(argv):
                 print("- " + x, file=sys.stderr)
             print("개정하고 그 줄을 지우거나, 이 작업과 관계없으면 이유를 적어 '다음 개정 때'로 바꾼 뒤 다시 하세요.", file=sys.stderr)
             return 3
+    draft = open_mockups(text) if state == "진행" else []
+    if draft:
+        print(f"Docket card: {tid}의 시안이 확정되지 않아 시작하지 않았습니다. 아무것도 바꾸지 않았습니다.", file=sys.stderr)
+        for name, _, st in draft:
+            print("- 시안: " + (f"{name} — {st}" if name else st), file=sys.stderr)
+        print(f"/docket:ui {tid}로 시안을 만들고 확정한 뒤 다시 하세요. 시안 없이 하기로 했으면 그 줄을 지웁니다.", file=sys.stderr)
+        return 3
 
     # 새 글을 모두 구한 뒤 한꺼번에 쓴다. 구하는 도중에 멈추면 아무것도 바뀌지 않는다
     word = f"막힘({reason})" if state == "막힘" else state
