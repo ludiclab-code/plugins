@@ -109,7 +109,7 @@ The skills also run these scripts. The arguments are Korean words.
 
 - **Change a card's state:** `sh scripts/docket.sh card <task ID> <대기|진행|검증대기|완료|막힘> [reason]` (waiting, in progress, awaiting verification, done, blocked). It updates the card file, its line in the phase file, the batch line and STATUS together. Used by `/docket:next`.
 - **Mark a special job:** `sh scripts/docket.sh job <문서개정|구조점검|묶음검증> <시작 [target]|끝>` (document revision, structure review, batch verification; start, end). It writes and removes the job on the `진행 중` (in progress) line of STATUS, for example `문서 개정 (T-014 전)`. These jobs are not task cards, so they have no card file or number; one log entry remains when they end.
-- **Mockup images:** `sh scripts/docket.sh shot <mockup.html> [out.png] [--size WxH]`, and for before and after, `sh scripts/docket.sh shot compare <before.png> <after.png> <out.png>`. It uses headless Edge, Chrome or Chromium (set `DOCKET_BROWSER` to choose). Used by `/docket:ui`.
+- **Mockup images:** `sh scripts/docket.sh shot <mockup.html> [out.png] [--size WxH]`, and for two images side by side (mockup and built screen, or before and after), `sh scripts/docket.sh shot compare <before.png> <after.png> <out.png>`. It uses headless Edge, Chrome or Chromium (set `DOCKET_BROWSER` to choose). Used by `/docket:ui`.
 - **Check documents:** `sh scripts/docket.sh precheck [repository]`. It checks headers, placeholders, broken links, length, duplicate or undefined IDs, the phase list and the task cards. Skills run it before a document review.
 - **Move phase files:** `sh scripts/docket.sh relocate [repository] [--apply]`. It moves phase files and cards to `docs/plan/` and `docs/archive/plan/` and fixes links and `.docket.json`. Without `--apply` it only shows what it would do, and it never commits. Used by `/docket:adopt`.
 
@@ -148,7 +148,7 @@ This is for projects where checks such as builds, flashing or device tests are s
 
 **UI mockups** (`/docket:ui`)
 
-When a phase has cards that make or change a screen, `/docket:plan` asks once which of them get a mockup first. Those cards are marked `시안: 필요` and do not start until you approve the mockup: `/docket:ui` (or `/docket:next`, when it reaches the card) writes HTML mockups and PNGs to `docs/ui/phase-N/`, changes what you point out, and marks them `확정` when you say so. `/docket:ui 단계 N` does a whole phase at once, and you can always say "start without a mockup". Cards without a screen, and cards you did not choose, work as before. You can also ask at any time, for example "make a mockup first for this task" or "compare the mockups before and after". Screens and design values that last go into a UI spec (`SCR-NNN`).
+When a phase has cards that make or change a screen, `/docket:plan` asks once which of them get a mockup first. Those cards are marked `시안: 필요` and do not start until you approve the mockup: `/docket:ui` (or `/docket:next`, when it reaches the card) writes HTML mockups and PNGs to `docs/ui/phase-N/`, changes what you point out, and marks them `확정` when you say so. `/docket:ui 단계 N` does a whole phase at once, and you can always say "start without a mockup". Cards without a screen, and cards you did not choose, work as before. You can also ask at any time, for example "make a mockup first for this task" or "compare the mockups before and after". After building, the screen is put next to the approved mockup in one image (`<screen>-compare-<ID>.png`); Claude fixes the code where it differs and asks you before keeping a difference or changing the mockup. Screens and design values that last go into a UI spec (`SCR-NNN`).
 
 **What is recorded**
 
@@ -378,7 +378,7 @@ claude plugin update docket@ludiclab
 
 특수 작업 적기: `sh scripts/docket.sh job <문서개정|구조점검|묶음검증> <시작 [대상]|끝>` — 문서 개정, 구조 점검, 묶음 검증이 진행 중임을 STATUS의 `진행 중` 줄에 적고 지운다(`문서 개정 (T-014 전)`). 작업 카드가 아니므로 카드 파일과 번호가 없고, 끝나면 일지에 기록 하나가 남는다. 각 스킬이 쓴다.
 
-시안 이미지: `sh scripts/docket.sh shot <시안.html> [출력.png] [--size WxH]`, 전후 비교 `sh scripts/docket.sh shot compare <이전.png> <이후.png> <출력.png>` — Edge·Chrome·Chromium 헤드리스로 찍는다 (`DOCKET_BROWSER`로 지정 가능). `/docket:ui`가 쓴다.
+시안 이미지: `sh scripts/docket.sh shot <시안.html> [출력.png] [--size WxH]`, 두 이미지 비교(시안과 구현, 또는 전과 후) `sh scripts/docket.sh shot compare <이전.png> <이후.png> <출력.png>` — Edge·Chrome·Chromium 헤드리스로 찍는다 (`DOCKET_BROWSER`로 지정 가능). `/docket:ui`가 쓴다.
 
 문서 사전 점검: `sh scripts/docket.sh precheck [저장소]` — 머리말, 자리표시, 깨진 링크, 줄 수, 중복·정의 없는 ID, 단계 목록, 작업 카드(카드 파일 필드, 단계 파일 목록과 카드 파일의 짝·상태). 문서 리뷰 전에 스킬이 돌린다.
 
@@ -409,7 +409,7 @@ claude plugin update docket@ludiclab
 - 아직 단계에 넣지 않은 기능은 `docs/plan/backlog.md`에 모으고, `/docket:plan`이 단계를 계획할 때 본다. 작업 중 발견한 일은 `/docket:next`가 리뷰 지적과 함께 물어보고, 고른 것만 적는다
 - 결정 `/docket:decide`, 문서 개정 `/docket:revise`, 피드백 `/docket:feedback`, 현황 `/docket:status`, 찾기 `/docket:find`, 단계 정리 `/docket:phase-end`, 구조 점검 `/docket:restructure`
 - 묶음 검증 `/docket:verify` — 빌드·플래시·기기 확인처럼 느린 검증이 오래 걸리는 프로젝트용. 작은 카드는 빠른 검증·리뷰·커밋까지 하고 `검증대기`로 두었다가, 계획 때 정한 묶음(`- 묶음 B1 (T-012, T-013): … — 대기`)이 다 커밋되면 한 번에 빌드해 확인하고 `완료`로 바꾼다. "이번 작업은 바로 빌드까지 해줘", "빌드는 나중에 묶어서"로 카드마다 바꿀 수 있다.
-- UI 시안 `/docket:ui` — 화면을 만들거나 바꾸는 카드가 있으면 `/docket:plan`이 어떤 카드에 시안을 먼저 만들지 한 번 묻는다. 고른 카드는 `시안: 필요`로 적히고, 시안을 확정하기 전에는 시작되지 않는다. `/docket:ui`(또는 그 카드에 이른 `/docket:next`)가 `docs/ui/phase-N/`에 HTML 시안과 PNG(`docket.sh shot`, Edge·Chrome 헤드리스)를 만들고, 말한 곳을 고치고, 확정한다고 하면 `확정`으로 적는다. `/docket:ui 단계 N`은 단계의 시안을 한 번에 하고, "시안 없이 하자"고 하면 바로 시작한다. 화면이 없는 카드와 고르지 않은 카드는 전과 같다. "이번 작업은 시안을 먼저 만들어줘", "이전과 이후 시안 비교해줘"처럼 언제든 말해도 된다. 오래 가는 화면과 디자인 값은 UI 스펙(`SCR-NNN`)에 모은다.
+- UI 시안 `/docket:ui` — 화면을 만들거나 바꾸는 카드가 있으면 `/docket:plan`이 어떤 카드에 시안을 먼저 만들지 한 번 묻는다. 고른 카드는 `시안: 필요`로 적히고, 시안을 확정하기 전에는 시작되지 않는다. `/docket:ui`(또는 그 카드에 이른 `/docket:next`)가 `docs/ui/phase-N/`에 HTML 시안과 PNG(`docket.sh shot`, Edge·Chrome 헤드리스)를 만들고, 말한 곳을 고치고, 확정한다고 하면 `확정`으로 적는다. `/docket:ui 단계 N`은 단계의 시안을 한 번에 하고, "시안 없이 하자"고 하면 바로 시작한다. 화면이 없는 카드와 고르지 않은 카드는 전과 같다. "이번 작업은 시안을 먼저 만들어줘", "이전과 이후 시안 비교해줘"처럼 언제든 말해도 된다. 구현한 뒤에는 화면을 확정한 시안과 나란히 놓은 이미지(`<화면>-compare-<ID>.png`)를 만들어 비교한다. 다른 곳은 코드를 고치고, 차이를 그대로 두거나 시안을 고칠 때는 먼저 묻는다. 오래 가는 화면과 디자인 값은 UI 스펙(`SCR-NNN`)에 모은다.
 
 문서와 출력은 한국어다.
 

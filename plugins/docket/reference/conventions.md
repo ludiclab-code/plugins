@@ -301,7 +301,13 @@ Doc reviewer model: `docket:doc-reviewer` runs on `sonnet` as a trial (agent fro
 - The pre-check reports an unknown mockup state in a card that is not `완료`, and `필요` or `초안` left in a `완료` or `검증대기` card.
 - An approved mockup is what its card is built to. What holds beyond one card lives in the UI spec (`spec/ui.md`, screen IDs `SCR-NNN`): its screen list and design values are the source of truth, and when a mockup disagrees with them, ask which is right before it is approved (§9). With each approval `ui` proposes adding the new screens and design values to the UI spec, or making the document when there is none.
 - `next` opens the mockup image of a card that has a `시안` line before implementing. When a mockup is revised, whatever the user did not mark or name stays as it was.
-- A before/after comparison image (`docket.sh shot compare`) can serve as verification evidence of a task when the user asked for it.
+- Comparing with the approved mockup: a card with a `확정` mockup is `완료` only after the built screen was compared with it, screen by screen.
+  - Files, in the folder of the mockup itself: the built screen `<screen>-built-<ID>.png`, taken at the mockup's size, and the comparison `<screen>-compare-<ID>.png` with the mockup on the left (`docket.sh shot compare`). `<screen>` is the mockup's file name without its extension. The board finds the comparison by this name. These images and the folder's README go into the task's commit and need not be listed in `바뀔 파일`.
+  - A screen Claude cannot capture (a device, a native window): ask the user for a photo or a screenshot file. When only the slow check shows the screen, the comparison is part of that check: `next` adds `시안 비교 (conventions §16)` to the card's `느린 검증`, which `verify` runs.
+  - A difference is anything visible that the mockup does not have or has otherwise. Sample data and the way a browser draws edges and fonts are not differences.
+  - Changing the code to match the mockup needs no question. Changing the mockup, or leaving a difference as it is, is the user's choice, in both paces: list those differences in one question. A changed mockup goes to `초안` and is approved again before the card is finished, and the screen is compared again.
+  - The log entry's 검증 names the comparison image and each difference with what was done and why. When no comparison could be made, the card is finished only if the user accepts that, and `확인하지 않음` says so (§8).
+- A before/after image (`<screen>-before-after-<ID>.png`) shows a screen before and after a change. It is made when the user asks and can serve as verification evidence.
 
 ## 17. How much to check, and pace
 
@@ -333,7 +339,7 @@ Stops in `단계 이어서`. Finish what is safe, leave the documents in a true 
 
 1. Before anything that cannot be undone: burning eFuses, deleting or overwriting data that has no backup, deploying, sending something out, spending money. Being named in a card does not lift this. Flashing a development board as an approved card or batch line says is not such an act, unless `멈출 곳` or the project's `CLAUDE.md` says to ask.
 2. A place in `멈출 곳`.
-3. A card with an open `정할 것`, or missing information (`정할 것` of later cards can be asked in the same question). A card whose mockup is `필요` or `초안` (§16): make it, show it and ask for the approval, offering the later cards' mockups in the same stop; after the yes the run goes on.
+3. A card with an open `정할 것`, or missing information (`정할 것` of later cards can be asked in the same question). A card whose mockup is `필요` or `초안` (§16): make it, show it and ask for the approval, offering the later cards' mockups in the same stop; after the yes the run goes on. A difference between the built screen and its approved mockup that is not settled by changing the code (§16).
 4. A must line of `고칠 문서` for the next card (§9): show the drafted revision and ask; after the yes the run goes on. Or Blocking (`next`): a file outside the card, a change to an approved document or decision, a structure that only fits with a workaround.
 5. The same check still fails after three different fixes, or a `차단`/`높음` finding remains after the second review, or stays `불확실`.
 6. A check only a person can do that the card cannot wait for. One that can wait is the card's `느린 검증`: the card becomes `검증대기` and the run goes on.

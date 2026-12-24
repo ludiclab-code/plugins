@@ -1,6 +1,6 @@
 ---
 name: ui
-description: Make UI mockups for a Docket project and bring them to approval - mockups for a card, a whole phase or named screens (HTML in docs/ui/phase-N/ rendered to PNG), approving or changing a draft, a before/after comparison image, or the UI spec with screen IDs. Use for cards marked "시안: 필요" or "초안", when /docket:next or the board points here, or when the user says "이번 작업은 시안을 먼저 만들어줘", "시안 만들어줘", "시안 확정", "이전과 이후 시안 비교해줘", "화면 비교 이미지", "UI 스펙 정리", "/docket:ui".
+description: Make UI mockups for a Docket project and bring them to approval - mockups for a card, a whole phase or named screens (HTML in docs/ui/phase-N/ rendered to PNG), approving or changing a draft, comparing the built screen with its approved mockup, a before/after image, or the UI spec with screen IDs. Use for cards marked "시안: 필요" or "초안", when /docket:next or the board points here, or when the user says "이번 작업은 시안을 먼저 만들어줘", "시안 만들어줘", "시안 확정", "시안대로 됐는지 비교해줘", "이전과 이후 시안 비교해줘", "화면 비교 이미지", "UI 스펙 정리", "/docket:ui".
 argument-hint: "[작업 ID, 단계, 또는 화면 (선택)] [확정]"
 ---
 
@@ -19,7 +19,7 @@ Which cards get a mockup is the user's choice (conventions §16): work on the ca
 3. Decide the kind of request from the user's words; if it is unclear, ask one question. Without an argument, take the cards of the current phase that are `필요` or `초안`; if there are none, ask what to make.
    - **시안 먼저**: mockups for a task, a phase or named screens, before they are built, or changes to a draft (step 1);
    - **확정** (`<작업 ID> 확정`, `단계 N 확정`): approve the drafts as they are (step 1.6);
-   - **전후 비교**: one image with the screen before and after a task or change (step 2);
+   - **비교**: one image with the approved mockup and the built screen, or with the screen before and after a change (step 2);
    - **UI 스펙**: write or update `spec/ui.md` (step 3).
 4. Scope: a task ID → its card file (read only its 목표, 완료 기준, 근거 and what `읽을 것` lists for screens) and its phase; a phase → its phase file's list, and there the cards marked `필요` or `초안` (all of them in one go, so the user sees and approves the phase's screens together); named screens → those. The folder is always the phase's: `docs/ui/phase-N/` (named after the phase file, e.g. `docs/ui/phase-track/`). Without a phase (before planning), use `docs/ui/draft/`.
 
@@ -45,11 +45,19 @@ If the user gives a sketch, photo or screenshot, open it and work from the image
    - When the user says to go without a mockup, remove the card's `필요` and `초안` lines; the files stay unless the user says otherwise.
 7. Commit: if the task is `진행`, these files belong to that task's commit; say so and do not commit here. Otherwise list the files (mockups, phase README, card files, the UI spec if it changed) and propose `DOC: 시안 — <작업 ID 또는 단계>`; commit only after the user says yes (asked in step 6). When the run ends without an approval, offer to commit the draft (`DOC: 시안 초안 — <작업 ID 또는 단계>`). Do not push.
 
-## 2. Before and after (전후 비교)
+## 2. Comparisons (비교)
+
+**Mockup and built screen (시안과 구현).** `next` does this for every card with a `확정` mockup (conventions §16 holds the names, what counts as a difference and who decides); the user can also ask for it.
+
+1. Capture the built screen at the mockup's size (`docket-size` in its HTML): `sh "${CLAUDE_PLUGIN_ROOT}/scripts/docket.sh" shot <http://localhost:… or local HTML build> docs/ui/phase-N/<screen>-built-<작업 ID>.png --size WxH` (all files next to the mockup, also when it lies in another folder). For a device or native screen, ask the user for a photo or screenshot file. If it is not a PNG or not at the mockup's size, do not just rename it: write a temporary HTML outside the repository that shows it in an `<img>` fitted to the mockup's size (`object-fit: contain`), and make the `-built-` PNG from that with `shot … --size WxH`.
+2. `sh "${CLAUDE_PLUGIN_ROOT}/scripts/docket.sh" shot compare docs/ui/phase-N/<screen>.png docs/ui/phase-N/<screen>-built-<작업 ID>.png docs/ui/phase-N/<screen>-compare-<작업 ID>.png --labels "시안,<작업 ID> 구현"`. A mockup without a PNG cannot be put into the image: open its HTML, compare by eye and say so.
+3. Open the image, list the differences, and settle them as conventions §16 says. Add a row to the phase README (comparison, task ID, date). The files belong to the task's commit; when the task is already `완료`, commit as in step 1.7.
+
+**Before and after (전후).** Only when the user asks.
 
 1. Before image, in this order of preference: the screen's existing PNG in `docs/ui/`; a screenshot of the current implementation (`docket.sh shot <http://localhost:…> <out.png> --size WxH` for a web page, or a local HTML build); for a device or native screen, ask the user for a photo or screenshot file and its path.
 2. After image: the new mockup from step 1, or a screenshot of the implementation after the task, the same way.
-3. Make the comparison: `sh "${CLAUDE_PLUGIN_ROOT}/scripts/docket.sh" shot compare <before.png> <after.png> docs/ui/phase-N/<screen>-compare-<작업 ID>.png --labels "<작업 ID> 전,<작업 ID> 후"`. Keep the before and after images next to it when they are not already in `docs/ui/`.
+3. Make the comparison: `sh "${CLAUDE_PLUGIN_ROOT}/scripts/docket.sh" shot compare <before.png> <after.png> docs/ui/phase-N/<screen>-before-after-<작업 ID>.png --labels "<작업 ID> 전,<작업 ID> 후"`. Keep the before and after images next to it when they are not already in `docs/ui/`.
 4. Show the image and list the visible differences in a few lines, and any difference from the UI spec or the mockup that looks unintended (say which is right is the user's call: conventions §9, code and documents disagree).
 5. Record a row in the phase README (comparison, task ID, date). If a task is `진행`, the comparison can be its verification evidence: say so; `next` records it in the log. Otherwise commit as in step 1.7.
 

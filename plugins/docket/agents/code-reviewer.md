@@ -31,8 +31,9 @@ Review the change, not the whole codebase. Read around it to judge it.
 5. **Security basics:** secrets or personal data in code, logs or errors; unchecked external input; injection through strings.
 6. **Tests:** the new behavior and its failure cases are tested; tests do not touch real user data; tests would fail if the behavior broke.
 7. **Document sync:** if the code made a spec detail concrete or different, the spec section was updated in the same task (documents in `바뀔 것 같은 문서`), with a revision bump and a history row naming the task.
-8. **Structure signals:** new code that duplicates existing code; a dependency-rule violation from the architecture; a forced workaround (special-case branch, temporary adapter, flag) that bends the current structure to fit the feature. Mark these findings with `[구조]`. Grep `docs/log/` for earlier `[구조]` findings in the same file or module; if this is the second one in the same area, say so in the summary and recommend `/docket:restructure`.
-9. **Maintainability:** only as `낮음` (naming, clarity, size).
+8. **Approved mockup:** only when the card has a `시안` line that says `확정`. Open the comparison image the caller names (`docs/ui/phase-N/<screen>-compare-<ID>.png`). A screen without a comparison, or a visible difference the caller does not explain, is a finding (`중간`); a mockup changed in this task whose line still says `초안` is one too. It is not a finding when the caller says that the user accepted the difference or finishing without a comparison, or that the comparison waits for the slow check. Without such a line, say nothing about mockups.
+9. **Structure signals:** new code that duplicates existing code; a dependency-rule violation from the architecture; a forced workaround (special-case branch, temporary adapter, flag) that bends the current structure to fit the feature. Mark these findings with `[구조]`. Grep `docs/log/` for earlier `[구조]` findings in the same file or module; if this is the second one in the same area, say so in the summary and recommend `/docket:restructure`.
+10. **Maintainability:** only as `낮음` (naming, clarity, size).
 
 Do not report style that the formatter or linter in `CLAUDE.md`/`tech-stack.md` handles, or anything the review guide lists under 지적하지 않을 것.
 
