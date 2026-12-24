@@ -207,7 +207,7 @@ dl div{padding:11px 16px;border-top:1px solid var(--line)}dl div:first-child{bor
 <script>
 {
 const $ = i => document.getElementById(i);
-const VERSION = "0.9.2"; // plugin.json의 version과 같아야 한다 (test_hooks.py가 확인)
+const VERSION = "0.9.2"; // plugin.json의 version과 같아야 한다 (test_board.py가 확인)
 document.title = `Docket 보드 ${VERSION}`;
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";");
 const store = {get(k, d) { try { return JSON.parse(localStorage.getItem("docket." + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem("docket." + k, JSON.stringify(v)); } catch {} }};
@@ -251,11 +251,15 @@ function pickedDisk(files) {
 async function each(list, fn, n = 12) { const out = []; let i = 0; await Promise.all(Array.from({length: n}, async () => { while (i < list.length) { const k = i++; out[k] = await fn(list[k]); } })); return out; }
 const soft = (p, d) => p.catch(() => d);
 
-/* ---------- Docket 문서 읽기 (conventions §2, §6) ---------- */
+/* ---------- Docket 문서 읽기 (conventions §2, §6). 줄을 읽는 기준은 scripts/docket_format.py와 같게 둔다 ---------- */
 const globRe = g => new RegExp("^" + g.replace(/[.+^${}()|\\]/g, "\\$&").replace(/\*/g, "[^/]*").replace(/\?/g, "[^/]") + "$");
 const dirOf = p => p.includes("/") ? p.slice(0, p.lastIndexOf("/")) : "";
 function join(base, rel) { const out = base ? base.split("/") : []; for (const s of rel.split("/")) { if (s === "..") { if (!out.length) return null; out.pop(); } else if (s && s !== ".") out.push(s); } return out.join("/"); }
 const word = s => (s || "").trim().split(/[\s(,]/)[0];
+function coded(lines) { // 줄마다 코드 블록 안인지 (docket_format.py의 in_code). 닫지 않은 블록은 끝까지 코드이고, 한 줄로 여닫은 것은 블록이 아니다
+  let fence = 0; return lines.map(l => { const m = l.match(/^\s*(`{3,})([^`]*)$/), on = !!(fence || m); if (fence && m && m[1].length >= fence && !m[2].trim()) fence = 0; else if (!fence && m) fence = m[1].length; return on; });
+}
+const uncoded = text => { const ls = text.split(/\r?\n/), code = coded(ls); return ls.filter((l, n) => !code[n]).join("\n"); };
 function fields(text) {
   const out = []; let cur = null;
   for (const l of text.split(/\r?\n/).slice(1)) { const m = l.match(/^- ([^:：]{1,20})[:：]\s*(.*)$/); if (m) out.push(cur = [m[1], m[2]]); else if (cur && l.trim()) cur[1] += "\n" + l; }
@@ -278,14 +282,16 @@ function table(text, name) { // "## 이름" 아래 첫 표를 {머리글: 값}�
   return rows.slice(2).filter(r => r.some(Boolean) && !r.some(x => x.startsWith("{{"))).map(r => Object.fromEntries(rows[0].map((h, i) => [h, r[i] || ""])));
 }
 async function readPhase(d, L, path, archived) {
-  const text = await d.read(path), lines = text.split(/\r?\n/), ph = {path, archived, title: (lines[0] || path).replace(/^#\s*/, ""), cards: [], batches: [], flow: "카드마다", stops: ""};
+  const text = await d.read(path), lines = text.split(/\r?\n/), ph = {path, archived, title: (lines[0] || path).replace(/^#\s*/, ""), cards: [], batches: [], more: {}, extra: [], flow: "카드마다", stops: ""}; // more: 카드로 보이지 않는 작업 {ID: 끝났는지}, extra: 목록에 없는 카드 파일
   const listRe = new RegExp("^- \\[(" + L.id + ")\\]\\(([^)\\s]+)\\)\\s*(.*)$"), oldRe = new RegExp("^- \\[([ xX])\\] \\*\\*(" + L.id + ")\\s*(.*?)\\*\\*"), idRe = new RegExp("(?<![A-Za-z0-9-])(?:" + L.id + ")(?![A-Za-z0-9])", "g");
-  let code = false;
+  const headRe = new RegExp("^(#{1,4})\\s+(" + L.id + ")(?![A-Za-z0-9])"), boxRe = new RegExp("^\\s*- \\[([ xX])\\]\\s+\\**(" + L.id + ")(?![A-Za-z0-9])"), code = coded(lines); let sec = "";
   lines.forEach((l, n) => {
-    if (l.trimStart().startsWith("```")) { code = !code; return; } if (code) return;
+    if (code[n]) return;
     let m = l.match(listRe);
-    if (m) { const parts = m[3].split(" — "), at = parts.findIndex((s, i) => i && STATES.includes(word(s))); // 이름에 —가 있어도 됨
-      ph.cards.push({id: m[1], file: join(dirOf(path), m[2].split("#")[0]), name: at > 0 ? parts.slice(0, at).join(" — ") : m[3], listed: at > 0 ? word(parts[at]) : ""}); return; }
+    if (m) { const s = m[3].match(/^(.*)—\s*([^\s,(—]+)[^—]*$/), ok = s && STATES.includes(s[2]); // 상태는 마지막 — 뒤. 이름에 —가 있어도 됨
+      ph.cards.push({id: m[1], file: join(dirOf(path), m[2].split("#")[0]), name: ok ? s[1].trim() : m[3].trim(), listed: ok ? s[2] : ""}); return; }
+    if (l.startsWith("#")) { m = l.match(headRe); sec = m && m[1].length > 1 ? m[2] : ""; if (sec) ph.more[sec] ??= false; return; } // 옛 형식의 ### ID 절
+    if (sec && /^- 상태:\s*(완료|검증대기)/.test(l)) ph.more[sec] = true; if ((m = l.match(boxRe))) ph.more[m[2]] = m[1] !== " ";
     if ((m = l.match(/^- 진행 방식:\s*(카드마다|단계 이어서)(?=\s*(\(|$))/))) { ph.flow = m[1]; return; } if ((m = l.match(/^- 멈출 곳:\s*(\S.*)$/))) { ph.stops = /^(없음|\{\{)/.test(m[1]) ? "" : m[1]; return; }
     if ((m = l.match(/^- 묶음 (B\d+) \(([^)]*)\):\s*(.*)$/))) { ph.batches.push({id: m[1], ids: m[2].match(idRe) || [], text: m[3]}); return; }
     if ((m = l.match(oldRe))) { const body = []; for (let k = n + 1; k < lines.length && /^\s+\S/.test(lines[k]); k++) body.push(lines[k].replace(/^ {2}/, ""));
@@ -294,10 +300,13 @@ async function readPhase(d, L, path, archived) {
   await each(ph.cards.filter(c => !c.old), async c => {
     const t = c.file ? await soft(d.read(c.file), null) : null;
     if (t === null) { c.state = STATES.includes(c.listed) ? c.listed : "대기"; c.warn = "카드 파일 없음"; c.fields = []; return; }
-    c.fields = fields(t); const st = (c.fields.find(f => f[0] === "상태") || [])[1] || "", w = word(st);
+    c.fields = fields(t); c.merged = one(field(c, "합친 작업")).match(idRe) || []; const st = (c.fields.find(f => f[0] === "상태") || [])[1] || "", w = word(st);
     c.state = STATES.includes(w) ? w : "대기"; c.reason = w === "막힘" ? st.replace(/^막힘\s*/, "").replace(/^\(|\)$/g, "") : "";
     if (c.listed && c.listed !== c.state) c.warn = "목록에는 " + c.listed;
   });
+  if (!archived) { const dir = path.replace(/\.md$/, ""), full = new RegExp("^(?:" + L.id + ")$"); // 목록에 없는 카드 파일도 선행 작업일 수 있다
+    await each((await soft(d.list(dir), [])).filter(e => !e.dir && /\.md$/.test(e.name) && full.test(e.name.slice(0, -3)) && !ph.cards.some(c => c.id === e.name.slice(0, -3))), async e => {
+      ph.extra.push(dir + "/" + e.name); const f = {fields: fields(await soft(d.read(dir + "/" + e.name), ""))}; for (const i of [e.name.slice(0, -3), ...one(field(f, "합친 작업")).match(idRe) || []]) ph.more[i] = /^(완료|검증대기)/.test(field(f, "상태")); }); }
   for (const c of ph.cards) { c.phase = ph; const b = ph.batches.find(b => b.ids.includes(c.id)); c.batch = b ? b.id : ""; }
   return ph;
 }
@@ -341,7 +350,7 @@ async function readProject(d, archived) {
   for (const x of recs) x.prev = order.slice(0, x.at).reverse(); // 이 기록 앞에 끝난 작업. 가까운 것부터
   const open = new Set(phases.flatMap(p => p.cards).filter(c => c.state !== "완료" && c.state !== "검증대기").map(c => c.id)), n = [...since].filter(i => !open.has(i)).length;
   const job = line("진행 중").split(" · ").map(x => x.trim().match(/^(문서 개정|구조 점검|묶음 검증)(?:\s*\(([^)]*)\))?$/)).filter(Boolean).map(m => ({k: Object.keys(JOBS).find(k => JOBS[k].t === m[1]), of: (m[2] || "").trim()}))[0] || null; // docket_job.py가 적는다
-  return {d, L, name, phases, old, road, later, cur, job, review: {n, last: review}, recs, status: {stage, run: line("진행 중"), next: line("다음 작업"), sec: sections(status)}, fb, at: new Date(), stages: steps, watch: [...steps.flatMap(x => [x.path, x.talk]), L.status, L.plan + "/roadmap.md", L.plan + "/backlog.md", ...found, ...phases.filter(h => !h.archived).flatMap(h => h.cards).filter(c => !c.old && c.file && c.state !== "완료").map(c => c.file), ...logs.slice(-1)]};
+  return {d, L, name, phases, old, road, later, cur, job, review: {n, last: review}, recs, status: {stage, run: line("진행 중"), next: line("다음 작업"), sec: sections(status), plain: sections(uncoded(status))}, fb, at: new Date(), stages: steps, watch: [...steps.flatMap(x => [x.path, x.talk]), L.status, L.plan + "/roadmap.md", L.plan + "/backlog.md", ...found, ...phases.filter(h => !h.archived).flatMap(h => h.cards).filter(c => !c.old && c.file && c.state !== "완료").map(c => c.file), ...phases.flatMap(h => h.extra), ...logs.slice(-1)]};
 }
 const stamp = async p => (await each(p.watch, f => soft(p.d.time(f), 0))).join() + (p.phases.some(h => h.cards.some(c => c.commit)) ? "|" + await soft(p.d.git(["rev-parse", "HEAD"]), "") : ""); // 커밋은 문서의 시각을 바꾸지 않는다
 
@@ -364,9 +373,11 @@ function shown() {
   return all().filter(c => (ph === "*" || c.phase.path === ph) && (!b || c.batch === b) && (!q || (c.id + " " + c.name).toLowerCase().includes(q)));
 }
 const field = (c, k) => ((c.fields || []).find(f => f[0] === k) || [])[1] || "";
-function waits(c, p = P) { // 아직 끝나지 않은 선행 작업
-  if (c.state !== "대기") return []; const ids = field(c, "선행 작업").match(new RegExp("(?<![A-Za-z0-9-])(?:" + p.L.id + ")(?![A-Za-z0-9])", "g")) || [];
-  return [...new Set(ids)].filter(i => { const x = p.phases.flatMap(h => h.cards).find(x => x.id === i); return x && x !== c && x.state !== "완료" && x.state !== "검증대기"; });
+const one = v => { const [a, ...r] = v.split("\n"), end = r.findIndex(l => !/^\s/.test(l)); return a.trim() || (end < 0 ? r : r.slice(0, end)).join(" "); }; // 필드의 값: 첫 줄, 비었으면 아래에 들여 쓴 줄
+function waits(c, p = P) { // 아직 끝나지 않은 선행 작업 (docket_card.py의 open_tasks와 같은 기준). 합쳐서 없어진 ID는 남은 카드로 본다
+  if (c.state !== "대기") return []; const ids = one(field(c, "선행 작업")).match(new RegExp("(?<![A-Za-z0-9-])(?:" + p.L.id + ")(?![A-Za-z0-9])", "g")) || [];
+  const l = live(p), find = i => l.find(x => x.id === i) || l.find(x => x.merged?.includes(i)), more = Object.assign({}, ...p.phases.filter(h => !h.archived).map(h => h.more));
+  return [...new Set(ids.map(i => find(i)?.id || i))].filter(i => { const x = find(i); return x ? x !== c && x.state !== "완료" && x.state !== "검증대기" : more[i] === false; });
 }
 const kind = c => { const k = word(field(c, "종류")); return k ? tag(k, k === "정리" ? "h2" : "h4") : ""; };
 const took = c => { const v = field(c, "걸린 시간"), [d, h] = (field(c, "다시 시작") || field(c, "시작")).split(" "), t = new Date(), today = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`; return c.state === "진행" ? h ? `${d === today ? "" : d.slice(5).replace("-", "/") + " "}${h} 시작` : "" : v.split(" (")[0]; }; // docket_time.py가 카드에 적은 값
@@ -445,7 +456,7 @@ function review(p) { const r = live(p).find(c => c.state === "진행");
 const PACE = {"카드마다": "카드 하나를 끝낼 때마다 멈추고, 고칠 것과 커밋을 묻습니다.", "단계 이어서": "묻지 않고 단계의 카드를 이어서 진행하며 카드마다 로컬 커밋까지 합니다. 푸시는 하지 않습니다."};
 const DOTS = `<i class="dots" aria-hidden="true"></i>`;
 function redo(p) { // STATUS의 고칠 문서 (conventions §9). 예전 형식은 제목에 /docket:revise가 있는 목록이다
-  const s = p.status.sec, k = Object.keys(s).find(k => /^고칠 문서/.test(k)) || Object.keys(s).find(k => k.includes("/docket:revise")), l = (k ? s[k] : []).filter(x => /^- /.test(x)).map(x => x.slice(2).trim()).filter(x => x && !/^(없음|\{\{)/.test(x)); if (!l.length) return null;
+  const s = p.status.plain, k = Object.keys(s).find(k => /^고칠 문서/.test(k)) || Object.keys(s).find(k => k.includes("/docket:revise")), l = (k ? s[k] : []).filter(x => /^- /.test(x)).map(x => x.slice(2).trim()).filter(x => x && !/^(없음|\{\{)/.test(x)); if (!l.length) return null;
   const open = live(p).filter(c => c.state !== "완료"), top = nextOf(p), must = id => { const re = new RegExp("(?<![A-Za-z0-9-])" + id.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\s*전에"); return l.filter(x => re.test(x)); }; // docket_format.py의 must_revise와 같은 기준
   const at = open.find(c => c.state === "막힘" && must(c.id).length) || (top && must(top.id).length ? top : null), due = at ? must(at.id) : [];
   return {l, due, at, must};
@@ -581,7 +592,7 @@ const views = {
   feedback() { return `<section class="sec panel h0"><h2>피드백${tag(P.fb.length, "")}</h2>${P.fb.length ? `<ul>${P.fb.map(f => `<li>${tag(f.state || "상태 없음", f.state === "처리됨" ? "s-done" : f.state === "열림" ? "s-run" : "n")} ${P.d.live ? `<button class="lnk" data-open="${esc(f.path)}">${esc(f.title)}</button>` : esc(f.title)}</li>`).join("")}</ul>` : `<p class="dim">기록된 피드백이 없습니다.</p>`}</section>`; },
 };
 const TABS = [["board", "보드"], ["list", "목록"], ["status", "현황"], ["docs", "문서"], ["feedback", "피드백"], ["term", "터미널"]];
-function nextOf(p) { const n = p.status.next, wait = (p.cur?.cards || []).filter(c => c.state === "대기"); return wait.find(c => n.startsWith(c.id) && !/[\w-]/.test(n[c.id.length] || "")) || wait.find(c => waits(c, p).every(i => p.cur.cards.some(x => x.id === i && x.state === "진행"))) || wait[0]; } // 지금 하는 작업은 끝난 것으로 보고 그다음을 고른다
+function nextOf(p) { const n = p.status.next, wait = (p.cur?.cards || []).filter(c => c.state === "대기"); return wait.find(c => n.startsWith(c.id) && !/[\w-]/.test(n[c.id.length] || "")) || wait.find(c => waits(c, p).every(i => p.cur.cards.some(x => x.id === i && x.state === "진행"))); } // 지금 하는 작업은 끝난 것으로 보고 그다음을 고른다. 모두 기다리면 없다
 function before(p) { // 카드가 생기기 전의 요약. STATUS는 단계를 마칠 때만 바뀌므로 단계 문서와 지금 시킨 명령을 본다
   const l = p.stages, o = [...projs.values()].find(o => o.p === p), m = o && mood(o), run = m && l.find(x => x.cmd === told(o)[1]), x = run || l.find(x => x.now), i = l.indexOf(x), draft = x.state === "초안", busy = run || draft, y = l[i + 1];
   const big = t => `<p class="big">${t}</p>`, small = t => `<small>${t}</small>`;

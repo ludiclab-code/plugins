@@ -36,6 +36,9 @@ class BoardVersion(unittest.TestCase):
             version = json.load(f)["version"]
         shown = re.findall(r'^const VERSION = "([^"]+)"', board_page(), re.M)
         self.assertEqual(shown, [version], "보드에 표시하는 버전도 plugin.json과 함께 올려야 함")
+        with open(os.path.join(root, "README.md"), encoding="utf-8") as f:
+            shown = re.findall(r"^> \*\*(Status|상태): ([^,]+),", f.read(), re.M)
+        self.assertEqual(shown, [("Status", version), ("상태", version)], "README의 영어와 한국어 상태 줄도 함께 올려야 함")
 
 
 @unittest.skipUnless(shutil.which("node"), "node가 없음")
@@ -72,7 +75,7 @@ class BoardNext(unittest.TestCase):
     ]
 
     def test_next(self):
-        code = "let P;\n" + cut("const field =", "const kind =")
+        code = "let P;\n" + cut("const field =", "const kind =") + cut("const live =", "\n")
         code += cut("function nextOf(p)", "\n")
         code += """\nconsole.log(JSON.stringify(%s.map(([next, l]) => { const cards = l.map(([id, state, pre]) => ({id, state, fields: [["선행 작업", pre]]}));
             return nextOf({status: {next}, L: {id: "T-[0-9]+"}, cur: {cards}, phases: [{cards}]}).id; })));""" % json.dumps([c[:2] for c in self.CASES])
@@ -105,12 +108,81 @@ class BoardRevise(unittest.TestCase):
         code = "let P;\n" + cut("const field =", "const kind =") + cut("const live =", "\n") + cut("function nextOf(p)", "\n")
         code += cut("function redo(p)", "const locks =") + cut("const ADV =", "const RUNS =")
         code += """const locked = ([id, tid, line]) => { const cards = [{id: tid, state: "대기", fields: []}];
-              const r = redo({status: {next: tid + " 가", sec: {"고칠 문서": ["- " + line]}}, L: {id}, cur: {cards}, phases: [{cards}]}); return [r.must(tid).length > 0, r.at?.id === tid]; };
+              const r = redo({status: {next: tid + " 가", plain: {"고칠 문서": ["- " + line]}}, L: {id}, cur: {cards}, phases: [{cards}]}); return [r.must(tid).length > 0, r.at?.id === tid]; };
             console.log(JSON.stringify([%s.map(locked), %s.map(([id, text]) => advised(text, id).map(x => x[1]))]));""" % (
             json.dumps([c[:3] for c in self.LOCKS]), json.dumps([c[:2] for c in self.ADVISED]))
         locks, advised = run_node(code)
         self.assertEqual(locks, [[c[3], c[3]] for c in self.LOCKS])
         self.assertEqual(advised, [c[2] for c in self.ADVISED])
+
+
+@unittest.skipUnless(shutil.which("node"), "node가 없음")
+class BoardReads(unittest.TestCase):
+    """보드가 단계 파일, 카드, STATUS를 docket.sh card와 같은 기준으로 읽는다 (docket_format.py, docket_card.py의 open_tasks)."""
+
+    def read(self, phase, cards, fix=""):
+        """단계 파일의 줄과 {ID: 카드의 필드 줄}을 읽혀 카드, 기다리는 작업, 다음 작업, 막는 문서 수를 얻는다."""
+        files = {"docs/plan/phase-1.md": "# 단계 1\n\n" + phase}
+        files.update({f"docs/plan/phase-1/{i}.md": f"# {i} 이름\n\n{t}\n" for i, t in cards.items()})
+        code = "let P;\n" + cut("const STATES =", ", SC =") + ";\n" + cut("const slash =", "\n") + cut("async function each(", "/* 카드가 생기기 전")
+        code += cut("const field =", "const kind =") + cut("const live =", "\n") + cut("function nextOf(p)", "\n")
+        code += cut("function redo(p)", "const locks =") + cut("function sections(", "\n")
+        code += """const files = %s, fix = %s, d = {read: async p => { if (!(p in files)) throw new Error("ENOENT"); return files[p]; },
+              list: async p => { const l = Object.keys(files).filter(f => dirOf(f) === p); if (!l.length) throw new Error("ENOENT"); return l.map(f => ({name: f.slice(p.length + 1), dir: false})); }};
+            (async () => { const L = layout({}), ph = await readPhase(d, L, "docs/plan/phase-1.md", false), status = {next: "없음", plain: sections(uncoded(fix))};
+              const p = {L, status, cur: ph, phases: [ph]}, r = redo(p);
+              console.log(JSON.stringify({cards: ph.cards.map(c => [c.id, c.name, c.listed]), waits: Object.fromEntries(ph.cards.map(c => [c.id, waits(c, p)])),
+                next: nextOf(p)?.id, locks: Object.fromEntries(ph.cards.map(c => [c.id, r ? r.must(c.id).length : 0]))})); })();""" % (json.dumps(files), json.dumps(fix))
+        return run_node(code)
+
+    @staticmethod
+    def line(tid, tail="이름 — 대기"):
+        return f"- [{tid}](phase-1/{tid}.md) {tail}\n"
+
+    def test_list_lines(self):
+        wait = "- 상태: 대기"
+        for before, seen in (("```x```\n", True), ("```\n예시\n```\n", True), ("```\n", False), ("```\n```py\n", False), ("````\n```\n", False)):
+            with self.subTest(before):
+                got = self.read(before + self.line("T-001"), {"T-001": wait})
+                self.assertEqual([c[0] for c in got["cards"]], ["T-001"] if seen else [])
+        for tail, want in (("이름— 대기", ["이름", "대기"]), ("가 — 나 — 대기 (메모)", ["가 — 나", "대기"]), ("가 — 완료 — 대기", ["가 — 완료", "대기"]),
+                           ("찾기—지우기", ["찾기—지우기", ""])):
+            with self.subTest(tail):
+                self.assertEqual(self.read(self.line("T-001", tail), {"T-001": wait})["cards"], [["T-001", *want]])
+
+    def test_prerequisites(self):
+        """T-001이 T-009를 기다리는지. 기다리면 다음 작업은 T-002다."""
+        merged = "- 상태: %s\n- 합친 작업: T-009"
+        cases = [  # (이름, 단계 파일에 더할 줄, 더할 카드, 선행 작업 값, 기다리는 작업)
+            ("모르는 ID는 끝난 것", "", {}, "T-009", []),
+            ("### 절", "### T-009 옛 작업\n\n- 상태: 대기\n", {}, "T-009", ["T-009"]),
+            ("### 절 완료", "### T-009 옛 작업\n\n- 상태: 완료\n", {}, "T-009", []),
+            ("체크박스", "- [ ] T-009 옛 작업\n", {}, "T-009", ["T-009"]),
+            ("체크한 체크박스", "- [x] T-009 옛 작업\n", {}, "T-009", []),
+            ("합친 작업", self.line("T-005", "남은 — 막힘"), {"T-005": merged % "막힘(이유)"}, "T-009", ["T-005"]),
+            ("합친 작업 완료", self.line("T-005", "남은 — 완료"), {"T-005": merged % "완료"}, "T-009", []),
+            ("목록에 없는 카드", "", {"T-009": "- 상태: 대기"}, "T-009", ["T-009"]),
+            ("목록에 없는 카드에 합친 작업", "", {"T-005": merged % "검증대기"}, "T-009", []),
+            ("여러 줄", "### T-009 옛 작업\n", {}, "\n  - T-008\n  - T-009", ["T-009"]),
+            ("값 아래의 설명", "### T-009 옛 작업\n", {}, "없음\n  T-009는 관계없음", []),
+        ]
+        for name, more, cards, pre, want in cases:
+            with self.subTest(name):
+                got = self.read(self.line("T-001") + self.line("T-002") + more,
+                                {"T-001": "- 상태: 대기\n- 선행 작업: " + pre, "T-002": "- 상태: 대기", **cards})
+                self.assertEqual(got["waits"]["T-001"], want)
+                self.assertEqual(got["next"], "T-002" if want else "T-001")
+        got = self.read(self.line("T-001") + "### T-009 옛 작업\n", {"T-001": "- 상태: 대기\n- 선행 작업: T-009"})
+        self.assertIsNone(got.get("next"), "대기 카드가 모두 기다리면 다음 작업이 없다")
+
+    def test_no_card_folder(self):
+        self.assertEqual(self.read(self.line("T-001"), {})["cards"], [["T-001", "이름", "대기"]])
+
+    def test_must_revise_in_code(self):
+        must = "- a.md §1: 빈 값 — D-001, T-001 전에: 틀어짐\n"
+        for fix, want in (("## 고칠 문서\n\n" + must, 1), ("## 고칠 문서\n\n```\n" + must + "```\n", 0), ("```\n## 고칠 문서\n```\n" + must, 0)):
+            with self.subTest(fix):
+                self.assertEqual(self.read(self.line("T-001"), {"T-001": "- 상태: 대기"}, fix)["locks"], {"T-001": want})
 
 
 class BoardSteps(unittest.TestCase):
