@@ -120,8 +120,8 @@ class Relocate(AdoptedBase):
         self.assertEqual((code, "옮길 것이 없습니다" in out), (0, True), out)
 
     def test_code_block_untouched(self):
-        """코드 블록 안의 예시는 링크로 보지 않는다. 글에 적힌 경로는 바꾸지 않는 일지로 확인한다."""
-        rel, block = "docs/log/2026-12.md", "```\n[예시](../tasks/phase2.md)\n```\n"
+        """코드 블록 안의 예시는 닫지 않았어도 링크로 보지 않는다. 글에 적힌 경로는 바꾸지 않는 일지로 확인한다."""
+        rel, block = "docs/log/2026-12.md", "```\n[예시](../tasks/phase2.md)\n```\n\n```\n[예시](../tasks/phase2.md)\n"
         write(self.proj, {rel: self.text(rel) + "\n" + block})
         git(self.proj, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qam", "x")
         code, out, err = run(["relocate", self.proj, "--apply"])
@@ -323,15 +323,20 @@ class PrecheckReading(CardBase):
         _, out = self.check(T_001=card("T-001", "뼈대", "완료 (메모)"))
         self.assertIn("상태 값 '완료 (메모)'", out)
 
-    def test_repeated_field_uses_last(self):
-        """같은 필드가 두 번 있으면 마지막 줄을 쓴다 (card는 첫 줄)."""
+    def test_repeated_field_uses_first(self):
+        """같은 필드가 두 번 있으면 첫 줄을 쓰고 알린다. 여러 번 적는 메모와 코드 블록 안의 예시는 알리지 않는다."""
         _, out = self.check(T_002=card("T-002", "할 일 — 추가") + "- 상태: 완료\n")
-        self.assertIn("목록 상태 '대기'와 카드 상태 '완료'가 다름", out)
+        self.assertIn("'상태' 줄이 2번 있음", out)
+        self.assertNotIn("목록 상태", out)
+        _, out = self.check(T_002=card("T-002", "할 일 — 추가").replace("- 상태:", "- 상태 :"))
+        self.assertIn("'상태' 없음", out)
+        code, out = self.check(T_002=card("T-002", "할 일 — 추가") + "- 앞 작업 메모: a\n- 앞 작업 메모: b\n\n```\n- 상태: 완료\n```\n")
+        self.assertEqual(code, 0, out)
 
     def test_inline_code(self):
-        """줄 안의 코드 표시는 지우고 읽으며, 한 줄로 여닫은 ``` 뒤는 본문으로 본다 (card와 다름)."""
+        """줄 안의 코드 표시는 그대로 읽고, 한 줄로 여닫은 ``` 뒤는 본문으로 본다."""
         _, out = self.check("- 묶음 B1 (T-004): `make all` — 대기", "", "```x```", "- [T-009](phase-1/T-009.md) 예시 — 대기")
-        self.assertIn("묶음 B1 — 느린 검증 절차가 없음", out)
+        self.assertNotIn("묶음 B1", out)
         self.assertIn("T-009 — 카드 파일 docs/plan/phase-1/T-009.md이 없음", out)
 
     def test_code_block_is_not_a_list(self):
@@ -339,9 +344,9 @@ class PrecheckReading(CardBase):
         self.assertEqual(code, 0, out)
 
     def test_unclosed_code_block(self):
-        """닫지 않은 코드 블록 뒤는 본문으로 본다 (card와 다름)."""
-        _, out = self.check("", "```", "- [T-009](phase-1/T-009.md) 예시 — 대기")
-        self.assertIn("T-009 — 카드 파일 docs/plan/phase-1/T-009.md이 없음", out)
+        """닫지 않은 코드 블록 뒤는 모두 코드로 본다. 안에 있는 ```py는 블록을 닫지 않는다."""
+        code, out = self.check("", "```", "```py", "- [T-009](phase-1/T-009.md) 예시 — 대기")
+        self.assertEqual(code, 0, out)
 
     def test_multiline_field(self):
         """값이 비고 아래에 들여 쓴 줄이 있으면 값으로 읽는다. 빈 줄이나 들여 쓰지 않은 줄에서 멈춘다."""

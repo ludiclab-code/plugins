@@ -17,7 +17,7 @@ import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from docket_format import CODE, card_field  # noqa: E402
+from docket_format import card_field, code_spans  # noqa: E402
 from docket_paths import DEFAULTS, load_marker, Layout, marker_path, report_problems  # noqa: E402
 
 NEW_PLAN = DEFAULTS["plan"]
@@ -138,9 +138,9 @@ class Move:
             return m.group(1) + stash(t) + m.group(3)
 
         out, at = [], 0
-        for c in CODE.finditer(text):  # 코드 안의 [x](y)는 링크가 아니다
-            out += [LINK.sub(link, text[at:c.start()]), c.group(0)]
-            at = c.end()
+        for a, b in code_spans(text):  # 코드 안의 [x](y)는 링크가 아니다
+            out += [LINK.sub(link, text[at:a]), text[a:b]]
+            at = b
         text = "".join(out) + LINK.sub(link, text[at:])
 
         frozen = f.startswith((self.arc, self.lay.dir_of("log"), self.lay.dir_of("decisions"))) or self.lay.is_record(f)

@@ -2,12 +2,6 @@
 
 docket_card.py, docket_precheck.py, docket_job.py, docket_time.py, docket_relocate.py가 함께 쓴다 (ADR-0001). 글을 받아
 값을 돌려주며, 파일을 읽거나 쓰지 않는다. lay는 docket_paths.py의 Layout이다. 형식은 conventions §6과 §9에 있다. 표준 라이브러리만 쓴다.
-
-card와 precheck가 다르게 읽는 것이 있어 함수가 둘씩 있다. T-026에서 하나로 맞춘다:
-  코드 거르기  in_code (card)     strip_code (precheck)     CODE (relocate, strip_code와 같은 기준)
-  카드 필드    card_field (card)  card_fields (precheck)
-  목록 줄      list_lines (card)  list_item (precheck)      phase_tasks의 item (상태를 못 읽는 줄도 작업으로 셈)
-  묶음 줄      batch_lines (card) batch_item (precheck)
 """
 import re
 
@@ -19,43 +13,57 @@ JOBS = ("문서 개정", "구조 점검", "묶음 검증")
 JOB_RE = re.compile(r"^(" + "|".join(JOBS) + r")(?:\s*\(([^)]*)\))?$")
 RUN = "- 진행 중:"
 
-CODE = re.compile(r"```.*?```|`[^`\n]*`", re.S)
+INLINE = re.compile(r"(?<!`)(`+)(?!`)[^\n]*?(?<!`)\1(?!`)")
 
 
 # 코드 거르기
 
 def in_code(lines):
-    """줄마다 코드 블록 안인지."""
-    out, inside = [], False
+    """줄마다 코드 블록 안인지 (Markdown 규칙). 닫지 않은 블록은 끝까지 코드이고, 한 줄로 여닫은 ```x```는 블록이 아니다."""
+    out, fence = [], 0  # 여는 줄의 백틱 수
     for line in lines:
-        if line.lstrip().startswith("```"):
-            out.append(True)
-            inside = not inside
-            continue
-        out.append(inside)
+        m = re.match(r"\s*(`{3,})([^`]*)$", line)
+        out.append(bool(fence or m))
+        if fence and m and len(m.group(1)) >= fence and not m.group(2).strip():
+            fence = 0
+        elif not fence and m:
+            fence = len(m.group(1))
+    return out
+
+
+def plain_lines(text):
+    """코드 블록 밖의 줄: [(줄 번호, 줄)]. 줄 안의 코드 표시는 그대로 둔다."""
+    lines = text.split("\n")
+    return [(n, line) for n, (line, code) in enumerate(zip(lines, in_code(lines))) if not code]
+
+
+def code_spans(text):
+    """코드 블록과 줄 안의 코드의 자리: [(시작, 끝)]."""
+    out, at, lines = [], 0, text.split("\n")
+    for line, code in zip(lines, in_code(lines)):
+        out += [(at, at + len(line))] if code else [(at + m.start(), at + m.end()) for m in INLINE.finditer(line)]
+        at += len(line) + 1
     return out
 
 
 def strip_code(text):
     """코드 블록과 줄 안의 코드를 지운 글. 줄 수는 그대로다."""
-    text = re.sub(r"```.*?```", lambda m: "\n" * m.group(0).count("\n"), text, flags=re.S)
-    return re.sub(r"`[^`\n]*`", "", text)
+    out, at = [], 0
+    for a, b in code_spans(text):
+        out.append(text[at:a])
+        at = b
+    return "".join(out) + text[at:]
 
 
 # 카드 파일
 
-def card_field(text, name):
-    """`- 이름: 값` 줄의 값. 없으면 None."""
-    m = re.search(r"^- " + re.escape(name) + r":(.*)$", text, flags=re.M)
-    return m.group(1).strip() if m else None
+def field_items(text):
+    """`- 필드: 값` 줄 모두: [(필드, 값)]. 값이 비어 있고 아래에 들여 쓴 줄이 이어지면 그것을 값으로 본다.
 
-
-def card_fields(card):
-    """카드의 `- 필드: 값` 줄을 읽는다. 값이 비어 있고 아래에 들여 쓴 줄이 이어지면 그것을 값으로 본다."""
-    fields = {}
-    lines = card.splitlines()
+    콜론 앞에 공백이 있으면 필드가 아니다 (고쳐 쓰는 쪽이 `- 상태:`를 찾으므로 같은 모양만 읽는다). 코드 블록 안의 줄도 읽는다."""
+    out, lines = [], text.split("\n")
     for n, line in enumerate(lines):
-        m = re.match(r"^- ([^:\n]+):(.*)$", line)
+        m = re.match(r"^- ([^:]*[^:\s]):(.*)$", line)
         if not m:
             continue
         value = m.group(2).strip()
@@ -66,8 +74,21 @@ def card_fields(card):
                     break
                 more.append(nxt.strip())
             value = " ".join(more)
-        fields[m.group(1).strip()] = value
-    return fields
+        out.append((m.group(1).strip(), value))
+    return out
+
+
+def card_fields(text):
+    """카드의 {필드: 값}. 두 번 적은 필드는 첫 줄을 쓴다."""
+    out = {}
+    for name, value in field_items(text):
+        out.setdefault(name, value)
+    return out
+
+
+def card_field(text, name):
+    """카드 필드 하나의 값. 없으면 None."""
+    return card_fields(text).get(name)
 
 
 def state_word(value):
@@ -86,44 +107,35 @@ def merged_ids(lay, text):
 
 # 단계 파일
 
-def list_lines(lay, text):
-    """목록 줄: [(줄 번호, ID, 이름, 상태 낱말, 상태 낱말 위치)]."""
-    # 상태 낱말은 마지막 — 뒤 (이름에 —가 있어도 됨)
-    rx = re.compile(r"^- \[(" + lay.task_pattern + r")\]\(([^)\s]+)\)\s*(.*)\s—\s*([^\s,(—]+)[^—]*$")
-    lines = text.splitlines()
-    out = []
-    for n, (line, code) in enumerate(zip(lines, in_code(lines))):
-        m = None if code else rx.match(line)
-        if m:
-            out.append((n, m.group(1), m.group(3), m.group(4), m.span(4)))
-    return out
-
-
 def list_item(lay, line):
-    """목록 줄 하나: (ID, 링크, 상태 낱말 또는 빈 글). 목록 줄이 아니면 None."""
+    """목록 줄 `- [ID](링크) 이름 — 상태`: (ID, 링크, 이름, 상태 낱말, 상태 낱말 위치). 목록 줄이 아니면 None.
+
+    상태 낱말은 마지막 — 뒤에 있다 (이름에 —가 있어도 됨). 상태를 읽을 수 없으면 낱말은 빈 글, 위치는 None."""
     m = re.match(r"^- \[(" + lay.task_pattern + r")\]\(([^)\s]+)\)(.*)$", line)
     if not m:
         return None
-    st = re.search(r"—\s*([^\s,(—]+)[^—]*$", m.group(3))  # 마지막 — 뒤 (이름에 —가 있어도 됨)
-    return m.group(1), m.group(2), st.group(1) if st else ""
+    st = re.match(r"(.*)—\s*([^\s,(—]+)[^—]*$", m.group(3))
+    if not st:
+        return m.group(1), m.group(2), m.group(3).strip(), "", None
+    return m.group(1), m.group(2), st.group(1).strip(), st.group(2), (m.start(3) + st.start(2), m.start(3) + st.end(2))
+
+
+def batch_item(lay, line):
+    """묶음 줄 `- 묶음 B1 (ID, ID): 느린 검증 — 상태`: (묶음 ID, [작업 ID], 느린 검증, 상태 낱말, 상태 낱말 위치). 형식이 틀리면 None."""
+    m = re.match(r"^- 묶음 (B\d+) \(([^)]*)\):\s*(.*?)\s*—\s*([^\s,(—]+)[^—]*$", line)
+    return (m.group(1), lay.task_re.findall(m.group(2)), m.group(3), m.group(4), m.span(4)) if m else None
+
+
+def list_lines(lay, text):
+    """상태가 있는 목록 줄: [(줄 번호, ID, 이름, 상태 낱말, 상태 낱말 위치)]."""
+    items = [(n, list_item(lay, line)) for n, line in plain_lines(text)]
+    return [(n, i[0], i[2], i[3], i[4]) for n, i in items if i and i[4]]
 
 
 def batch_lines(lay, text):
     """묶음 줄: [(줄 번호, 묶음 ID, [작업 ID], 상태 낱말, 상태 낱말 위치)]."""
-    rx = re.compile(r"^- 묶음 (B\d+) \(([^)]*)\):.*\s—\s*([^\s,(—]+)[^—]*$")
-    lines = text.splitlines()
-    out = []
-    for n, (line, code) in enumerate(zip(lines, in_code(lines))):
-        m = None if code else rx.match(line)
-        if m:
-            out.append((n, m.group(1), lay.task_re.findall(m.group(2)), m.group(3), m.span(3)))
-    return out
-
-
-def batch_item(lay, line):
-    """묶음 줄 하나: (묶음 ID, [작업 ID], 느린 검증, 상태 낱말). 형식이 틀리면 None."""
-    m = re.match(r"^- 묶음 (B\d+) \(([^)]*)\):\s*(.*?)\s*—\s*([^\s,(—]+)[^—]*$", line)
-    return (m.group(1), lay.task_re.findall(m.group(2)), m.group(3), m.group(4)) if m else None
+    items = [(n, batch_item(lay, line)) for n, line in plain_lines(text)]
+    return [(n, i[0], i[1], i[3], i[4]) for n, i in items if i]
 
 
 # 옛 형식의 작업 (conventions §6)
@@ -149,20 +161,17 @@ def archived_task(lay, line):
 def phase_tasks(lay, texts):
     """단계 파일들에 적힌 작업: {작업 ID: 끝났는지}. 목록 줄은 상태를 카드에서 읽어야 하므로 끝나지 않은 것으로 둔다."""
     out = {}
-    item = re.compile(r"^- \[(" + lay.task_pattern + r")\]\(")
     for text in texts:
-        lines, sec = text.splitlines(), None
-        for line, code in zip(lines, in_code(lines)):
-            if code:
-                continue
-            b, h, i = checkbox_task(lay, line), heading_task(lay, line), item.match(line)
+        sec = None
+        for _, line in plain_lines(text):
+            b, h, i = checkbox_task(lay, line), heading_task(lay, line), list_item(lay, line)
             old = h[1] if h and h[0] > 1 else None
             if line.startswith("#"):
                 sec = old
             if b:
                 out[b[0]] = b[1]
             elif old or i:
-                out.setdefault(old or i.group(1), False)
+                out.setdefault(old or i[0], False)
             elif sec and is_done(card_field(line, "상태")):
                 out[sec] = True
     return out
@@ -173,10 +182,7 @@ def phase_tasks(lay, texts):
 def must_revise(status_text, task_id):
     """STATUS `## 고칠 문서`에서 `<작업 ID> 전에`인 줄 (conventions §9). 옛 STATUS는 제목에 /docket:revise가 있는 절."""
     secs, name = {}, None
-    lines = status_text.splitlines()
-    for line, code in zip(lines, in_code(lines)):
-        if code:
-            continue
+    for _, line in plain_lines(status_text):
         if line.startswith("## "):
             name = line[3:].strip()
             secs.setdefault(name, [])

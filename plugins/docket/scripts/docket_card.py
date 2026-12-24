@@ -173,13 +173,16 @@ def main(argv):
     phases = phase_files(root, lay)
     hit = None
     for ph in phases:
-        for n, lid, _, _, span in list_lines(lay, read(os.path.join(root, ph))):
+        for n, lid, _, was, span in list_lines(lay, read(os.path.join(root, ph))):
             if lid == tid:
-                hit = (ph, n, span)
+                hit = (ph, n, was, span)
     if not hit:
         print(f"Docket card: 단계 파일 목록에서 {tid}를 찾지 못했습니다. 옛 형식 작업이면 /docket:plan {tid}로 카드로 바꾸세요.", file=sys.stderr)
         return 1
-    phase, n, (a, b) = hit
+    phase, n, was, (a, b) = hit
+    if was not in CARD_STATES:  # 이름에 든 —를 상태로 읽었을 수 있다
+        print(f"Docket card: {phase}의 {tid} 목록 줄에서 상태 '{was}'를 알 수 없어 고치지 않았습니다. 줄 끝에 ' — 대기'처럼 상태를 적으세요.", file=sys.stderr)
+        return 1
     card_rel = lay.card_dir(phase) + tid + ".md"
     card_path = os.path.join(root, card_rel)
     if not os.path.isfile(card_path):
