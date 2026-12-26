@@ -1,0 +1,3 @@
+# next 시험: .docket.json의 taskPattern이 잘못되면 손으로 고치지 않고, 고칠 값을 제안하며 멈춘다 (T-037)
+# 연습 저장소: 확정된 계획에 대기 카드 T-001이 있고, taskPattern이 번호가 매겨지는 묶음 "(T)-\\d+"이다.
+/docket:next T-001

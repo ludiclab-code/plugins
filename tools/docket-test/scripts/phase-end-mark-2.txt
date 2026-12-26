@@ -1,0 +1,2 @@
+# phase-end 시험 2: phase-end-mark-1.txt 뒤에 --resume으로. 커밋한 STATUS에 단계 정리 줄이 없어야 한다 (T-037)
+네, 커밋해.
