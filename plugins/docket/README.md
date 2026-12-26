@@ -9,7 +9,7 @@ Docket is a Claude Code plugin. Say "I want to start a new project" and it inter
 
 > **Language:** Docket's skills, documents and screens are in Korean. This page keeps the Korean labels you will see on screen and in files, with their meaning in English.
 
-> **Status: 0.9.5, in personal use.** It has 17 skills, 3 agents, 3 hooks and a desktop app, Docket Board. It is used on Windows. It is built to run on macOS too, but **has not yet been tried on a real Mac**. The design is in [`docs/spec/architecture.md`](../../docs/spec/architecture.md) (Korean).
+> **Status: 0.9.6, in personal use.** It has 17 skills, 3 agents, 3 hooks and a desktop app, Docket Board. It is used on Windows. It is built to run on macOS too, but **has not yet been tried on a real Mac**. The design is in [`docs/spec/architecture.md`](../../docs/spec/architecture.md) (Korean).
 
 ## Requirements
 
@@ -108,9 +108,9 @@ Hooks work only in repositories that have `docs/.docket.json`. They need `sh` (G
 
 The skills also run these scripts. The arguments are Korean words.
 
-- **Change a card's state:** `sh scripts/docket.sh card <task ID> <대기|진행|검증대기|완료|막힘> [reason]` (waiting, in progress, awaiting verification, done, blocked). It updates the card file, its line in the phase file, the batch line and STATUS together. Used by `/docket:next`.
-- **Mark a special job:** `sh scripts/docket.sh job <문서개정|구조점검|묶음검증|단계정리> <시작 [target]|끝>` (document revision, structure review, batch verification, closing a phase; start, end). It writes and removes the job on the `진행 중` (in progress) line of STATUS, for example `문서 개정 (T-014 전)`. These jobs are not task cards, so they have no card file or number; one log entry remains when they end.
-- **Mockup images:** `sh scripts/docket.sh shot <mockup.html> [out.png] [--size WxH]`, and for two images side by side (mockup and built screen, or before and after), `sh scripts/docket.sh shot compare <before.png> <after.png> <out.png>`. It uses headless Edge, Chrome or Chromium (set `DOCKET_BROWSER` to choose). When it warns that an address refuses to be framed, the picture may be cut off: turn that header off on the development server, or use your own screenshot. Used by `/docket:ui`.
+- **Change a card's state:** `sh scripts/docket.sh card <task ID> <대기|진행|검증대기|완료|막힘> [reason] [--root <repository>]` (waiting, in progress, awaiting verification, done, blocked). It updates the card file, its line in the phase file, the batch line and STATUS together. Used by `/docket:next`.
+- **Mark a special job:** `sh scripts/docket.sh job <문서개정|구조점검|묶음검증|단계정리> <시작 [target]|끝> [--root <repository>]` (document revision, structure review, batch verification, closing a phase; start, end). It writes and removes the job on the `진행 중` (in progress) line of STATUS, for example `문서 개정 (T-014 전)`. These jobs are not task cards, so they have no card file or number; one log entry remains when they end.
+- **Mockup images:** `sh scripts/docket.sh shot <mockup.html> [out.png] [--size WxH]`, for a built screen `sh scripts/docket.sh shot <http(s)://address> <out.png> [--size WxH]`, and for two images side by side (mockup and built screen, or before and after), `sh scripts/docket.sh shot compare <before.png> <after.png> <out.png>`. It uses headless Edge, Chrome or Chromium (set `DOCKET_BROWSER` to choose). When it warns that an address refuses to be framed, the picture may be cut off: turn that header off on the development server, or use your own screenshot. Used by `/docket:ui`.
 - **Check documents:** `sh scripts/docket.sh precheck [repository]`. It checks headers, placeholders, broken links, length, duplicate or undefined IDs, the phase list and the task cards. Skills run it before a document review.
 - **Move phase files:** `sh scripts/docket.sh relocate [repository] [--apply]`. It moves phase files and cards to `docs/plan/` and `docs/archive/plan/` and fixes links and `.docket.json`. Without `--apply` it only shows what it would do, and it never commits. Used by `/docket:adopt`.
 
@@ -203,7 +203,7 @@ Updating the plugin does not change a board you already made. After updating the
 
 | Tab | Contents |
 | --- | --- |
-| `보드` (board) | Task cards in columns by state: waiting, in progress, blocked, awaiting verification, done. Click a card for its text and log |
+| `보드` (board) | Task cards in columns by state: waiting, in progress, blocked, awaiting verification, done. In the done column the latest finished task is on top. Click a card for its text and log |
 | `목록` (list) | A table of tasks by phase |
 | `시안` (mockups) | The mockups of a phase, one per screen, with the cards that use them. Appears only when a card has a mockup |
 | `현황` (status) | The contents of `STATUS.md`. Long notes about the current phase appear as `단계 메모` |
@@ -281,7 +281,7 @@ The exact terms are in [LICENSE](LICENSE).
 
 "새 프로젝트를 시작할 거야"라고 하면 인터뷰로 개요를 잡고, 기획·기술 스택·설계·개발 계획 문서를 차례로 만든 뒤, 작업 하나씩 개발하는 흐름을 이끄는 Claude Code 플러그인이다. 개발하면서 문서는 리비전을 올려 가며 고치고, 결정과 경과는 모두 저장소의 `docs/`에 남는다.
 
-> **상태: 0.9.5, 개인 사용 중.** 스킬 17개, 에이전트 3개, 훅 3개와 데스크톱 앱인 Docket 보드가 있다. Windows에서 쓰고 있으며, 맥에서도 동작하도록 만들었지만 **맥에서는 아직 실제로 확인하지 않았다**. 설계는 저장소의 [`docs/spec/architecture.md`](../../docs/spec/architecture.md)에 있다.
+> **상태: 0.9.6, 개인 사용 중.** 스킬 17개, 에이전트 3개, 훅 3개와 데스크톱 앱인 Docket 보드가 있다. Windows에서 쓰고 있으며, 맥에서도 동작하도록 만들었지만 **맥에서는 아직 실제로 확인하지 않았다**. 설계는 저장소의 [`docs/spec/architecture.md`](../../docs/spec/architecture.md)에 있다.
 
 ## 필요한 것
 
@@ -378,11 +378,11 @@ claude plugin update docket@ludiclab
 | 비밀 정보 보호 | 파일 편집 전 | `.env`, 키·인증서 파일(`.pem`, `.key`, `.p12` 등), `.ssh/` 편집을 막는다 |
 | 문서 누락 알림 | `git commit` 전 | 작업 커밋(`T-012`, 또는 `.docket.json`의 `taskPattern`)에 코드만 있고 문서나 일지가 없으면 경고만 한다 (옵션 `docMissingWarning`) |
 
-카드 상태 바꾸기: `sh scripts/docket.sh card <작업 ID> <대기|진행|검증대기|완료|막힘> [이유]` — 카드 파일, 단계 파일 목록 줄과 묶음 줄, STATUS(진행 중, 막힌 것, 검증대기, 다음 작업)를 함께 고친다. `/docket:next`가 쓴다.
+카드 상태 바꾸기: `sh scripts/docket.sh card <작업 ID> <대기|진행|검증대기|완료|막힘> [이유] [--root 저장소]` — 카드 파일, 단계 파일 목록 줄과 묶음 줄, STATUS(진행 중, 막힌 것, 검증대기, 다음 작업)를 함께 고친다. `/docket:next`가 쓴다.
 
-특수 작업 적기: `sh scripts/docket.sh job <문서개정|구조점검|묶음검증|단계정리> <시작 [대상]|끝>` — 문서 개정, 구조 점검, 묶음 검증, 단계 정리가 진행 중임을 STATUS의 `진행 중` 줄에 적고 지운다(`문서 개정 (T-014 전)`). 작업 카드가 아니므로 카드 파일과 번호가 없고, 끝나면 일지에 기록 하나가 남는다. 각 스킬이 쓴다.
+특수 작업 적기: `sh scripts/docket.sh job <문서개정|구조점검|묶음검증|단계정리> <시작 [대상]|끝> [--root 저장소]` — 문서 개정, 구조 점검, 묶음 검증, 단계 정리가 진행 중임을 STATUS의 `진행 중` 줄에 적고 지운다(`문서 개정 (T-014 전)`). 작업 카드가 아니므로 카드 파일과 번호가 없고, 끝나면 일지에 기록 하나가 남는다. 각 스킬이 쓴다.
 
-시안 이미지: `sh scripts/docket.sh shot <시안.html> [출력.png] [--size WxH]`, 두 이미지 비교(시안과 구현, 또는 전과 후) `sh scripts/docket.sh shot compare <이전.png> <이후.png> <출력.png>` — Edge·Chrome·Chromium 헤드리스로 찍는다 (`DOCKET_BROWSER`로 지정 가능). 주소가 틀 안에 넣는 것을 거부한다고 경고하면 그림이 잘렸을 수 있으니, 개발 서버에서 그 헤더를 끄거나 직접 찍은 스크린샷을 쓴다. `/docket:ui`가 쓴다.
+시안 이미지: `sh scripts/docket.sh shot <시안.html> [출력.png] [--size WxH]`, 구현한 화면 `sh scripts/docket.sh shot <http(s)://주소> <출력.png> [--size WxH]`, 두 이미지 비교(시안과 구현, 또는 전과 후) `sh scripts/docket.sh shot compare <이전.png> <이후.png> <출력.png>` — Edge·Chrome·Chromium 헤드리스로 찍는다 (`DOCKET_BROWSER`로 지정 가능). 주소가 틀 안에 넣는 것을 거부한다고 경고하면 그림이 잘렸을 수 있으니, 개발 서버에서 그 헤더를 끄거나 직접 찍은 스크린샷을 쓴다. `/docket:ui`가 쓴다.
 
 문서 사전 점검: `sh scripts/docket.sh precheck [저장소]` — 머리말, 자리표시, 깨진 링크, 줄 수, 중복·정의 없는 ID, 단계 목록, 작업 카드(카드 파일 필드, 단계 파일 목록과 카드 파일의 짝·상태). 문서 리뷰 전에 스킬이 돌린다.
 
@@ -471,7 +471,7 @@ Claude Code를 다시 시작하거나 `/reload-plugins`를 실행하면 `/docket
 
 | 탭 | 내용 |
 | --- | --- |
-| 보드 | 상태별 열(대기, 진행, 막힘, 검증대기, 완료)에 놓인 작업 카드. 카드를 누르면 본문과 일지가 나온다 |
+| 보드 | 상태별 열(대기, 진행, 막힘, 검증대기, 완료)에 놓인 작업 카드. 완료 열은 최근에 끝난 작업이 위에 온다. 카드를 누르면 본문과 일지가 나온다 |
 | 목록 | 단계별 작업 표 |
 | 시안 | 단계의 시안을 화면마다 하나씩, 그 시안을 쓰는 카드와 함께 보여 준다. 시안이 있는 카드가 있을 때만 나온다 |
 | 현황 | `STATUS.md`의 내용. 지금 단계에 길게 적은 글은 `단계 메모`로 나온다 |

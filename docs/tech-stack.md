@@ -1,6 +1,6 @@
 # Docket 플러그인 기술 스택
 
-- 리비전: 1.6   - 상태: 확정   - 최근 개정: 2026-12-26
+- 리비전: 1.7   - 상태: 확정   - 최근 개정: 2026-12-27
 - 근거: [제작 계획](archive/docket/plan.md) 6.3절·8.4절, [README.md](../README.md) 개발 중 시험, `plugins/docket/`의 코드
 - 표기: [가정] 아직 확인 안 됨(확인 방법 적음), [미정] 아직 안 정함
 
@@ -30,7 +30,7 @@
 | --- | --- |
 | 형식 검사 | `claude plugin validate .` 와 `claude plugin validate plugins/docket` |
 | 실행 | `claude --plugin-dir plugins/docket` [가정] 이 명령으로 연 세션을 확인한 기록이 없음. 터미널에서 직접 실행해 확인 |
-| 전체 테스트 | `python tools/docket-test/test_hooks.py -j 4` (1~2분. 시험마다 프로세스를 나눠 한 번에 네 개까지 돌린다). `-j` 없이 돌리면 하나씩 약 3~4분 |
+| 전체 테스트 | `python tools/docket-test/test_hooks.py -j 8` (코어 16개인 PC에서 1~3분. 시험마다 프로세스를 나눠 한 번에 여덟 개까지 돌린다. 코어가 적으면 수를 줄인다). `-j` 없이 돌리면 하나씩 돌아 더 오래 걸린다 |
 | 시험 일부 | 위 명령 뒤에 클래스나 시험 이름 (예: `python tools/docket-test/test_hooks.py Launcher`) |
 | 링크 검사 | `python tools/docket-test/check_links.py .` (`docs/`, `CLAUDE.md`, 맨 위 README와 플러그인 README) |
 | 문서 사전 점검 | `sh plugins/docket/scripts/docket.sh precheck` |
@@ -55,10 +55,10 @@
 
 | 리비전 | 날짜 | 바뀐 내용 | 이유 |
 | --- | --- | --- | --- |
-| 1.2 | 2026-12-24 | 전체 테스트 시간을 실제에 맞춤, 버전을 올릴 곳에 플러그인 README 두 곳을 더함 | 구조 점검 2026-12-24 2차 R-10 |
 | 1.3 | 2026-12-24 | 형식 검사를 확인해 [가정]을 지움 | 단계 2 정리 |
 | 1.4 | 2026-12-24 | 시안 이미지에 브라우저가 필요하다고 적음 | 단계 3 정리 |
 | 1.5 | 2026-12-26 | 시험을 동시에 돌리는 방법과 일부만 돌리는 방법을 적음 | T-032 |
 | 1.6 | 2026-12-26 | 링크 검사가 보는 파일을 적음 | T-045 |
+| 1.7 | 2026-12-27 | 전체 테스트의 시간을 일지의 기록에 맞춤 | 단계 4 정리 |
 
 이전 이력: [tech-stack.changelog.md](archive/changelog/tech-stack.changelog.md)
