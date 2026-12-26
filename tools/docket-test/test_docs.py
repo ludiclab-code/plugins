@@ -3,6 +3,7 @@ import json
 import os
 import re
 import subprocess
+import sys
 import unittest
 
 from base import AdoptedBase, Base, CardBase, DOCKET_SH, HERE, PHASE_HEAD, card, git, git_init, roadmap, run, write
@@ -368,6 +369,27 @@ def has_browser():
     _s.path.insert(0, os.path.join(os.path.dirname(DOCKET_SH)))
     from docket_shot import find_browser
     return find_browser() is not None
+
+
+class CheckLinks(Base):
+    """이 저장소의 링크 검사(check_links.py). 코드를 거르는 기준은 precheck와 같다."""
+
+    def check(self, readme):
+        write(self.proj, {"plugins/a/README.md": readme, "docs/a.md": "[있음](STATUS.md)\n"})
+        r = subprocess.run([sys.executable, os.path.join(HERE, "check_links.py"), self.proj], capture_output=True,
+                           env={**os.environ, "PYTHONIOENCODING": "utf-8"}, timeout=60)
+        return r.returncode, r.stdout.decode("utf-8").replace("\r\n", "\n"), r.stderr.decode("utf-8")
+
+    def test_plugin_readme(self):
+        self.assertEqual(self.check("[문서](../../docs/a.md#절) [밖](https://example.com) [여기](#절)\n"), (0, "링크 2개 검사, 깨진 링크 0개\n", ""))
+        code, out, _ = self.check("[문서](../../docs/a.md) [없음](../../docs/gone.md)\n")
+        self.assertEqual((code, out), (1, f"깨짐: {os.path.join('plugins', 'a', 'README.md')} → ../../docs/gone.md\n링크 3개 검사, 깨진 링크 1개\n"))
+
+    def test_code_is_not_a_link(self):
+        """전에 쓰던 정규식은 네 개 백틱 블록 안의 세 개 백틱에서 블록이 끝난 것으로 읽었다."""
+        text = "`[a](x1.md)`\n\n```\n[a](x2.md)\n```\n\n````\n```\n[a](x3.md)\n```\n[a](x4.md)\n````\n"
+        self.assertEqual(self.check(text), (0, "링크 1개 검사, 깨진 링크 0개\n", ""))
+        self.assertEqual(self.check(text + "\n[a](x5.md)\n")[0], 1)
 
 
 class Shot(Base):
