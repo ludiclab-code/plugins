@@ -3,10 +3,13 @@ import json
 import os
 import re
 import shutil
+import stat
 import unittest
 from datetime import datetime, timedelta
+from unittest import mock
 
 from base import MOCKUPS, Base, CardBase, PHASE_HEAD, card, docket_format, roadmap, run, spoil, tree, write
+import docket_card
 
 
 class OpenRepo(Base):
@@ -268,6 +271,94 @@ class CardCommand(CardBase):
                 self.assertIn(f"Docket card: {rel} 파일이 UTF-8이 아니어서 멈췄습니다. 아무것도 바꾸지 않았습니다.", err)
                 self.assertNotIn("Traceback", err)
                 self.assertEqual(tree(self.proj), before)
+
+
+class CardWrites(CardBase):
+    """card는 세 문서를 모두 바꾸거나 아무것도 바꾸지 않고, 고치지 않은 줄의 줄 끝을 지킨다."""
+    RELS = ("docs/plan/phase-1/T-002.md", "docs/plan/phase-1.md", "docs/STATUS.md")
+
+    def test_read_only(self):
+        for rel in self.RELS:
+            with self.subTest(rel):
+                p, before = os.path.join(self.proj, rel), tree(self.proj)
+                os.chmod(p, stat.S_IREAD)
+                try:
+                    code, out, err = self.card_cmd("T-002", "완료")
+                finally:
+                    os.chmod(p, stat.S_IREAD | stat.S_IWRITE)
+                self.assertEqual((code, out), (1, ""))
+                self.assertIn(f"Docket card: {rel} 파일에 쓸 수 없어 멈췄습니다 (읽기 전용). 아무것도 바꾸지 않았습니다.", err)
+                self.assertNotIn("Traceback", err)
+                self.assertEqual(tree(self.proj), before)
+
+    def save(self, fail_at, name="replace", back=True):
+        """세 문서를 바꾸다가 fail_at번째 os.replace(또는 put_temp)에서 실패한다. back이 아니면 그 뒤의 되돌리기도 실패한다."""
+        files, calls = docket_card.Files(self.proj), []
+        for rel in self.RELS:
+            files.set(rel, files.read(rel) + "새 줄\n")
+        owner = os if name == "replace" else docket_card
+        real = getattr(owner, name)
+
+        def call(*args):
+            calls.append(args)
+            if len(calls) == fail_at or (len(calls) > fail_at and not back):
+                raise PermissionError(13, "Permission denied")
+            return real(*args)
+        with mock.patch.object(owner, name, call), self.assertRaises(docket_card.CannotWrite) as e:
+            files.save()
+        return str(e.exception)
+
+    def test_failure_on_the_way(self):
+        before = tree(self.proj)
+        for name in ("replace", "put_temp"):
+            for n, rel in enumerate(self.RELS, 1):
+                with self.subTest(name, n=n):
+                    self.assertEqual(self.save(n, name), f"{rel} 파일에 쓸 수 없어 멈췄습니다 (Permission denied). 아무것도 바꾸지 않았습니다.")
+                    self.assertEqual(tree(self.proj), before)  # 임시 파일도 남지 않는다
+
+    def test_cannot_put_back(self):
+        names = set(tree(self.proj))
+        self.assertIn(f"되돌리지 못한 파일: {self.RELS[0]}. git diff로 확인하세요.", self.save(2, back=False))
+        self.assertEqual(set(tree(self.proj)), names)
+
+    def test_linked_document(self):
+        """링크로 둔 문서는 링크를 남기고 원본을 고친다."""
+        p, real = os.path.join(self.proj, "docs", "STATUS.md"), os.path.join(self.tmp, "real.md")
+        shutil.move(p, real)
+        try:
+            os.symlink(real, p)
+        except OSError:
+            self.skipTest("링크를 만들 권한이 없음 (Windows)")
+        self.assertEqual(self.card_cmd("T-002", "진행")[0], 0)
+        self.assertTrue(os.path.islink(p))
+        with open(real, encoding="utf-8") as f:
+            self.assertIn("- 진행 중: T-002 (진행)", f.read())
+
+    def test_line_ends(self):
+        """줄 끝만 다른 저장소에서 같은 명령을 돌리면 줄 끝만 다르고, 섞인 문서에서는 고치지 않은 줄이 그대로다."""
+        lf = {rel: self.read(rel) for rel in self.RELS}
+
+        def go(change):
+            for rel, text in lf.items():
+                with open(os.path.join(self.proj, rel), "wb") as f:
+                    f.write(change(text).encode("utf-8"))
+            for state in ("진행", "막힘", "대기"):
+                self.assertEqual(run(["card", "T-002", state, *(["이유"] if state == "막힘" else []), "--root", self.proj],
+                                     env={"CLAUDE_CONFIG_DIR": self.plain, "CLAUDE_CODE_SESSION_ID": ""})[0], 0)  # 이 PC의 대화 기록을 보지 않는다
+            now = tree(self.proj)
+            return [re.sub(rb"\d+", b"0", now[os.path.normpath(rel)]) for rel in self.RELS]  # 시각과 걸린 시간은 돌릴 때마다 다르다
+
+        plain = go(lambda t: t)
+        self.assertNotIn(b"\r", b"".join(plain))
+        self.assertEqual(go(lambda t: t.replace("\n", "\r\n")), [x.replace(b"\n", b"\r\n") for x in plain])
+
+        def mixed(text):  # 짝수 번째 줄만 CRLF
+            return "".join(x.replace("\n", "\r\n") if n % 2 else x for n, x in enumerate(text.splitlines(keepends=True)))
+        for rel, raw in zip(self.RELS, go(mixed)):
+            left = raw.decode("utf-8").splitlines(keepends=True)
+            for x in mixed(lf[rel]).splitlines(keepends=True):
+                if not x.startswith(("- 상태:", "- [T-002]", "- 진행 중:", "- 없음")) and x.strip():
+                    self.assertIn(re.sub(r"\d+", "0", x), left)
 
 
 class JobNotUtf8(CardBase):

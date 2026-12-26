@@ -15,12 +15,14 @@
                  아니면 대기 (conventions §6 묶음 검증).
 진행으로 바꿀 때 STATUS `## 고칠 문서`에 `<ID> 전에`인 줄이 있으면 아무것도 고치지 않고 멈춘다 (conventions §9).
 카드의 `시안` 줄에 `필요`나 `초안`이 하나라도 있어도 멈춘다 (conventions §16). 이미 진행 중인 카드도 같다.
-종료 코드 0 = 고침, 3 = 먼저 할 일이 있음 (고칠 문서 또는 확정되지 않은 시안), 1 = 고칠 수 없음 (카드를 못 찾음, .docket.json의 잘못된 값 등), 2 = Docket 저장소가 아님 또는 사용법 오류.
+종료 코드 0 = 고침, 3 = 먼저 할 일이 있음 (고칠 문서 또는 확정되지 않은 시안), 1 = 고칠 수 없음 (카드를 못 찾음, .docket.json의 잘못된 값, 쓸 수 없는 파일 등. 문서는 모두 전과 같고, 되돌리지 못한 파일이 있으면 이름을 알린다), 2 = Docket 저장소가 아님 또는 사용법 오류.
 표준 라이브러리만 쓴다.
 """
+import difflib
 import glob
 import os
 import re
+import shutil
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -31,10 +33,34 @@ from docket_paths import NotUtf8, open_repo, read_text, stop_not_utf8, take_root
 from docket_time import stamp_card  # noqa: E402
 
 USAGE = "사용법: docket.sh card <작업 ID> <대기|진행|검증대기|완료|막힘> [막힘 이유] [--root 폴더]"
+TEMP = ".docket-tmp"  # save가 쓰는 임시 파일의 끝 이름
+
+
+class CannotWrite(Exception):
+    """쓸 수 없는 문서. str()은 사용자에게 보일 이유."""
+
+
+def keep_ends(old, new):
+    """새 글(LF)에 옛 글의 줄 끝을 준다. 섞여 있으면 고치지 않은 줄은 그대로, 고친 줄은 그 자리의 옛 줄을 따른다."""
+    if "\r\n" not in old:
+        return new
+    if old.count("\r\n") == old.count("\n"):
+        return new.replace("\n", "\r\n")
+    was, out = old.splitlines(keepends=True), []
+    lines = new.splitlines(keepends=True)
+    plain = [x.replace("\r\n", "\n") for x in was]
+    for _, i, i2, j, j2 in difflib.SequenceMatcher(None, plain, lines, autojunk=False).get_opcodes():
+        for n, line in enumerate(lines[j:j2]):
+            like = was[min(i + n, max(i2 - 1, i), len(was) - 1)]
+            out.append(line.replace("\n", "\r\n") if like.endswith("\r\n") else line)
+    return "".join(out)
 
 
 class Files:
-    """저장소의 글. set한 새 글은 save할 때 한꺼번에 쓰고, 그 전에도 read가 새 글을 돌려준다. 경로는 저장소 기준이다."""
+    """저장소의 글. set한 새 글은 save할 때 한꺼번에 쓰고, 그 전에도 read가 새 글을 돌려준다. 경로는 저장소 기준이다.
+
+    글의 줄 끝은 늘 LF로 주고받는다. 파일의 줄 끝은 save가 지킨다.
+    """
 
     def __init__(self, root):
         self.root, self.new = root, {}
@@ -54,11 +80,52 @@ class Files:
         self.new[rel] = text
 
     def save(self):
-        # 먼저 모두 바꿔 본다. 쓸 수 없는 글자가 있으면 파일을 비우기 전에 멈춘다
-        data = {rel: text.encode("utf-8") for rel, text in self.new.items()}
-        for rel, raw in data.items():
-            with open(self.path(rel), "wb") as f:
-                f.write(raw)
+        """모두 쓰거나 아무것도 바꾸지 않는다. 새 글을 옆의 임시 파일에 다 쓴 뒤 하나씩 바꿔 끼우고, 실패하면 되돌린다."""
+        todo = []  # (문서, 실제 파일, 옛 바이트, 새 바이트)
+        for rel, text in self.new.items():
+            path = os.path.realpath(self.path(rel))  # 링크로 둔 문서는 링크를 남기고 원본을 고친다
+            with open(path, "rb") as f:
+                old = f.read()
+            new = keep_ends(old.decode("utf-8"), text).encode("utf-8")
+            if new != old:
+                todo.append((rel, path, old, new))
+        for rel, path, _, _ in todo:
+            # 바꿔 끼우기는 읽기 전용 파일도 덮을 수 있는 OS가 있어 먼저 본다
+            if not os.stat(path).st_mode & 0o222 or not os.access(path, os.W_OK):
+                raise CannotWrite(f"{rel} 파일에 쓸 수 없어 멈췄습니다 (읽기 전용). 아무것도 바꾸지 않았습니다.")
+        done = []
+        try:
+            for rel, path, _, new in todo:
+                put_temp(path, new)
+            for rel, path, old, _ in todo:
+                os.replace(path + TEMP, path)
+                done.append((rel, path, old))
+        except OSError as e:
+            left = [r for r, p, old in done if not put_back(p, old)]
+            raise CannotWrite(f"{rel} 파일에 쓸 수 없어 멈췄습니다 ({e.strerror or e}). " + (
+                f"되돌리지 못한 파일: {', '.join(left)}. git diff로 확인하세요." if left else "아무것도 바꾸지 않았습니다.")) from None
+        finally:
+            for _, path, _, _ in todo:
+                try:
+                    os.remove(path + TEMP)
+                except OSError:
+                    pass  # 바꿔 끼운 것은 이미 없다
+
+
+def put_temp(path, data):
+    with open(path + TEMP, "wb") as f:
+        f.write(data)
+    shutil.copymode(path, path + TEMP)
+
+
+def put_back(path, data):
+    """바꿔 끼운 파일을 옛 글로 되돌린다. 되돌렸으면 True."""
+    try:
+        put_temp(path, data)
+        os.replace(path + TEMP, path)
+        return True
+    except OSError:
+        return False
 
 
 def phase_files(files, lay):
@@ -248,6 +315,9 @@ def main(argv):
         return change(root, lay, tid, state, reason)
     except NotUtf8 as e:
         return stop_not_utf8(e, "Docket card")
+    except CannotWrite as e:
+        print(f"Docket card: {e}", file=sys.stderr)
+        return 1
 
 
 def change(root, lay, tid, state, reason):
