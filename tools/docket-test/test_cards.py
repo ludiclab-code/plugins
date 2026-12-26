@@ -419,7 +419,8 @@ class JobCommand(CardBase):
 
     def test_start_and_end(self):
         before = self.read("docs/STATUS.md")
-        for kind, target, want in (("문서개정", "T-002 전", "문서 개정 (T-002 전)"), ("구조점검", "", "구조 점검"), ("묶음 검증", "B1 (급함)", "묶음 검증 (B1 급함)")):
+        for kind, target, want in (("문서개정", "T-002 전", "문서 개정 (T-002 전)"), ("구조점검", "", "구조 점검"), ("묶음 검증", "B1 (급함)", "묶음 검증 (B1 급함)"),
+                                   ("단계정리", "단계 4", "단계 정리 (단계 4)")):
             code, _, err = self.job(kind, "시작", *([target] if target else []))
             self.assertEqual(code, 0, err)
             self.assertEqual(self.running(), "- 진행 중: " + want)
@@ -434,6 +435,12 @@ class JobCommand(CardBase):
         self.assertEqual(code, 3)
         self.assertIn("묶음 검증 (B1)", err)
         self.assertEqual(self.running(), "- 진행 중: 묶음 검증 (B1)")
+        self.job("묶음검증", "끝")
+        self.job("단계정리", "시작", "단계 4")
+        code, _, err = self.job("문서개정", "시작", "고칠 문서")
+        self.assertEqual(code, 3)
+        self.assertIn("단계 정리 (단계 4)", err)
+        self.assertEqual(self.running(), "- 진행 중: 단계 정리 (단계 4)")
 
     def test_beside_a_card(self):
         self.card_cmd("T-002", "막힘", "스펙")

@@ -389,6 +389,57 @@ class BoardDone(unittest.TestCase):
 
 
 @unittest.skipUnless(shutil.which("node"), "node가 없음")
+class BoardJobs(unittest.TestCase):
+    """STATUS의 특수 작업을 보드가 진행 열에 보인다."""
+
+    def test_same_names(self):
+        """보드와 docket_format.py가 같은 이름을 쓴다."""
+        self.assertEqual(run_node(cut("const JOBS =", "const jico =") + "console.log(JSON.stringify(Object.values(JOBS).map(j => j.t)));"), list(docket_format.JOBS))
+
+    def column(self, line, state="완료", talk="null"):
+        """진행 열을 그대로 만들어 [진행 열, 카드가 없을 때의 안내인가, 개수]를 얻는다. talk: [t, ans]"""
+        files = BoardPhases.project([(1, "phase-1.md", "진행")], "개발 단계 1 (phase-1.md)", BoardPhases.phase(1, state) if state else {})
+        files["docs/STATUS.md"] = files["docs/STATUS.md"].replace("- 진행 중: 없음", "- 진행 중: " + line)
+        page = board_page()
+        i = page.index("  board() {")
+        js = cut("const jico =", "const live =") + cut("const latest =", "const recBtn") + cut("const holds =", "const PACE =") + cut("function redo(p)", "const locks =") + cut("function running(o)", "function spot(o)")
+        js += "const VIEW = {" + page[i:page.index("  list() {", i)] + "};\n" + """
+            const cur = {ui: {done: 30}}, chosen = () => "*", all = () => P.phases.flatMap(h => h.cards), shown = all, roomy = () => true, revising = () => "", road = () => "", able = () => true, SC = {},
+              ico = () => "", esc = x => x, star = l => l[0], recBtn = () => "", cardBtn = c => c.id, bigCard = cardBtn, DOTS = "";
+            const col = talk => { cur.p = P; [cur.t, cur.ans] = talk || []; const h = VIEW.board(), s = (h.split('data-col="진행"')[1] || "").split("</section>")[0]; return [s.replace(/<svg.*?<\\/svg>/g, ""), h.includes("작업 카드를 만들기까지"), (s.match(/<span>(\\d+)</) || [])[1] || ""]; };"""
+        return read_project(files, [], f"col({talk})", js)
+
+    def test_phase_end(self):
+        """단계 정리가 STATUS에 있으면 진행 열에 보이고, 지워지면 없어진다. 개수에는 넣지 않는다."""
+        line = "단계 정리 (단계 1)"
+        html, _, n = self.column(line, talk='[{live: true, work: true, cmd: "/docket:phase-end", cmdAt: 1}]')
+        self.assertIn('data-job="phase-end"', html)
+        self.assertIn("<b>단계 1</b>", html)
+        self.assertNotIn("이어서 하기", html)
+        self.assertEqual(n, "0")
+        self.assertNotIn("data-job", self.column("없음")[0])
+
+    def test_phase_end_stopped(self):
+        """움직이는 대화가 없으면 멈춤으로 보이고 이어서 할 수 있다. 다른 특수 작업과 같다."""
+        for line, name, cmd in (("단계 정리 (단계 1)", "단계 1 — 멈춤", "/docket:phase-end 단계 1"), ("구조 점검", "멈춤", "/docket:restructure")):
+            with self.subTest(line):
+                html = self.column(line)[0]
+                self.assertIn(f"<b>{name}</b>", html)
+                self.assertIn(f'data-run="{cmd}"', html)
+                late = '[{live: false, work: true, busy: true, cmd: "/docket:next", cmdAt: 1}]'  # 다음 작업을 시키는 것은 이 일을 이어서 하는 것이 아니다
+                self.assertIn(f"<b>{name}</b>", self.column(line, talk=late)[0])
+                self.assertNotIn("멈춤", self.column("문서 개정 (고칠 문서)", talk=late)[0])
+
+    def test_phase_end_after_archive(self):
+        """단계 파일을 보관 폴더로 옮겨 카드가 없어도 커밋할 때까지 보인다. 단계 정리가 아니면 전처럼 안내가 나온다."""
+        self.assertIn('data-job="phase-end"', self.column("단계 정리 (단계 1)", state="")[0])
+        self.assertEqual(self.column("없음", state="")[1], True)
+        code = cut("const esc =", "\n") + cut("const JOBS =", "const jico =") + cut("const named =", "\n") + cut("function before(p)", "const cells =") + """const projs = new Map(), l = [{name: "개발 계획", now: true}];
+            console.log(JSON.stringify([{k: "phase-end", of: "단계 1"}, null].map(job => before({stages: l, job})[1][1])));"""
+        self.assertEqual(run_node(code), ["<p>단계 정리 (단계 1)</p>", "<p>없음</p>"])  # 위쪽 요약
+
+
+@unittest.skipUnless(shutil.which("node"), "node가 없음")
 class BoardReply(unittest.TestCase):
     """대화 기록에서 답을 읽는 reply를 그대로 돌린다. 앱의 파일과 명령은 대역이다."""
 

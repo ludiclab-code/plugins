@@ -109,7 +109,7 @@ Hooks work only in repositories that have `docs/.docket.json`. They need `sh` (G
 The skills also run these scripts. The arguments are Korean words.
 
 - **Change a card's state:** `sh scripts/docket.sh card <task ID> <대기|진행|검증대기|완료|막힘> [reason]` (waiting, in progress, awaiting verification, done, blocked). It updates the card file, its line in the phase file, the batch line and STATUS together. Used by `/docket:next`.
-- **Mark a special job:** `sh scripts/docket.sh job <문서개정|구조점검|묶음검증> <시작 [target]|끝>` (document revision, structure review, batch verification; start, end). It writes and removes the job on the `진행 중` (in progress) line of STATUS, for example `문서 개정 (T-014 전)`. These jobs are not task cards, so they have no card file or number; one log entry remains when they end.
+- **Mark a special job:** `sh scripts/docket.sh job <문서개정|구조점검|묶음검증|단계정리> <시작 [target]|끝>` (document revision, structure review, batch verification, closing a phase; start, end). It writes and removes the job on the `진행 중` (in progress) line of STATUS, for example `문서 개정 (T-014 전)`. These jobs are not task cards, so they have no card file or number; one log entry remains when they end.
 - **Mockup images:** `sh scripts/docket.sh shot <mockup.html> [out.png] [--size WxH]`, and for two images side by side (mockup and built screen, or before and after), `sh scripts/docket.sh shot compare <before.png> <after.png> <out.png>`. It uses headless Edge, Chrome or Chromium (set `DOCKET_BROWSER` to choose). When it warns that an address refuses to be framed, the picture may be cut off: turn that header off on the development server, or use your own screenshot. Used by `/docket:ui`.
 - **Check documents:** `sh scripts/docket.sh precheck [repository]`. It checks headers, placeholders, broken links, length, duplicate or undefined IDs, the phase list and the task cards. Skills run it before a document review.
 - **Move phase files:** `sh scripts/docket.sh relocate [repository] [--apply]`. It moves phase files and cards to `docs/plan/` and `docs/archive/plan/` and fixes links and `.docket.json`. Without `--apply` it only shows what it would do, and it never commits. Used by `/docket:adopt`.
@@ -221,10 +221,10 @@ Updating the plugin does not change a board you already made. After updating the
   - Everything is read from the documents, the Claude Code transcript and Git, so it uses no tokens. A narrow window shows only the steps and the current action.
 - When a card changes state, it moves to its new column in a short animation. It does not animate if your system is set to reduce motion.
 - A finished task does not move to done until it is committed. It stays in the in-progress column at the `커밋` step with a `커밋하기` (commit) button, and verified tasks stay there in their batch card.
-- Document revision (pink), structure review (purple) and batch verification (orange) appear as **special cards** with an icon. They are not tasks, so they do not count toward totals or progress.
-  - When due, revision and structure review appear at the top of the waiting column, and batch verification in the awaiting-verification column.
+- Document revision (pink), structure review (purple), batch verification (orange) and closing a phase (teal) appear as **special cards** with an icon. They are not tasks, so they do not count toward totals or progress.
+  - When due, revision and structure review appear at the top of the waiting column, and batch verification in the awaiting-verification column. Closing a phase shows only while it runs; start it with the `단계 정리` button.
   - Once started, the card moves to the in-progress column. `응답 대기 중` is added while Claude waits for your answer. A batch card takes its task cards along.
-  - When finished, a thin dated line stays in the done column. Click it for the result in the log.
+  - When finished, a thin dated line stays in the done column (not for closing a phase, whose cards move to the archive). Click it for the result in the log.
   - If the work was interrupted, for example because the app was closed, a dashed card offers `이어서 하기` (continue).
 - A batch card is orange when it is time to verify, pale while it still has to wait, and green in the in-progress column when only the commit is left.
 - When documents must be fixed before the next task, a revision card appears at the top of the waiting column, the task shows `개정 먼저` (revise first), and the start button becomes `문서 고치고 시작` (fix documents and start). If there are also later ones, you get two buttons, for example "fix only 1 and start" and "fix all 3 and start". Either way, one approval carries on into the task. Documents that can wait are folded into one line.
@@ -380,7 +380,7 @@ claude plugin update docket@ludiclab
 
 카드 상태 바꾸기: `sh scripts/docket.sh card <작업 ID> <대기|진행|검증대기|완료|막힘> [이유]` — 카드 파일, 단계 파일 목록 줄과 묶음 줄, STATUS(진행 중, 막힌 것, 검증대기, 다음 작업)를 함께 고친다. `/docket:next`가 쓴다.
 
-특수 작업 적기: `sh scripts/docket.sh job <문서개정|구조점검|묶음검증> <시작 [대상]|끝>` — 문서 개정, 구조 점검, 묶음 검증이 진행 중임을 STATUS의 `진행 중` 줄에 적고 지운다(`문서 개정 (T-014 전)`). 작업 카드가 아니므로 카드 파일과 번호가 없고, 끝나면 일지에 기록 하나가 남는다. 각 스킬이 쓴다.
+특수 작업 적기: `sh scripts/docket.sh job <문서개정|구조점검|묶음검증|단계정리> <시작 [대상]|끝>` — 문서 개정, 구조 점검, 묶음 검증, 단계 정리가 진행 중임을 STATUS의 `진행 중` 줄에 적고 지운다(`문서 개정 (T-014 전)`). 작업 카드가 아니므로 카드 파일과 번호가 없고, 끝나면 일지에 기록 하나가 남는다. 각 스킬이 쓴다.
 
 시안 이미지: `sh scripts/docket.sh shot <시안.html> [출력.png] [--size WxH]`, 두 이미지 비교(시안과 구현, 또는 전과 후) `sh scripts/docket.sh shot compare <이전.png> <이후.png> <출력.png>` — Edge·Chrome·Chromium 헤드리스로 찍는다 (`DOCKET_BROWSER`로 지정 가능). 주소가 틀 안에 넣는 것을 거부한다고 경고하면 그림이 잘렸을 수 있으니, 개발 서버에서 그 헤더를 끄거나 직접 찍은 스크린샷을 쓴다. `/docket:ui`가 쓴다.
 
@@ -489,10 +489,10 @@ Claude Code를 다시 시작하거나 `/reload-plugins`를 실행하면 `/docket
 - 카드의 상태가 바뀌면 다른 열로 옮겨 가는 모습이 짧게 보인다. 컴퓨터 설정에서 움직임을 줄였으면 바로 바뀐다.
 - 화면 탭은 프로젝트마다 마지막에 고른 것을 따로 기억한다.
 - 끝낸 작업은 커밋할 때까지 `완료`로 가지 않는다. 일반 작업은 `진행` 열에서 `커밋` 단계로 `커밋하기` 버튼과 함께, 검증한 작업은 `진행` 열의 묶음 카드에 남는다.
-- 문서 개정(분홍), 구조 점검(보라), 묶음 검증(주황)은 아이콘이 붙은 **특수 카드**로 나온다. 작업이 아니므로 개수와 진행률에는 넣지 않는다.
-  - 할 때가 되면 문서 개정과 구조 점검은 `대기` 열 맨 위에, 묶음 검증은 `검증대기` 열에 나온다.
+- 문서 개정(분홍), 구조 점검(보라), 묶음 검증(주황), 단계 정리(청록)는 아이콘이 붙은 **특수 카드**로 나온다. 작업이 아니므로 개수와 진행률에는 넣지 않는다.
+  - 할 때가 되면 문서 개정과 구조 점검은 `대기` 열 맨 위에, 묶음 검증은 `검증대기` 열에 나온다. 단계 정리는 하는 동안에만 나오고, `단계 정리` 버튼으로 시작한다.
   - 시작하면 `진행` 열로 옮겨진다. Claude가 답을 기다리면 `응답 대기 중`이 붙는다. 묶음 검증은 검증하는 작업 카드를 품고 함께 옮겨진다.
-  - 끝나면 `완료` 열에 날짜가 붙은 얇은 줄로 남는다. 누르면 일지에 적힌 결과가 나온다.
+  - 끝나면 `완료` 열에 날짜가 붙은 얇은 줄로 남는다(단계 정리는 카드가 보관되므로 남지 않는다). 누르면 일지에 적힌 결과가 나온다.
   - 앱을 닫는 등으로 도중에 멈추면 점선 카드에 `이어서 하기`가 나온다. 하던 데부터 이어서 한다.
 - `검증대기` 열의 묶음 카드는 검증할 때가 되면 주황색, 아직 기다릴 것이면 연한 색이다. 검증을 마치고 커밋만 남으면 `진행` 열에 초록색으로 나온다.
 - 다음 작업 전에 꼭 고칠 문서가 있으면 `대기` 열 맨 위에 문서 개정 카드가 나오고, 그 작업 카드에는 `개정 먼저`가 붙는다. 시작 버튼은 `문서 고치고 시작`으로 바뀐다. 나중에 고칠 것도 남아 있으면 `1건만 고치고 시작`과 `3건 모두 고치고 시작`처럼 두 버튼이 나오고, 어느 쪽이든 승인 한 번으로 작업까지 이어진다. 고치는 동안 작업 카드에는 `문서 고치는 중`이 붙는다. 나중에 해도 되는 것은 `나중에 고칠 문서 n건` 한 줄로 접혀 있고, 펴면 목록이 나온다. 꼭 고칠 것이 없을 때는 여기에 `모두 고치기`가 있다. `STATUS.md`의 `고칠 문서`를 읽는다.

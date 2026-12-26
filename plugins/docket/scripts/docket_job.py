@@ -1,6 +1,6 @@
-"""Docket 특수 작업(문서 개정, 구조 점검, 묶음 검증)이 진행 중임을 STATUS에 적고 지운다.
+"""Docket 특수 작업(문서 개정, 구조 점검, 묶음 검증, 단계 정리)이 진행 중임을 STATUS에 적고 지운다.
 
-사용법: sh <plugin>/scripts/docket.sh job <문서개정|구조점검|묶음검증> <시작 [대상]|끝> [--root 저장소]
+사용법: sh <plugin>/scripts/docket.sh job <문서개정|구조점검|묶음검증|단계정리> <시작 [대상]|끝> [--root 저장소]
 
 작업 카드가 아니므로 카드 파일이 없고, 상태는 STATUS `- 진행 중:` 줄에만 적는다 (conventions §6).
   - 진행 중: 문서 개정 (T-014 전)
@@ -17,7 +17,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from docket_format import JOBS, RUN, join_run, split_run  # noqa: E402
 from docket_paths import NotUtf8, open_repo, read_text, stop_not_utf8, take_root  # noqa: E402
 
-USAGE = "사용법: docket.sh job <문서개정|구조점검|묶음검증> <시작 [대상]|끝> [--root 폴더]"
+USAGE = "사용법: docket.sh job <문서개정|구조점검|묶음검증|단계정리> <시작 [대상]|끝> [--root 폴더]"
 
 
 def main(argv):

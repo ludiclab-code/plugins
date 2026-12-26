@@ -468,7 +468,7 @@ async function tally(o, c) { // 아직 커밋하지 않은 변경의 크기. 읽
   } catch { o.diff = {id: c.id, at: Date.now(), n: 0, add: 0, del: 0, work: false}; } finally { o.tallying = false; }
 }
 /* 특수 카드: 작업이 아니지만 할 때가 있고 진행되는 일. 대기(할 때가 됨) → 진행 → 완료 열의 기록 한 줄. 개수와 진행률에는 넣지 않는다 (conventions §6) */
-const JOBS = {revise: {t: "문서 개정", c: "h1", i: '<path d="M10.5 2.5l3 3L6 13l-3.5.5L3 10z"/>'}, restructure: {t: "구조 점검", c: "h4", i: '<circle cx="7" cy="7" r="4.3"/><path d="M10.3 10.3L14 14"/>'}, verify: {t: "묶음 검증", c: "s-check", i: '<path d="M2 4.5l1.3 1.3L5.6 3.4M2 11l1.3 1.3 2.3-2.4M8.5 5H14M8.5 11.5H14"/>'}};
+const JOBS = {revise: {t: "문서 개정", c: "h1", i: '<path d="M10.5 2.5l3 3L6 13l-3.5.5L3 10z"/>'}, restructure: {t: "구조 점검", c: "h4", i: '<circle cx="7" cy="7" r="4.3"/><path d="M10.3 10.3L14 14"/>'}, verify: {t: "묶음 검증", c: "s-check", i: '<path d="M2 4.5l1.3 1.3L5.6 3.4M2 11l1.3 1.3 2.3-2.4M8.5 5H14M8.5 11.5H14"/>'}, "phase-end": {t: "단계 정리", c: "h2", i: '<path d="M2 3h12v3H2zM3 6v7h10V6M6.3 9h3.4"/>'}};
 const jobIn = s => { const k = Object.keys(JOBS).find(k => s.startsWith(JOBS[k].t)); return k && {k, rest: s.slice(JOBS[k].t.length)}; }; // 특수 작업의 이름으로 시작하는 글: 종류와 나머지. 일지의 제목과 STATUS의 진행 중 줄을 읽는다
 const jico = k => `<svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${JOBS[k].i}</svg>`;
 const named = j => JOBS[j.k].t + (j.of ? ` (${j.of})` : "");
@@ -508,7 +508,7 @@ function revising(p) { // 꼭 고칠 것은 눈에 띄는 카드로, 나중에 �
 }
 function running(o) { // 지금 하는 특수 작업. STATUS의 진행 중 줄이 기준이고, 줄이 아직 없거나 예전 플러그인이면 시킨 명령으로 짐작한다
   if (!o?.p) return null; const [, n] = told(o), m = mood(o), j = o.p.job, r = redo(o.p);
-  if (j) { o.saw = {k: j.k, at: Date.now()}; const on = !!m && (!n || n === j.k || n === "next" && j.k !== "restructure"); if (on) o.quiet = 0; else o.quiet ||= Date.now(); // 답을 읽어 오는 잠깐은 멈춘 것으로 보지 않는다
+  if (j) { o.saw = {k: j.k, at: Date.now()}; const on = !!m && (!n || n === j.k || n === "next" && ["revise", "verify"].includes(j.k)); /* next가 스스로 하는 것 */ if (on) o.quiet = 0; else o.quiet ||= Date.now(); // 답을 읽어 오는 잠깐은 멈춘 것으로 보지 않는다
     return {...j, id: j.k === "revise" ? (j.of.match(/^(\S+) 전$/) || [])[1] || "" : "", l: j.k === "revise" ? r?.l : null, stop: !on && (!o.t?.live || Date.now() - o.quiet > 5000)}; }
   const k = n === "next" ? "revise" : n; if (o.saw && o.saw.k === k && o.saw.at > Math.max(o.t?.cmdAt || 0, o.ans?.cmdAt || 0)) return null; // 이번에 시킨 일은 끝나 줄이 지워졌다
   const f = fixing(o); if (f) return {k: "revise", of: "", id: f.id, l: f.l};
@@ -519,7 +519,7 @@ const sign = o => { const r = running(o); return r ? [r.k, r.of, r.id, !!r.stop]
 const ours = (r, g) => { const w = r.of.split(/[\s,]+/).filter(Boolean), l = g.job.split(" "); return !w.length || w.some(x => l.includes(x)); }; // 이 묶음이 지금 검증하는 것인가
 function doing(p, r, g) { // 진행 열의 특수 카드
   const base = dirOf(p.L.status), of = /^[\w가-힣 .,/§-]+$/.test(r.of) ? r.of : "", t = r.k === "verify" ? g?.t || r.of : r.id ? `${r.id} 시작 전` : r.of === "고칠 문서" ? "고칠 문서 정리" : r.of;
-  const why = r.stop ? "시작했지만 지금 이 보드에서 움직이는 Claude가 없습니다. 하던 데부터 이어서 할 수 있습니다." : r.k === "verify" ? "느린 검증을 한 번에 하고 있습니다. 통과한 작업은 커밋하면 완료로 넘어갑니다." : r.k === "restructure" ? "코드 구조를 살펴보고 있습니다. 결과를 처리하고 커밋하면 완료 열에 기록이 남습니다." : r.id ? "문서를 고치고 있습니다. 개정안을 승인하면 커밋하고 이어서 시작합니다." : "문서를 고치고 있습니다. 개정안을 승인하고 커밋하면 완료 열에 기록이 남습니다.";
+  const why = r.stop ? "시작했지만 지금 이 보드에서 움직이는 Claude가 없습니다. 하던 데부터 이어서 할 수 있습니다." : r.k === "verify" ? "느린 검증을 한 번에 하고 있습니다. 통과한 작업은 커밋하면 완료로 넘어갑니다." : r.k === "restructure" ? "코드 구조를 살펴보고 있습니다. 결과를 처리하고 커밋하면 완료 열에 기록이 남습니다." : r.k === "phase-end" ? "문서를 살펴보고, 돌아보고, 끝난 단계를 보관하고 있습니다. 커밋하면 다음 단계를 계획할 수 있습니다." : r.id ? "문서를 고치고 있습니다. 개정안을 승인하면 커밋하고 이어서 시작합니다." : "문서를 고치고 있습니다. 개정안을 승인하고 커밋하면 완료 열에 기록이 남습니다.";
   const cmd = !r.stop ? "" : r.id && safeId(r.id) ? `/docket:next ${r.id}` : `/docket:${r.k}${of ? " " + of : r.k === "revise" ? " 하던 개정 이어서" : ""}`;
   return box({job: g?.job || r.k, hot: JOBS[r.k].c + (r.stop ? " stopped" : ""), t: (t || "") + (r.stop ? `${t ? " — " : ""}멈춤` : ""), why, cmd, go: "이어서 하기"}, (r.stop ? "" : `<div data-hist=""></div>`) + (g ? `<div class="in">${g.cards.map(cardBtn).join("")}</div>` : r.l?.length ? `<details><summary>고칠 것 보기</summary><ul>${r.l.map(x => `<li>${md(x, base)}</li>`).join("")}</ul></details>` : ""));
 }
@@ -603,8 +603,8 @@ const views = {
   shots: () => gallery(),
   board() {
     const cs = shown(), cols = STATES.filter(s => s !== "막힘" || cs.some(c => c.state === s));
-    if (!all().length) return `<div class="box"><h2>작업 카드를 만들기까지</h2><p class="dim">한 단계를 마치고 확정하면 다음 단계의 버튼이 켜집니다. 질문은 아래에 나옵니다.</p>${road(P.stages)}</div>`;
-    const r = running(cur), gs = groups(P), now = r?.k === "verify" ? gs.filter(g => ours(r, g)) : [], pend = gs.filter(g => g.pend && !now.includes(g)), has = new Set(cs), inCol = l => l.map(g => ({...g, cards: g.cards.filter(c => has.has(c))})).filter(g => g.cards.length), held = l => `<div class="in">${l.map(cardBtn).join("")}</div>`, moved = [...inCol(now), ...inCol(pend)], away = new Set(moved.flatMap(g => g.cards)); // 검증하는 묶음과 커밋만 남은 묶음은 진행 열에 둔다
+    const r = running(cur); if (!all().length && r?.k !== "phase-end") return `<div class="box"><h2>작업 카드를 만들기까지</h2><p class="dim">한 단계를 마치고 확정하면 다음 단계의 버튼이 켜집니다. 질문은 아래에 나옵니다.</p>${road(P.stages)}</div>`;
+    const gs = groups(P), now = r?.k === "verify" ? gs.filter(g => ours(r, g)) : [], pend = gs.filter(g => g.pend && !now.includes(g)), has = new Set(cs), inCol = l => l.map(g => ({...g, cards: g.cards.filter(c => has.has(c))})).filter(g => g.cards.length), held = l => `<div class="in">${l.map(cardBtn).join("")}</div>`, moved = [...inCol(now), ...inCol(pend)], away = new Set(moved.flatMap(g => g.cards)); // 검증하는 묶음과 커밋만 남은 묶음은 진행 열에 둔다
     const html = cols.map(s => {
       let list = cs.filter(c => c.state === s && !away.has(c)); if (s === "완료") list = latest(list);
       let n = list.length + (s === "진행" ? away.size : 0), more = "", note = "", rec = s === "완료" ? records(list) : new Map(), row = c => (rec.get(c.id) || []).map(recBtn).join("") + cardBtn(c);
@@ -638,7 +638,7 @@ function before(p) { // 카드가 생기기 전의 요약. STATUS는 단계를 �
   const l = p.stages, o = [...projs.values()].find(o => o.p === p), m = o && mood(o), run = m && l.find(x => x.cmd === told(o)[1]), x = run || l.find(x => x.now), i = l.indexOf(x), draft = x.state === "초안", busy = run || draft, y = l[i + 1];
   const big = t => `<p class="big">${t}</p>`, small = t => `<small>${t}</small>`;
   return [["지금 단계", big(`<span class="no">${i + 1}/${l.length}</span> ${x.name}`) + small(x.text)],
-    ["진행 중", busy ? big(x.name) + small(run ? {ask: "답을 기다리고 있습니다.", run: "문서를 만들고 있습니다.", back: "뒤에서 실행 중입니다."}[m.k] : "초안이 있고 아직 확정하지 않았습니다.") : "<p>없음</p>"],
+    ["진행 중", busy ? big(x.name) + small(run ? {ask: "답을 기다리고 있습니다.", run: "문서를 만들고 있습니다.", back: "뒤에서 실행 중입니다."}[m.k] : "초안이 있고 아직 확정하지 않았습니다.") : p.job ? `<p>${esc(named(p.job))}</p>` : "<p>없음</p>"],
     ["다음 작업", !busy ? big(x.name + " 시작하기") : y ? big(y.name) + small(`${x.name} 단계를 확정한 뒤 시작합니다.`) : big("첫 작업 카드") + small("계획을 확정하면 카드가 나옵니다.")]];
 }
 const cells = l => l.map(([k, v]) => `<div><b>${k}</b>${v}</div>`).join("");
@@ -858,7 +858,7 @@ async function plan(t, what) { // 계획 창의 단추. 입력칸이 비어 있�
 }
 const asked1 = t => { const ls = t.split("\n").map(plain).filter(Boolean), last = ls.at(-1) || ""; return /[?？]["'”’)]*\s/.test(last) ? last : ls.slice(-3).filter(x => /[?？]["'”’)]*$/.test(x)).pop() || ""; }; // 질문이 든 줄. 마지막 줄은 질문 뒤에 한마디가 붙어도 된다
 const plain = t => t.replace(/\[([^\]]+)\]\([^)\s]*\)?/g, "$1").replace(/[*`_#]/g, "").trim();
-const ADV = {revise: JOBS.revise.t + "하기", decide: "결정 기록하기", plan: "계획하기", verify: "검증하기", restructure: JOBS.restructure.t + "하기", "phase-end": "단계 정리하기", prd: "기획하기", "tech-stack": "기술 스택 정하기", spec: "설계하기", next: "다음 작업 하기", ui: "시안 만들기"};
+const ADV = {revise: JOBS.revise.t + "하기", decide: "결정 기록하기", plan: "계획하기", verify: "검증하기", restructure: JOBS.restructure.t + "하기", "phase-end": JOBS["phase-end"].t + "하기", prd: "기획하기", "tech-stack": "기술 스택 정하기", spec: "설계하기", next: "다음 작업 하기", ui: "시안 만들기"};
 function advised(text, id = "") { // 답의 끝부분에서 권한 다음 명령. 뒤에 붙은 말은 작업(id: 프로젝트의 작업 ID 정규식)·묶음 번호와 "고칠 문서"만 받고, 시안은 따로 본다
   const tail = String(text || "").replace(/```[\s\S]*?```/g, "").trim().split(/\n\s*\n/).slice(-3).join("\n"), m = new Map();
   const re = new RegExp("\\/docket:([a-z-]+)(?:\\s+(고칠 문서|" + (id ? `(?:${id})(?![A-Za-z0-9-])|` : "") + "[A-Z][A-Z0-9]*-[A-Za-z0-9]+(?![A-Za-z0-9-])|B\\d+(?!\\w)))?", "g");
@@ -1107,7 +1107,7 @@ const peek = () => kit().then(k => { short = !k.git && !k.python ? "Git과 Pytho
 function status() {
   const t = cur.t, [c, n, x] = t?.ask ? ["s-check", "답 필요", t.plan ? fresher(cur) ? "답이 왔습니다. 계획은 아직 시작하지 않았습니다. 더 물을 것은 아래에 쓰세요." : "계획을 확인해 주세요. 고칠 점은 아래에 써서 보내면 됩니다." : "Claude가 묻고 있습니다. 위에서 답하세요."] : t?.q ? ["s-wait", "보내는 중", `${t.q}${t.full && !t.busy ? " — 터미널 입력칸에 쓰던 글이 있어 기다립니다." : ""}`] : t?.busy ? ["s-wait", "여는 중", t.note] : t?.work ? ["s-run", "진행 중", "더 보내면 이어서 처리합니다."] : waiting(cur) ? ["s-check", "답 필요", "답을 고르거나 아래에 써서 보내세요."] : mood(cur)?.k === "back" ? ["s-run", "진행 중", `뒤에서 실행 중: ${cur.ans.back.t}`] : t?.live ? ["s-done", "준비됨", t.note] : ["n", "꺼짐", t?.note || "명령을 보내면 Claude Code를 엽니다." + (short && ` ${short} 없어 일부 기능이 빠집니다.`)];
   const go = !t?.ask && !t?.q && $("line").value.startsWith("/docket:"); // 채워 둔 명령은 Enter를 눌러야 나간다
-  put("st", `<span class="tag ${c}" role="status">${n}${n === "진행 중" ? DOTS : ""}</span><span class="t${go ? "" : " dim"}">${go ? "<b>Enter를 누르면 보냅니다.</b>" : esc(x)}</span>${t?.q ? `<button id="qdrop">취소</button>` : ""}${short && n === "꺼짐" && !t?.note && !cur.need ? `<button id="lackb">자세히</button>` : ""}${cur.ans?.text && !t?.ask ? `<button id="ansb" aria-expanded="${!!cur.show}" aria-controls="ans">${cur.show ? "답 접기" : "답 보기"}</button>` : ""}${[[cur.p && redo(cur.p)?.at ? "문서 고치고 시작" : cur.p?.cur?.flow === "단계 이어서" ? "이어서 진행" : "다음 작업", "/docket:next"], ["현황", "/docket:status"], ["피드백", "/docket:feedback"], ["단계 정리", "/docket:phase-end"]].filter(([n]) => cur.p && (n === "현황" || cur.p.phases.some(h => h.cards.length))).map(([n, c]) => n === "피드백" ? `<button data-fill="${c} " title="입력창에 넣고 내용을 이어서 씁니다">${n}</button>` : `<button data-run="${c}" title="${c}">${n}</button>`).join("")}`); commits();
+  put("st", `<span class="tag ${c}" role="status">${n}${n === "진행 중" ? DOTS : ""}</span><span class="t${go ? "" : " dim"}">${go ? "<b>Enter를 누르면 보냅니다.</b>" : esc(x)}</span>${t?.q ? `<button id="qdrop">취소</button>` : ""}${short && n === "꺼짐" && !t?.note && !cur.need ? `<button id="lackb">자세히</button>` : ""}${cur.ans?.text && !t?.ask ? `<button id="ansb" aria-expanded="${!!cur.show}" aria-controls="ans">${cur.show ? "답 접기" : "답 보기"}</button>` : ""}${[[cur.p && redo(cur.p)?.at ? "문서 고치고 시작" : cur.p?.cur?.flow === "단계 이어서" ? "이어서 진행" : "다음 작업", "/docket:next"], ["현황", "/docket:status"], ["피드백", "/docket:feedback"], [JOBS["phase-end"].t, "/docket:phase-end"]].filter(([n]) => cur.p && (n === "현황" || cur.p.phases.some(h => h.cards.length))).map(([n, c]) => n === "피드백" ? `<button data-fill="${c} " title="입력창에 넣고 내용을 이어서 씁니다">${n}</button>` : `<button data-run="${c}" title="${c}">${n}</button>`).join("")}`); commits();
 }
 function bar() {
   const on = able(), t = cur?.t, see = on && tab === "term" && !!(cur.p || cur.fresh); $("cmd").hidden = !on; document.body.classList.toggle("cmd", on);
