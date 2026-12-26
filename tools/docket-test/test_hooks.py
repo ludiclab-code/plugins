@@ -15,7 +15,7 @@ import time
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 
-from base import HERE, AdoptedBase, Base, PHASE_HEAD, card, git, git_init, run, spoil, write
+from base import DOCKET_SH, HERE, SH, AdoptedBase, Base, PHASE_HEAD, card, git, git_init, run, spoil, write
 
 
 class NotDocket(Base):
@@ -251,6 +251,55 @@ class Launcher(Base):
             chosen = f.read().strip()
         r = subprocess.run(chosen.split() + ["-c", "import sys; print(sys.version_info[0])"], capture_output=True)
         self.assertEqual(r.stdout.strip(), b"3")
+
+    def pythons(self, **codes):
+        """PATH에 이름마다 실행되지 않는 가짜(종료 코드) 또는 진짜 Python(None)을 두고, python3을 저장해 둔 환경."""
+        bins, data = os.path.join(self.tmp, "bin"), os.path.join(self.tmp, "data")
+        os.makedirs(bins)
+        for name, code in codes.items():
+            body = f"exit {code}" if code is not None else 'exec "%s" "$@"' % sys.executable.replace("\\", "/")
+            with open(os.path.join(bins, name), "w", encoding="utf-8", newline="\n") as f:
+                f.write(f"#!/bin/sh\n{body}\n")
+            os.chmod(os.path.join(bins, name), 0o755)
+        write(data, {"python": "python3\n"})
+        self.saved = os.path.join(data, "python")
+        return {"CLAUDE_PROJECT_DIR": self.proj, "CLAUDE_PLUGIN_DATA": data, "PATH": bins + os.pathsep + os.environ["PATH"]}
+
+    def test_saved_python_stopped_working(self):
+        env = self.pythons(python3=49, python=None)
+        for args, data, want in ((["hook", "session-start"], {}, (0, "T-002")),
+                                 (["hook", "guard-secrets"], {"tool_input": {"file_path": os.path.join(self.proj, ".env")}}, (2, "")),  # 표준 입력도 그대로 간다
+                                 (["precheck", self.plain], {}, (2, "저장소가 아닙니다"))):
+            with self.subTest(args):
+                write(os.path.dirname(self.saved), {"python": "python3\n"})
+                code, out, err = run(args, data, env)
+                self.assertEqual(code, want[0], out + err)
+                self.assertIn(want[1], out + err)
+                with open(self.saved, encoding="utf-8") as f:
+                    self.assertEqual(f.read().strip(), "python")
+
+    def test_saved_python_and_no_other(self):
+        env = self.pythons(python3=1, python=49, py=49)  # 1은 스크립트도 쓰는 코드다
+        self.assertEqual(run(["hook", "guard-secrets"], {}, env)[0], 0)
+        code, out, _ = run(["hook", "session-start"], {}, env)
+        self.assertEqual(code, 0)
+        self.assertIn("Python 3을 찾지 못해", out)
+        code, _, err = run(["precheck", self.proj], {}, env)
+        self.assertEqual(code, 127)
+        self.assertIn("Python 3을 찾지 못했습니다", err)
+
+    def test_exit_code_and_one_run(self):
+        """스크립트의 종료 코드를 그대로 돌려주고, 실패해도 다시 실행하지 않는다."""
+        env, here = {**os.environ, **self.pythons(python3=None)}, os.path.join(self.tmp, "scripts")
+        os.makedirs(here)
+        shutil.copy(DOCKET_SH, here)
+        write(here, {"docket_card.py": "import sys\nopen(sys.argv[2], 'a').write('x')\nsys.exit(int(sys.argv[1]))\n"})
+        for code in (0, 1, 2, 3):
+            ran = os.path.join(self.tmp, f"ran {code}")
+            r = subprocess.run([SH, os.path.join(here, "docket.sh"), "card", str(code), ran], env=env, capture_output=True, timeout=60)
+            self.assertEqual(r.returncode, code, r.stderr)
+            with open(ran, encoding="utf-8") as f:
+                self.assertEqual(f.read(), "x")
 
 
 class Parallel(unittest.TestCase):

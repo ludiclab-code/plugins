@@ -25,13 +25,15 @@ works() {
   $1 -c 'import sys; sys.exit(0 if sys.version_info >= (3, 8) else 1)' >/dev/null 2>&1
 }
 
+cache=${CLAUDE_PLUGIN_DATA:+$CLAUDE_PLUGIN_DATA/python}
+
+saved_python() {
+  [ -n "$cache" ] && [ -f "$cache" ] || return 1
+  c=$(cat "$cache")
+  command -v "${c%% *}" >/dev/null 2>&1 && echo "$c"
+}
+
 find_python() {
-  cache=${CLAUDE_PLUGIN_DATA:+$CLAUDE_PLUGIN_DATA/python}
-  if [ -n "$cache" ] && [ -f "$cache" ]; then
-    c=$(cat "$cache")
-    first=${c%% *}
-    if command -v "$first" >/dev/null 2>&1; then echo "$c"; return 0; fi
-  fi
   for c in python3 python "py -3"; do
     first=${c%% *}
     command -v "$first" >/dev/null 2>&1 || continue
@@ -44,8 +46,7 @@ find_python() {
   return 1
 }
 
-py=$(find_python)
-if [ -z "$py" ]; then
+no_python() {
   case "$mode" in
     hook)
       # 세션 시작 때만 한 줄 알리고, 나머지 훅은 조용히 넘어간다.
@@ -55,15 +56,31 @@ if [ -z "$py" ]; then
       echo "Docket: Python 3을 찾지 못했습니다 (python3, python, py -3)." >&2
       exit 127 ;;
   esac
-fi
+}
+
+run() {
+  case "$mode" in
+    hook) $py "$here/docket_hooks.py" "$@" ;;
+    precheck) $py "$here/docket_precheck.py" "$@" ;;
+    card) $py "$here/docket_card.py" "$@" ;;
+    job) $py "$here/docket_job.py" "$@" ;;
+    relocate) $py "$here/docket_relocate.py" "$@" ;;
+    shot) $py "$here/docket_shot.py" "$@" ;;
+    *) echo "사용법: sh docket.sh hook <이름> | precheck [폴더] | card <작업 ID> <상태> [이유] | job <종류> <시작|끝> | relocate [폴더] [--apply] | shot <시안.html> [출력.png]" >&2; exit 2 ;;
+  esac
+}
 
 export PYTHONIOENCODING=utf-8
-case "$mode" in
-  hook) exec $py "$here/docket_hooks.py" "$@" ;;
-  precheck) exec $py "$here/docket_precheck.py" "$@" ;;
-  card) exec $py "$here/docket_card.py" "$@" ;;
-  job) exec $py "$here/docket_job.py" "$@" ;;
-  relocate) exec $py "$here/docket_relocate.py" "$@" ;;
-  shot) exec $py "$here/docket_shot.py" "$@" ;;
-  *) echo "사용법: sh docket.sh hook <이름> | precheck [폴더] | card <작업 ID> <상태> [이유] | job <종류> <시작|끝> | relocate [폴더] [--apply] | shot <시안.html> [출력.png]" >&2; exit 2 ;;
-esac
+py=$(saved_python)
+saved=$py
+[ -n "$py" ] || py=$(find_python) || no_python "$@"
+run "$@"
+code=$?
+# 저장해 둔 Python은 빨리 시작하려고 확인하지 않고 쓴다. 실패했을 때만 확인해서, 돌지 않는 Python이면
+# (스크립트가 시작되지 않았으므로) 다시 찾아 실행한다. 스크립트가 돌려준 코드는 그대로 전한다.
+if [ $code -ne 0 ] && [ -n "$saved" ] && ! works "$saved"; then
+  py=$(find_python) || no_python "$@"
+  run "$@"
+  code=$?
+fi
+exit $code
