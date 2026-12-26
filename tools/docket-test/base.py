@@ -170,6 +170,9 @@ MARKERS = [  # (.docket.json, 기록으로 볼 문서, 기록이 아닌 문서, 
     ({"taskPattern": "P-(?:[0-9]", "taskPrefix": "Q-"}, [], [], "Q-001", "T-001", 5, ["taskPattern"]),
     ({"taskPattern": 7}, [], [], "T-001", "7", 5, ["taskPattern"]),
     ({"taskPrefix": 7}, [], [], "T-001", "7001", 5, ["taskPrefix"]),
+    ({"paths": {"plan": " ./docs/plan/ ", "log": ".\\docs\\log\\", "archive": "././docs/old", "status": " docs/now.md", "ui": "  ", "records": "docs/a.md"}},
+     ["docs/a.md"], ["docs/old/a.md"], "T-001", "", 5, []),  # 폴더 값은 test_folders가 본다
+    ({"paths": [], "taskPrefix": {}, "taskPattern": []}, [], ["docs/a.md"], "T-001", "", 5, []),  # 빈 값은 없는 것과 같다
     ({"paths": ["docs"]}, [], ["docs/a.md"], "T-001", "", 5, ["paths"]),
 ]
 

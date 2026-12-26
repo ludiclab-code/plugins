@@ -300,6 +300,11 @@ class SharedTables(Base):
                 self.assertEqual(lay.pending_verify, pending)
                 self.assertEqual([x.split(":")[0] for x in lay.problems], bad)
 
+    def test_folders(self):
+        lay = next(Layout(m[0]) for m in MARKERS if "ui" in m[0].get("paths", []))
+        self.assertEqual([lay.dir_of(k) for k in ("plan", "log", "archive", "ui")] + [lay.paths["status"]], ["docs/plan/", "docs/log/", "docs/old/", "docs/ui/", "docs/now.md"])
+        self.assertEqual(lay.phases, ["docs/plan/phase-*.md"])
+
     def test_next(self):
         for n, (name, files, wait) in enumerate(next_cases()):
             with self.subTest(name):

@@ -7,6 +7,7 @@ import subprocess
 import unittest
 
 from base import BATCH_LINES, FIELDS, HERE, LIST_LINES, MARKERS, MOCKUPS, STATE_WORDS, WITH_RECORD, docket_format, next_cases
+from docket_paths import Layout
 
 
 def board_page():
@@ -297,6 +298,17 @@ class BoardPhases(unittest.TestCase):
             files.update(p)
         return files
 
+    def test_byte_order_mark(self):
+        """BOM이 있는 .docket.json도 읽는다 (스크립트는 utf-8-sig로 읽음)."""
+        files = {**WITH_RECORD, "docs/.docket.json": "\ufeff" + WITH_RECORD["docs/.docket.json"]}
+        self.assertEqual(read_project(files, [], "P.phases.map(h => h.path)"), ["docs/plan/phase-2.md"])
+
+    def test_marker_is_not_an_object(self):
+        """스크립트가 멈추는 파일은 보드도 열지 않고 같은 이유를 말한다."""
+        for text in ("[]", "null", "0", '"글"'):
+            with self.subTest(text), self.assertRaisesRegex(AssertionError, "파일의 형식이 잘못되어"):
+                read_project({**WITH_RECORD, "docs/.docket.json": text, "docs/.ld.json": "{}"}, [], "1")
+
     def test_records_are_not_open(self):
         self.assertEqual(read_project(WITH_RECORD, [], "[P.phases.map(h => h.path), nextOf(P)?.id]"), [["docs/plan/phase-2.md"], "T-003"])
 
@@ -572,6 +584,17 @@ class BoardTables(unittest.TestCase):
         for m, g in zip(MARKERS, got):
             with self.subTest(m[0]):
                 self.assertEqual(g, [m[1], True, False, m[5], m[6]])
+
+    def test_folders(self):
+        """문서 위치가 스크립트의 Layout과 모두 같다. 보드는 폴더 끝의 /를 떼고 쓴다."""
+        names = {"tech": "techStack", "adr": "decisions", "talk": "interview", "check": "checklist", "guide": "reviewGuide"}
+        got = run_node(self.CODE + "console.log(JSON.stringify(%s.map(m => layout(m))));" % json.dumps([m[0] for m in MARKERS]))
+        for m, g in zip(MARKERS, got):
+            with self.subTest(m[0]):
+                lay = Layout(m[0])
+                mine = {k: v for k, v in g.items() if names.get(k, k) in lay.paths}
+                self.assertEqual(mine, {k: lay.paths[names.get(k, k)].rstrip("/") for k in mine})
+                self.assertEqual((len(mine), g["phases"]), (len(lay.paths), lay.phases))
 
     def test_wrong_value_shows(self):
         self.assertRegex(cut("function draw(own", "\n}"), r"P\.L\.bad\.length \? `docs/\.docket\.json의")

@@ -289,9 +289,10 @@ function batchItem(id, l) { // 묶음 줄: [묶음 ID, [작업 ID], 느린 검�
 const usable = id => { try { return !/^\(\?[a-zA-Z]+\)/.test(id) && new RegExp("(?:" + id + ")|").exec("").length === 1; } catch { return false; } }; // 다른 정규식에 끼워 쓰므로 번호 묶음은 쓸 수 없다
 const int = (v, d) => typeof v === "number" || typeof v === "boolean" ? Math.trunc(v) : typeof v === "string" && /^\s*[+-]?\d+\s*$/.test(v) ? +v : d;
 function layout(mark) {
-  const p = mark.paths || {}, dir = (k, d) => slash(typeof p[k] === "string" && p[k] ? p[k] : d), plan = dir("plan", "docs/plan");
-  const arr = v => (typeof v === "string" ? [v] : Array.isArray(v) ? v : []).filter(x => typeof x === "string" && x.trim()).map(x => x.replace(/\\/g, "/").trim().replace(/^(\.\/)+/, ""));
-  const pre = mark.taskPrefix || "T-", pat = mark.taskPattern, own = typeof pat === "string" && pat.trim() ? pat : "", bad = mark.paths && (typeof mark.paths !== "object" || Array.isArray(mark.paths)) ? ["paths"] : [];
+  const none = v => !v || (typeof v === "object" && !Object.keys(v).length); // 스크립트(Python)는 빈 배열과 객체도 없는 값으로 본다
+  const p = mark.paths || {}, tidy = x => x.replace(/\\/g, "/").trim().replace(/^(\.\/)+/, ""), dir = (k, d) => slash(typeof p[k] === "string" && p[k].trim() ? tidy(p[k]) : d), plan = dir("plan", "docs/plan");
+  const arr = v => (typeof v === "string" ? [v] : Array.isArray(v) ? v : []).filter(x => typeof x === "string" && x.trim()).map(tidy);
+  const pre = none(mark.taskPrefix) ? "T-" : mark.taskPrefix, pat = none(mark.taskPattern) ? "" : mark.taskPattern, own = typeof pat === "string" && pat.trim() ? pat : "", bad = !none(mark.paths) && (typeof mark.paths !== "object" || Array.isArray(mark.paths)) ? ["paths"] : [];
   if (typeof pre !== "string") bad.push("taskPrefix"); if ((pat && typeof pat !== "string") || (own && !usable(own))) bad.push("taskPattern"); // 명령은 이 값에서 멈춘다 (docket_paths.py의 Layout)
   const id = own && usable(own) ? own : quoted(typeof pre === "string" ? pre : "T-") + "\\d{3,}[a-z]?";
   return {plan, status: dir("status", "docs/STATUS.md"), log: dir("log", "docs/log"), feedback: dir("feedback", "docs/feedback"), archive: dir("archive", "docs/archive"),
@@ -354,7 +355,7 @@ async function stages(d, L, next) {
 }
 async function readProject(d, archived) {
   let mark = null, name = "";
-  for (const f of [".docket.json", ".ld.json"]) if (!mark && await d.has("docs/" + f)) { try { mark = JSON.parse(await d.read("docs/" + f)); } catch { throw new Error(`docs/${f} 파일의 형식이 잘못되어 읽을 수 없습니다.`); } }
+  for (const f of [".docket.json", ".ld.json"]) if (!mark && await d.has("docs/" + f)) { try { mark = JSON.parse((await d.read("docs/" + f)).replace(/^\uFEFF/, "")); if (!mark || typeof mark !== "object" || Array.isArray(mark)) throw 0; } catch { throw new Error(`docs/${f} 파일의 형식이 잘못되어 읽을 수 없습니다.`); } }
   if (!mark) throw new Error("docs/.docket.json을 찾지 못했습니다. 폴더를 옮겼거나, Docket을 쓰는 프로젝트의 맨 위 폴더가 아닙니다.");
   const L = layout(mark), status = await soft(d.read(L.status), ""), found = [];
   for (const g of L.phases) { const re = globRe(g); for (const e of await soft(d.list(dirOf(g)), [])) { const p = dirOf(g) + "/" + e.name; if (!e.dir && re.test(p) && !isRecord(L, p) && !found.includes(p)) found.push(p); } }
