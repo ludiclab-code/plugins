@@ -265,6 +265,66 @@ class BoardReads(unittest.TestCase):
                 self.assertEqual(self.read(self.line("T-001"), {"T-001": "- 상태: 대기"}, fix)["locks"], {"T-001": want})
 
 
+def read_project(files, archived, show):
+    """보드의 readProject를 그대로 돌려 p를 얻고, show(p의 식)의 값을 돌려준다. files는 {경로: 글}, archived는 화면에서 연 보관 단계."""
+    code = "let P;\n" + cut("const STATES =", ", SC =") + ";\n" + cut("const slash =", "\n") + cut("const JOBS =", "\n") + cut("const plain =", "\n")
+    code += cut("async function uncommitted(", "const stamp =") + cut("const field =", "const kind =") + cut("const live =", "\n")
+    code += cut("const GROUPS =", "const chosen =") + cut("function nextOf(p)", "\n") + cut("function mockups(", "const undrawn")
+    code += """const files = %s, under = p => Object.keys(files).filter(f => f.startsWith(p + "/")), d = {root: "C:/x/proj", has: async p => p in files,
+          read: async p => { if (!(p in files)) throw new Error("ENOENT"); return files[p]; },
+          list: async p => { const l = [...new Set(under(p).map(f => f.slice(p.length + 1).split("/")[0]))]; if (!l.length) throw new Error("ENOENT"); return l.map(name => ({name, dir: !(p + "/" + name in files)})); }};
+        readProject(d, %s).then(p => { P = p; console.log(JSON.stringify(%s)); });""" % (json.dumps(files), json.dumps(archived), show)
+    return run_node(code)
+
+
+@unittest.skipUnless(shutil.which("node"), "node가 없음")
+class BoardPhases(unittest.TestCase):
+    """단계 목록과 지금 단계."""
+    SHOW = "[p.cur?.path || null, track(p).map(x => x.no + ' ' + x.g), nextOf(p)?.id || null]"
+
+    @staticmethod
+    def phase(n, state, folder="docs/plan"):
+        return {f"{folder}/phase-{n}.md": f"# 단계 {n}: 이름{n}\n\n- [T-00{n}](phase-{n}/T-00{n}.md) 일 — {state}\n",
+                f"{folder}/phase-{n}/T-00{n}.md": f"# T-00{n} 일\n\n- 상태: {state}\n"}
+
+    @staticmethod
+    def project(rows, status, *phases):
+        """rows: [(단계, 계획 칸의 링크, 상태)]"""
+        files = {"docs/.docket.json": "{}", "docs/STATUS.md": f"# 연습 현황\n\n- 단계: {status}\n- 진행 중: 없음\n- 다음 작업: /docket:plan\n",
+                 "docs/plan/roadmap.md": "# 로드맵\n\n## 단계\n\n| 단계 | 목표 | 완료 기준 | 계획 | 상태 |\n| --- | --- | --- | --- | --- |\n"
+                                         + "".join(f"| {n} | 이름{n} | 됨 | {f'[계획]({f})' if f else '-'} | {st} |\n" for n, f, st in rows)}
+        for p in phases:
+            files.update(p)
+        return files
+
+    def test_opened_archived_phase(self):
+        """단계 파일이 없는 때에 보관된 단계를 열어 봐도 진행 중으로 나오지 않는다."""
+        arc = "docs/archive/plan"
+        files = self.project([(n, f"../archive/plan/phase-{n}.md", "완료") for n in (1, 2, 3)] + [(4, "", "대기")], "단계 3 완료 → 다음은 단계 4 계획",
+                             *[self.phase(n, "완료", arc) for n in (1, 2, 3)])
+        for archived in (None, f"{arc}/phase-2.md", f"{arc}/phase-3.md", True):
+            with self.subTest(archived):
+                self.assertEqual(read_project(files, archived, self.SHOW), [None, ["4 대기", "3 완료", "2 완료", "1 완료"], None])
+
+    def test_working_mark(self):
+        """진행 중 표시는 지금 단계에만 붙는다. 지금 단계가 없을 때 단계 파일이 없는 `진행` 줄에 붙지 않는다."""
+        code = cut("const esc =", "\n") + cut("const plain =", "\n") + cut("const STATES =", "\n") + cut("const GROUPS =", "\n") + cut("function rail()", "function planned()")
+        code += """let html = "", tab = "board"; const DOTS = "", cur = {ui: {}}, h = {path: "a.md", cards: []}, able = () => false, chosen = () => "*", mood = () => ({k: "run"}), put = (id, x) => html = x;
+            const $ = () => ({setAttribute() {}, classList: {remove() {}, toggle() {}}, contains: () => false}), document = {}; let P;
+            console.log(JSON.stringify([undefined, h].map(now => { P = {cur: now, road: [1], track: [{g: "진행 중", key: "x", no: "4", name: "가", h: now}]}; rail(); return html.includes('<span class="su">진행 중'); })));"""
+        self.assertEqual(run_node(code), [False, True])
+
+    def test_current_phase(self):
+        """계획 폴더에 단계 파일이 있으면: STATUS에 적힌 것, 남은 카드가 있는 것, 첫 단계 순서로 고른다."""
+        p1, p2 = "docs/plan/phase-1.md", "docs/plan/phase-2.md"
+        for status, st1, st2, want in (("개발 단계 2 (phase-2.md)", "대기", "대기", p2), ("개발", "완료", "대기", p2), ("개발", "완료", "완료", p1)):
+            for archived in (None, True):
+                with self.subTest(status, st1=st1, st2=st2, archived=archived):
+                    files = self.project([(0, "../archive/plan/phase-0.md", "완료"), (1, "phase-1.md", "대기"), (2, "phase-2.md", "대기")], status,
+                                         self.phase(0, "완료", "docs/archive/plan"), self.phase(1, st1), self.phase(2, st2))
+                    self.assertEqual(read_project(files, archived, "p.cur.path"), want)
+
+
 @unittest.skipUnless(shutil.which("node"), "node가 없음")
 class BoardTables(unittest.TestCase):
     """스크립트와 함께 쓰는 표 (base.py). 스크립트 쪽은 test_cards.py의 SharedTables가 본다."""
