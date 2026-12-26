@@ -1,9 +1,10 @@
-"""Docket 문서 형식 읽기: 작업·묶음·시안 상태값, 카드 필드, 시안 줄, 목록 줄, 묶음 줄, 옛 형식의 작업, 코드 거르기, STATUS의 고칠 문서와 진행 중 값.
+"""Docket 문서 형식 읽기: 작업·묶음·시안 상태값, 카드 필드, 시안 줄, 목록 줄, 묶음 줄, 옛 형식의 작업, 코드 거르기, 링크, STATUS의 고칠 문서와 진행 중 값.
 
 docket_card.py, docket_precheck.py, docket_job.py, docket_time.py, docket_relocate.py가 함께 쓴다 (ADR-0001). 글을 받아
 값을 돌려주며, 파일을 읽거나 쓰지 않는다. lay는 docket_paths.py의 Layout이다. 형식은 conventions §6, §9, §16에 있다. 표준 라이브러리만 쓴다.
 """
 import re
+from urllib.parse import unquote
 
 CARD_STATES = ("대기", "진행", "검증대기", "완료", "막힘")
 DONE_STATES = ("완료", "검증대기")  # 뒤 작업을 시작해도 되는 상태
@@ -55,6 +56,34 @@ def strip_code(text):
         out.append(text[at:a])
         at = b
     return "".join(out) + text[at:]
+
+
+# 링크
+
+LINK = re.compile(r"\[[^\]]*\]\(([^)\s]+)\)")
+
+
+def link_path(target):
+    """링크가 가리키는 파일의 상대 경로. 밖의 주소와 같은 문서의 절이면 None.
+
+    `#절`을 떼고 `%20`, `%25`를 푸는 것은 보드의 inside와 같다 (conventions §16). inside는 저장소 밖(`/`, `C:/`)과 잘못된 `%`를 열지 않지만,
+    여기서는 경로로 돌려준다: 글자 하나 뒤의 콜론은 주소가 아니라 드라이브로 보고, UTF-8로 풀 수 없는 글은 풀지 않는다."""
+    path = target.split("#")[0]
+    if not path or re.match(r"[a-zA-Z][a-zA-Z0-9+.-]+:", path):
+        return None
+    try:
+        return unquote(path, errors="strict")
+    except UnicodeDecodeError:
+        return path
+
+
+def link_text(path, was):
+    """링크 was를 고쳐 쓸 때 새 경로 path를 적을 글. 링크를 끊거나 다르게 읽히는 글자를 `%`로 적는다.
+
+    was에 그대로 적혀 있던 글자는 두어야 한다: `a_(1).md`는 정상 링크이고, LINK는 첫 `)` 앞까지만 준다."""
+    old = was.split("#")[0]
+    keep = {c for c in "()<>?" if c in old} | ({"%"} if link_path(was) == old and link_path(path) == path else set())  # 풀 것이 없는 `%`는 글자 그대로다
+    return re.sub(r"[%#?()<>:\s\x00-\x1f]", lambda m: m.group() if m.group() in keep else "".join(f"%{b:02X}" for b in m.group().encode("utf-8")), path)
 
 
 # 카드 파일

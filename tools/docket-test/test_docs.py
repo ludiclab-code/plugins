@@ -6,7 +6,7 @@ import subprocess
 import sys
 import unittest
 
-from base import AdoptedBase, Base, CardBase, DOCKET_SH, HERE, PHASE_HEAD, card, git, git_init, roadmap, run, spoil, tree, write
+from base import AdoptedBase, Base, CardBase, DOCKET_SH, HERE, PHASE_HEAD, card, docket_format, git, git_init, roadmap, run, spoil, tree, write
 
 
 class Precheck(Base):
@@ -115,6 +115,30 @@ class Relocate(AdoptedBase):
         self.assertEqual(code, 0, out + err)
         self.assertIn(block, self.read(rel))
         self.assertIn("[단계](../plan/phase-2.md)", self.read(rel))
+
+    def test_percent_links(self):
+        """`%`로 적은 링크도 옮긴 파일을 따라가고, 새 링크에 다시 `%`로 적는다."""
+        write(self.proj, {
+            "docs/tasks/phase2/a b%20(1).md": "# 메모\n",
+            "docs/research/notes.md": "[메모](../tasks/phase2/a%20b%2520%281%29.md#절) [밖](HTTPS://example.com/a%20b)\n",
+            "docs/tasks/phase2.md": self.read("docs/tasks/phase2.md") + "\n[조사](../research/no%74es.md) [메모](phase2/a%20b%2520%281%29.md)\n"})
+        git(self.proj, "add", "-A")
+        git(self.proj, "commit", "-qm", "x")
+        code, out, err = run(["relocate", self.proj, "--apply"])
+        self.assertEqual(code, 0, out + err)
+        self.assertTrue(os.path.isfile(os.path.join(self.proj, "docs", "plan", "phase-2", "a b%20(1).md")))
+        self.assertEqual(self.read("docs/research/notes.md"), "[메모](../plan/phase-2/a%20b%2520%281%29.md#절) [밖](HTTPS://example.com/a%20b)\n")
+        self.assertIn("[조사](../research/no%74es.md) [메모](phase-2/a%20b%2520%281%29.md)", self.read("docs/plan/phase-2.md"))
+        self.assertNotIn("깨진 링크", run(["precheck", self.proj])[1])
+
+    def test_rewritten_links_keep_their_text(self):
+        """다시 쓰는 링크에서 그대로 적혀 있던 글자와 풀 수 없는 글자는 바뀌지 않는다."""
+        same = "".join(f"[메모](DIR{x})\n" for x in ("notes_(1).md", "x.md?plain=1", "%B0%A1.md", "100%.md", "a%2520b.md#절%201"))
+        write(self.proj, {"docs/tasks/phase2.md": self.read("docs/tasks/phase2.md") + same.replace("DIR", "")})
+        git(self.proj, "commit", "-aqm", "x")
+        code, out, err = run(["relocate", self.proj, "--apply"])
+        self.assertEqual(code, 0, out + err)
+        self.assertIn(same.replace("DIR", "../tasks/"), self.read("docs/plan/phase-2.md"))
 
     def test_blocked(self):
         write(self.proj, {"docs/tasks/phase2/P2-08.md": card("P2-08", "새 카드", "진행")})
@@ -448,6 +472,33 @@ class CheckLinks(Base):
         self.assertEqual(self.check("[문서](../../docs/a.md#절) [밖](https://example.com) [여기](#절)\n"), (0, "링크 2개 검사, 깨진 링크 0개\n", ""))
         code, out, _ = self.check("[문서](../../docs/a.md) [없음](../../docs/gone.md)\n")
         self.assertEqual((code, out), (1, f"깨짐: {os.path.join('plugins', 'a', 'README.md')} → ../../docs/gone.md\n링크 3개 검사, 깨진 링크 1개\n"))
+
+    def test_percent(self):
+        """보드처럼 `%`로 적은 글자를 풀어 찾는다. precheck도 같다 (conventions §16)."""
+        write(self.proj, {"docs/a%20b.md": "# 가\n", "docs/c d.md": "# 나\n"})
+        for link, ok in (("a%2520b.md", True), ("c%20d.md#절%201", True), ("a%20b.md", False), ("c%2520d.md", False), ("HTTPS://example.com/x", True)):
+            with self.subTest(link):
+                self.assertEqual(self.check(f"[문서](../../docs/{link})\n" if ":" not in link else f"[밖]({link})\n")[0], 0 if ok else 1)
+                write(self.proj, {"docs/b.md": f"# 다\n\n[문서]({link})\n"})
+                self.assertEqual(f"깨진 링크 {link}" in run(["precheck", self.proj])[1], not ok)
+                os.remove(os.path.join(self.proj, "docs", "b.md"))
+
+    def test_link_text(self):
+        for path, was, want in (("a:b.md", "../x/a%3Ab.md", "a%3Ab.md"), ("../b c%.md", "b%20c%25.md", "../b%20c%25.md"), ("my plan/a.md", "a.md", "my%20plan/a.md"), ("../my%20plan/100%.md", "100%.md", "../my%2520plan/100%25.md"),
+                                ("../가/나.md", "%EA%B0%80/나.md", "../가/나.md")):
+            with self.subTest(path):
+                self.assertEqual(docket_format.link_text(path, was), want)
+                self.assertEqual(docket_format.link_path(want), path)
+
+    def test_lists_read_percent(self):
+        """precheck가 단계 목록과 카드 목록의 링크도 같게 푼다."""
+        def problems(road, item):
+            write(self.proj, {"docs/plan/roadmap.md": roadmap(("1", road, "진행")), "docs/plan/phase-1.md": PHASE_HEAD + f"- [T-001]({item}) 일 — 대기\n",
+                              "docs/plan/phase-1/T-001.md": card("T-001", "일")})
+            out = run(["precheck", self.proj])[1]
+            return ["docs/plan/phase-1.md의 줄이 없음" in out, "카드 파일 docs/plan/phase-1/T-001.md가 아님" in out]
+        self.assertEqual(problems("phase%2D1.md", "phase%2D1/T-001.md"), [False, False])
+        self.assertEqual(problems("https://example.com/phase-1.md", "https://example.com/T-001.md"), [True, True])
 
     def test_code_is_not_a_link(self):
         """전에 쓰던 정규식은 네 개 백틱 블록 안의 세 개 백틱에서 블록이 끝난 것으로 읽었다."""

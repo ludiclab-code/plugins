@@ -17,7 +17,7 @@ import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from docket_format import card_field, code_spans  # noqa: E402
+from docket_format import card_field, code_spans, link_path, link_text  # noqa: E402
 from docket_paths import DEFAULTS, default_root, load_marker, Layout, marker_path, NotUtf8, open_repo, read_text, stop_not_utf8  # noqa: E402
 
 NEW_PLAN = DEFAULTS["plan"]
@@ -124,16 +124,17 @@ class Move:
         def link(m):
             nonlocal links
             t = m.group(2)
-            if re.match(r"^[a-zA-Z][a-zA-Z0-9+.-]*:|^[#/]", t):
+            path = link_path(t)
+            if path is None or re.match(r"/|[a-zA-Z]:", path):  # 저장소 밖
                 return m.group(1) + stash(t) + m.group(3)
-            path, sharp, anchor = t.partition("#")
+            _, sharp, anchor = t.partition("#")
             full = os.path.normpath(os.path.join(old_base, path)).replace("\\", "/")
             to = self.target(full) or full
             if to != full or old_base != new_base:
                 new = os.path.relpath(to, new_base or ".").replace("\\", "/") + ("/" if path.endswith("/") else "")
                 if os.path.normpath(new) != os.path.normpath(path):
                     links += 1
-                    t = new + sharp + anchor
+                    t = link_text(new, t) + sharp + anchor
             return m.group(1) + stash(t) + m.group(3)
 
         out, at = [], 0

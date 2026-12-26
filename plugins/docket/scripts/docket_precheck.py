@@ -19,7 +19,7 @@ from collections import defaultdict
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from docket_format import (  # noqa: E402
     BATCH_STATES, CARD_STATES, DONE_STATES, MOCKUP_STATES, OPEN_MOCKUPS, archived_task, batch_item, card_fields, checkbox_task,
-    field_items, heading_task, list_item, mockups, plain_lines, state_word, strip_code)
+    LINK, field_items, heading_task, link_path, list_item, mockups, plain_lines, state_word, strip_code)
 from docket_paths import default_root, NotUtf8, open_repo, read_text  # noqa: E402
 
 DOC_STATES = {"초안", "검토됨", "확정"}
@@ -29,8 +29,6 @@ CARD_FIELDS = ["상태", "종류", "목표", "근거", "선행 작업", "완료 
 ONCE_FIELDS = CARD_FIELDS + ["느린 검증", "합친 작업", "정할 것", "시작", "다시 시작", "끝", "걸린 시간"]  # `앞 작업 메모`, `다시 볼 것`, `시안`은 여러 줄이어도 됨
 SHORT_CARD_FIELDS = ["상태", "목표", "완료 기준", "바뀔 파일"]
 PHASE_STATES = {"대기", "진행", "보류", "완료"}
-
-LINK = re.compile(r"\[[^\]]*\]\(([^)\s]+)\)")
 
 
 def rel(root, p):
@@ -138,10 +136,8 @@ class Check:
         for path, text in items:
             base = os.path.dirname(os.path.join(self.root, path))
             for target in LINK.findall(strip_code(text)):  # 코드 블록·인라인 코드 안은 링크가 아님
-                if re.match(r"^[a-z][a-z0-9+.-]*:", target) or target.startswith("#"):
-                    continue
-                t = target.split("#")[0]
-                if not t:
+                t = link_path(target)
+                if t is None:
                     continue
                 self.links_checked += 1
                 if not os.path.exists(os.path.normpath(os.path.join(base, t))):
@@ -252,7 +248,7 @@ class Check:
         linked = set()
         for path in (road, plan + "backlog.md"):  # 시작을 정하지 않은 단계 파일은 백로그에서 연결한다
             for t in LINK.findall(strip_code(self.docs.get(path, ""))):
-                linked.add(os.path.normpath(os.path.join(os.path.dirname(path), t.split("#")[0])).replace("\\", "/"))
+                linked.add(os.path.normpath(os.path.join(os.path.dirname(path), link_path(t) or "")).replace("\\", "/"))
         for p in sorted(phases):
             if p not in linked and plan + "backlog.md" not in self.unread:
                 self.add("단계 목록", road, f"{p}의 줄이 없음")
@@ -340,7 +336,7 @@ class Check:
                 continue
             tid, link, _, lst, _ = m
             expect = folder + tid + ".md"
-            target = os.path.normpath(os.path.join(base, link.split("#")[0])).replace("\\", "/")
+            target = os.path.normpath(os.path.join(base, link_path(link) or "")).replace("\\", "/")
             if target != expect:
                 self.add("작업 카드", f"{path} {tid}", f"목록 링크 {link}가 카드 파일 {expect}가 아님")
                 continue
