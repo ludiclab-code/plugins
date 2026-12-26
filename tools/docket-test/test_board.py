@@ -326,6 +326,114 @@ class BoardPhases(unittest.TestCase):
 
 
 @unittest.skipUnless(shutil.which("node"), "node가 없음")
+class BoardReply(unittest.TestCase):
+    """대화 기록에서 답을 읽는 reply를 그대로 돌린다. 앱의 파일과 명령은 대역이다."""
+
+    def run_steps(self, steps, win=True):
+        """steps: 기록(lines 식의 목록)과 앱의 상태를 바꾸는 JS. 단계마다 reply를 한 번 부르고 o.ans를 모은다."""
+        code = "let desktop, cur, P;\n" + cut("const korean =", "\n") + cut("const soft =", "\n") + cut("const isWin =", "\n")
+        code += cut("const asked1 =", "function form(v)") + cut("function trail(", "setInterval(() => { for (const o of projs")
+        code += """let now = "~/.claude/projects/C--x/abc-1.jsonl", during = () => {}, log = "", limit = 1e9, tailFails = "", m = 0, reads = [], shown = 0;
+            const F = "~/.claude/projects/C--x/abc-1.jsonl", N = F.replace("abc", "new"), logNames = () => [now], logFile = async () => now, strip = () => {}, ring = () => {}, bar = () => {};
+            let serial = 1; const at = n => new Date(1e12 + n * 1000).toISOString(), row = (type, n, content, more) => JSON.stringify({type, uuid: "" + serial++, timestamp: at(n), message: {content}, ...more}) + "\\n";
+            const say = (n, t) => row("assistant", n, [{type: "text", text: t}]), ask = (n, t) => row("user", n, t), cmd = (n, c, a) => row("user", n, `<command-name>${c}</command-name><command-args>${a}</command-args>`);
+            const review = (n, id) => row("assistant", n, [{type: "tool_use", id: "u" + id, name: "Agent", input: {subagent_type: "docket:code-reviewer", description: "리뷰"}}]) + job(n, id);
+            const job = (n, id) => row("user", n, [{type: "tool_result", tool_use_id: "u" + id}], {toolUseResult: {status: "async_launched", agentId: id, description: "리뷰"}}), done = (n, id) => row("user", n, `<task-id>${id}</task-id>`, {origin: {kind: "task-notification"}});
+            const pad = (n, bytes) => { const l = row("user", n, [{type: "tool_result", content: "가나다".repeat(300)}]); return l.repeat(Math.ceil(bytes / Buffer.byteLength(l))); };
+            desktop = {os: {platform: async () => WIN ? "win32" : "darwin"}, fs: {stat: async f => { if (f !== F) throw new Error("ENOENT: no file"); return ({mtimeMs: m, size: Buffer.byteLength(log)}); },
+                readFile: async () => { if (limit < 0) throw new Error("EIO: read"); if (Buffer.byteLength(log) > limit) throw new Error("EFBIG: file too large"); reads.push("all"); return log; }},
+              childProcess: {spawn: (c, args) => { const on = {}, n = +(args.at(-1).match(/s.Length,(\\d+)/) || args.at(-1).match(/tail -c (\\d+)/))[1], b = Buffer.from(log); reads.push(n); during();
+                let out = b.subarray(Math.max(0, b.length - n)).toString("base64") + "."; if (tailFails === "cut") out = out.slice(0, out.length / 2);
+                setTimeout(() => { if (tailFails === "error") return on.error(new Error("ENOENT: powershell")); for (let i = 0; i < out.length; i += 65521) on.data(out.slice(i, i + 65521)); on.close(0); });
+                return {stdout: {on: (e, f) => on.data = f}, on: (e, f) => on[e] = f, kill: async () => {}}; }}};
+            const o = {d: {live: true}, t: {born: 1e12}}, out = [];
+            (async () => { for (const step of [STEPS]) { step(); m++; o.rest = 0; reads = []; await reply(o); const a = o.ans; out.push(a && {text: a.text, wait: a.wait, cmd: a.cmd, said: a.said && (a.said - 1e12) / 1000, back: a.back?.id || null, act: a.act, fail: !!a.fail, reads, rest: Math.round((o.rest - Date.now()) / 1000), rev: (o.tr?.rev || []).map(x => !!x.done), l: (o.tr?.l || []).map(x => x.t), show: !!o.show}); }
+              console.log(JSON.stringify(out)); })();""".replace("WIN ?", ("true" if win else "false") + " ?").replace("STEPS", ",\n".join("() => { %s }" % x for x in steps))
+        return run_node(code)
+
+    def test_small_log(self):
+        """한도보다 작으면 통째로 읽고 명령을 부르지 않는다."""
+        got = self.run_steps(['log = cmd(1, "/docket:next", "T-001") + say(2, "첫 답입니다.")', 'log += ask(3, "계속") + say(4, "이대로 커밋할까요?")'])
+        self.assertEqual([(g["text"], g["wait"], g["cmd"], g["said"], g["reads"]) for g in got],
+                         [("첫 답입니다.", False, "/docket:next T-001", 1, ["all"]), ("이대로 커밋할까요?", True, "/docket:next T-001", 3, ["all"])])
+        self.assertEqual(got[1]["l"], ["첫 답입니다.", "이대로 커밋할까요?"])
+
+    def test_big_log(self):
+        """한도를 넘은 뒤에도 답, 질문, 한 일이 바뀌고, 끝부분에 없는 명령과 뒤에서 도는 일은 알던 값을 지킨다."""
+        for win in (True, False):
+            with self.subTest(win=win):
+                got = self.run_steps(['log = cmd(1, "/docket:next", "T-001") + job(2, "r1") + say(3, "첫 답입니다.")',
+                                      'limit = 1e6; log += pad(4, 2.5e6) + say(5, "둘째 답입니다.")', 'log += say(6, "이대로 커밋할까요?")', 'log += done(7, "r1") + say(8, "마쳤습니다.")'], win)
+                self.assertEqual([g["text"] for g in got], ["첫 답입니다.", "둘째 답입니다.", "이대로 커밋할까요?", "마쳤습니다."])
+                self.assertEqual([g["wait"] for g in got], [False, False, True, False])
+                self.assertEqual({g["cmd"] for g in got}, {"/docket:next T-001"})
+                self.assertEqual([g["back"] for g in got], ["r1", "r1", "r1", None])
+                self.assertEqual([g["reads"] for g in got[1:]], [[2000000, 16000000], [2000000], [2000000]])  # 사이가 2MB를 넘으면 전에 본 줄까지 읽는다
+                self.assertEqual(got[3]["l"], [g["text"] for g in got])  # 같은 일을 두 번 적지 않는다
+
+    def test_cut_lines(self):
+        """어느 바이트에서 잘려도 온전한 줄만 쓴다. 끝의 쓰는 중인 줄도 답으로 읽지 않는다."""
+        steps = ['limit = 10; log = pad(1, 2.2e6) + say(2, "가온 답입니다.")'] + ['log += "{\\"type\\":\\"assistant\\", 가"'] + ['log = "x" + log'] * 4
+        for g in self.run_steps(steps):
+            self.assertEqual((g["text"], g["fail"]), ("가온 답입니다.", False))
+
+    def test_far_answer(self):
+        """끝 2MB에 답이 없으면 더 앞까지 읽는다. 거기에도 없으면 알던 답을 지키고, 알던 답도 없으면 읽지 못한 것으로 알린다."""
+        got = self.run_steps(['limit = 1e6; log = cmd(1, "/docket:plan", "") + say(2, "먼 답입니다.") + pad(3, 5e6)', 'log += pad(4, 14e6)'])
+        self.assertEqual([(g["text"], g["cmd"], g["reads"]) for g in got], [("먼 답입니다.", "/docket:plan", [2000000, 16000000])] * 2)
+        got = self.run_steps(['limit = 1e6; log = say(2, "먼 답입니다.") + pad(3, 17e6)', ""])
+        self.assertEqual([g and g["fail"] for g in got], [None, True])
+
+    def test_repeated_lines(self):
+        """모드나 제목을 적은 줄은 똑같이 되풀이된다. 그 사이의 일을 빠뜨리지 않는다."""
+        got = self.run_steps(['const mode = \'{"type":"mode","mode":"normal"}\\n\'; limit = 10; log = say(1, "첫 답입니다.") + mode',
+                              'const mode = \'{"type":"mode","mode":"normal"}\\n\'; log += say(2, "둘째 답입니다.") + mode'])
+        self.assertEqual(got[1]["l"], ["첫 답입니다.", "둘째 답입니다."])
+
+    def test_far_growth(self):
+        """읽는 사이에 2MB 넘게 늘면 전에 본 줄까지 더 읽는다. 거기까지도 없으면 뒤에서 돌던 일은 끝난 것으로 본다."""
+        first = 'limit = 1e6; log = cmd(1, "/docket:next", "T-001") + review(2, "r1") + say(3, "첫 답입니다.")'
+        got = self.run_steps([first, 'log += done(4, "r1") + cmd(5, "/docket:status", "") + pad(6, 2.5e6) + say(7, "둘째 답입니다.")'])
+        self.assertEqual([(g["back"], g["cmd"], g["rev"]) for g in got], [("r1", "/docket:next T-001", [False]), (None, "/docket:status", [True])])
+        self.assertEqual(got[1]["reads"], [2000000, 16000000])
+        got = self.run_steps([first, 'log += pad(4, 17e6) + say(5, "둘째 답입니다.")'])
+        self.assertEqual([(g["back"], g["rev"]) for g in got], [("r1", [False]), (None, [True])])
+
+    def test_new_talk(self):
+        """읽는 동안 새 대화를 열면 옛 대화의 답이나 안내를 새 대화에 붙이지 않는다."""
+        for bad in ("", 'tailFails = "error"; o.miss = 1;'):
+            with self.subTest(bad):
+                got = self.run_steps(['limit = 10; log = say(1, "이대로 커밋할까요?"); %s during = () => { now = N; o.t = {born: 1e12}; o.ans = null; }' % bad, "during = () => {}"])
+                self.assertEqual(got, [None, None])
+
+    def test_keep_known(self):
+        """끝부분에 답이 없어도 새로 하는 일은 보인다. 잠깐 읽지 못했다가 다시 읽히면 알던 값이 돌아온다."""
+        got = self.run_steps(['log = cmd(1, "/docket:next", "") + job(2, "r1") + say(3, "첫 답입니다.")',
+                              'limit = 1e6; log += pad(4, 10e6)', 'log += pad(4, 10e6) + row("assistant", 5, [{type: "tool_use", id: "u9", name: "Bash", input: {description: "빌드"}}])',
+                              'tailFails = "cut"', "", 'tailFails = ""'])
+        self.assertEqual([g["act"] for g in got], ["첫 답입니다.", "첫 답입니다.", "빌드", "빌드", "", "빌드"])
+        self.assertEqual([(g["text"], g["back"]) for g in got if not g["fail"]], [("첫 답입니다.", "r1")] * 5)
+        self.assertEqual([g["fail"] for g in got], [False, False, False, False, True, False])
+        self.assertEqual([g["rest"] for g in got[3:5]], [5, 5])  # 오래 걸린 실패 뒤에도 곧 다시 읽는다
+
+    def test_cannot_read(self):
+        """읽지 못하면 옛 답을 두지 않고 알린다. 다시 읽히면 답으로 돌아온다."""
+        first = 'log = cmd(1, "/docket:next", "") + say(2, "이대로 커밋할까요?")'
+        for bad, good in (('limit = 10; tailFails = "cut"', 'tailFails = ""'), ('limit = 10; tailFails = "error"', 'tailFails = ""'), ("limit = -1", "limit = 1e9")):
+            with self.subTest(bad):
+                got = self.run_steps([first, bad, "o.show = true", "o.show = false", good])
+                if "error" in bad:  # 명령을 찾지 못한 것도 알린다
+                    self.assertTrue(got[2]["fail"])
+                self.assertEqual([g["fail"] for g in got], [False, False, True, True, False])
+                self.assertEqual([g["wait"] for g in got], [True, True, False, False, True])
+                self.assertIn("대화 기록을 읽지 못해", got[2]["text"])
+                self.assertIn("**새 대화**", got[2]["text"])
+                self.assertFalse(got[3]["show"], "접어 둔 안내를 다시 펴지 않는다")
+                self.assertEqual({g["cmd"] for g in got}, {"/docket:next"})
+        self.assertEqual(self.run_steps(['desktop.fs.stat = async () => { throw new Error("ENOENT: no file"); }', "", ""]), [None] * 3)  # 아직 기록이 없는 새 대화
+
+
+@unittest.skipUnless(shutil.which("node"), "node가 없음")
 class BoardTables(unittest.TestCase):
     """스크립트와 함께 쓰는 표 (base.py). 스크립트 쪽은 test_cards.py의 SharedTables가 본다."""
     CODE = cut("const slash =", "\n") + cut("const globRe =", "function table(") + cut("const field =", "function known(")

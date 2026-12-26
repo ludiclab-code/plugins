@@ -796,7 +796,7 @@ const logNames = o => { const id = store.get("sids", {})[o.root]; return id ? [.
 async function logFile(o) { const l = logNames(o); for (const f of l) if (await soft(desktop.fs.exists(f), false)) return f; return l[0]; }
 async function begin(o, fresh) {
   if (o.t?.live || o.t?.busy) return;
-  const t = {box: document.createElement("div"), busy: true, live: false, born: Date.now(), at: Date.now(), note: "Claude Code를 여는 중입니다.", q: o.t?.q || "", ok: 0, odd: 0, ask: null, work: false}; if (fresh) o.ans = null;
+  const t = {box: document.createElement("div"), busy: true, live: false, born: Date.now(), at: Date.now(), note: "Claude Code를 여는 중입니다.", q: o.t?.q || "", ok: 0, odd: 0, ask: null, work: false}; if (fresh) o.ans = null, o.miss = o.rest = 0;
   o.t?.box.remove(); o.t = t; $("term").append(t.box); bar();
   try {
     o.need = null; const no = await lacks(o, t.q); if (o.t !== t) return;
@@ -954,8 +954,9 @@ setInterval(() => { for (const o of projs.values()) step(o); }, 300);
 
 /* 작업 현황 카드에 보일 자취: 기록에 늘어난 줄만 읽어 최근 한 일과 코드 리뷰의 시작·끝을 모은다 */
 const korean = /[가-힣]/;
-function trail(o, f, ls) {
-  let r = o.tr; const end = ls.length - 1; if (r?.f !== f || r.n > end) r = o.tr = {f, n: 0, l: [], rev: []}; // 마지막 줄은 아직 쓰는 중일 수 있다
+function trail(o, f, ls, part) { // part: ls가 기록의 끝부분뿐이다. 줄 번호를 쓸 수 없어 마지막에 본 줄을 찾아 그 뒤부터 본다
+  let r = o.tr; const end = ls.length - 1; if (r?.f !== f || !part && (r.part || r.n > end)) r = o.tr = {f, n: 0, l: [], rev: []}; // 마지막 줄은 아직 쓰는 중일 수 있다
+  if (part) { r.part = true; r.n = r.last ? ls.lastIndexOf(r.last, end - 1) + 1 : 0; const v = r.rev.at(-1); if (r.last && !r.n && v && !v.done) v.done = v.at; } // 사이를 읽지 못했으면 돌던 리뷰는 끝난 것으로 본다
   for (let i = r.n; i < end; i++) {
     const s = ls[i], v = r.rev.at(-1), open = v && !v.done && (s.includes(v.id) || v.agent && s.includes(`<task-id>${v.agent}<`)), call = s.includes("code-reviewer"); if (i < end - 600 && !open && !call) continue;
     let d; try { d = JSON.parse(s); } catch { continue; } const at = Date.parse(d.timestamp) || 0, c = d.message?.content; if (d.isSidechain) continue;
@@ -966,7 +967,7 @@ function trail(o, f, ls) {
       const t = b.type === "text" ? plain((b.text.trim().split("\n")[0].match(/^.*?[.!?](?=\s|$)/) || [b.text.trim().split("\n")[0]])[0]) : b.type === "tool_use" ? b.input?.description || (/^(Edit|Write|MultiEdit)$/.test(b.name) && b.input?.file_path ? b.input.file_path.split(/[\\/]/).pop() + " 고침" : "") : "";
       if (t && t.length > 1) r.l.push({at, t: t.length > 110 ? t.slice(0, 110) + "…" : t, ko: b.type === "text" && korean.test(t)}); }
   }
-  r.n = end; if (r.l.length > 80) r.l = r.l.slice(-80); if (r.rev.length > 20) r.rev = r.rev.slice(-20);
+  r.n = end; for (let i = end - 1; i >= 0; i--) if (ls[i].includes('"uuid":"')) { r.last = ls[i]; break; } /* 모드나 제목을 적은 줄은 똑같이 되풀이된다 */ if (r.l.length > 80) r.l = r.l.slice(-80); if (r.rev.length > 20) r.rev = r.rev.slice(-20);
 }
 function lately(l, since, now = "") { // 최근 한 일 셋. 한국어로 남긴 설명을 먼저 쓰고, 그 앞뒤가 빈 곳만 명령의 설명으로 채운다
   const on = l.filter(x => x.at >= since && !now.startsWith(x.t.replace(/…$/, "").slice(0, 60))), ko = on.filter(x => x.ko), out = [];
@@ -975,29 +976,55 @@ function lately(l, since, now = "") { // 최근 한 일 셋. 한국어로 남긴
 }
 /* Claude의 마지막 답: 세션 기록에서 읽는다. 형식이 바뀌어 읽지 못하면 보이지 않을 뿐이고 터미널은 그대로 쓸 수 있다 */
 const asks = t => !!asked1(t); // 끝에서 글로 묻고 멈췄는가
+async function tail(f, n, size) { // 기록의 끝 n바이트에 든 온전한 줄. 앱의 fs에는 일부만 읽는 호출이 없어 명령으로 읽는다. 한글이 조각 사이에서 깨지지 않게 base64로 받는다
+  const at = f.replace(/^~\//, ""); if (!/^[\w./-]+$/.test(at)) throw new Error("EINVAL"); // 명령에 넣어도 되는 글자만
+  const [cmd, args] = await isWin() ? ["powershell", ["-NoProfile", "-NonInteractive", "-Command", `$s=[IO.File]::Open((Join-Path $env:USERPROFILE '${at}'),'Open','Read','ReadWrite,Delete');$n=[Math]::Min($s.Length,${n});[void]$s.Seek(-$n,'End');$b=New-Object byte[] $n;$r=0;while($r -lt $n){$k=$s.Read($b,$r,$n-$r);if(!$k){break};$r+=$k};[Console]::Out.Write([Convert]::ToBase64String($b,0,$r)+'.')`]]
+    : ["/bin/sh", ["-c", `tail -c ${n} "$HOME/${at}" | base64 | tr -d '\\n'; printf .`]];
+  const out = await new Promise((ok, no) => { const l = [], c = desktop.childProcess.spawn(cmd, args), end = setTimeout(() => { soft(c.kill()); no(new Error("ETIMEDOUT")); }, 15000);
+    c.stdout.on("data", x => l.push(x)); c.on("error", e => { clearTimeout(end); no(e); }); c.on("close", () => { clearTimeout(end); ok(l.join("").trim()); }); });
+  if (out.length < 2 || !out.endsWith(".")) throw new Error("EIO"); // 끝 표시가 없으면 출력이 잘린 것이다
+  const raw = atob(out.slice(0, -1)), b = new Uint8Array(raw.length); for (let i = 0; i < raw.length; i++) b[i] = raw.charCodeAt(i);
+  const ls = new TextDecoder().decode(b).split("\n"); return n < size ? ls.slice(1) : ls; // 첫 줄은 중간에서 잘렸을 수 있다
+}
+function gist(o, ls) { // 기록의 줄에서 마지막 답, 하던 일, 마지막 명령, 뒤에서 도는 일을 찾는다
+  let text = "", asked = "", act = "", actAt = 0, askAt = 0, cmd = "", cmdAt = 0, back = null, said = 0; const over = new Set();
+  for (let i = ls.length - 1; i >= 0; i--) {
+    if (ls[i].includes("<task-id>")) for (const x of ls[i].matchAll(/<task-id>([\w-]+)</g)) over.add(x[1]);
+    if (ls[i].includes("Successfully stopped task")) for (const x of ls[i].matchAll(/"task_id":\s*"([\w-]+)"/g)) over.add(x[1]);
+    const run = !back && o.t && (ls[i].includes('"async_launched"') || ls[i].includes('"backgroundTaskId"')), me = !said && ls[i].includes('"type":"user"') && !ls[i].includes('"tool_result"'), sl = !cmd && ls[i].includes("<command-name>/docket:"), stop = text || asked; if (stop && !run && !sl && !me) continue;
+    if (!/"type":\s*"(assistant|user)"/.test(ls[i])) continue; let d; try { d = JSON.parse(ls[i]); } catch { continue; } if (d.isSidechain || d.isMeta || d.promptSource === "system" || /^task-/.test(d.origin?.kind || "")) continue; // 뒤에서 돌던 일이 끝났다는 자동 알림은 사용자의 말이 아니다
+    const c = d.message?.content, at = Date.parse(d.timestamp) || 0;
+    if (run && d.toolUseResult?.status === "async_launched" && at > o.t.born && !over.has(d.toolUseResult.agentId)) back = {t: d.toolUseResult.description || "리뷰", at, id: d.toolUseResult.agentId};
+    if (run && d.toolUseResult?.backgroundTaskId && at > o.t.born && !over.has(d.toolUseResult.backgroundTaskId)) { // 뒤로 넘긴 명령(빌드 등). 설명은 명령을 부른 줄에 있다
+      const id = Array.isArray(c) && c.find(b => b.type === "tool_result")?.tool_use_id; let t = ""; for (let k = i - 1; id && !t && k >= 0 && k > i - 60; k--) if (ls[k].includes(id) && ls[k].includes('"tool_use"')) try { t = JSON.parse(ls[k]).message.content.find(b => b.id === id)?.input?.description || ""; } catch { }
+      back = {t: t || "명령", at, id: d.toolUseResult.backgroundTaskId}; }
+    if (me && d.type === "user" && (typeof c === "string" ? !c.startsWith("<local-command") : Array.isArray(c) && c.some(b => b.type === "text"))) said = at;
+    if (sl && d.type === "user" && typeof c === "string") { const x = c.match(/<command-name>(\/docket:[\w-]+)/); if (x) { cmd = `${x[1]} ${c.match(/<command-args>([^<]*)/)?.[1] || ""}`.trim(); cmdAt = at; } }
+    if (stop) continue;
+    if (d.type === "assistant" && Array.isArray(c)) { const u = c.filter(b => b.type === "tool_use").pop(); if (u && !act) actAt = at, act = u.input?.description || u.input?.file_path?.split(/[\\/]/).pop() || u.name; const x = c.filter(b => b.type === "text").map(b => b.text).join("\n\n").trim(); if (x) { text = x; askAt = at; actAt ||= at; act ||= plain(x.split("\n")[0]).slice(0, 90); } }
+    else if (d.type === "user" && (typeof c === "string" ? !c.startsWith("<local-command") : Array.isArray(c) && c.some(b => b.type === "text"))) asked = "아직 답이 없습니다.";
+  }
+  return {text, asked, act, actAt, askAt, cmd, cmdAt, back, said, over};
+}
+const UNREAD = "대화 기록을 읽지 못해 Claude의 답을 여기에 보일 수 없습니다. 기록이 너무 커졌거나 파일을 열 수 없습니다.\n\n하던 일은 그대로 이어지며 **터미널** 탭에서 볼 수 있습니다. 그 일이 끝나면 터미널 탭의 **새 대화**를 눌러 새로 시작해 주세요. 문서와 카드에 적힌 내용은 그대로 남습니다.";
 async function reply(o) {
-  if (!desktop?.fs || !o.d.live || !logNames(o).length || o.reading || Date.now() < (o.rest || 0)) return; o.reading = true; const t0 = Date.now();
+  if (!desktop?.fs || !o.d.live || !logNames(o).length || o.reading || Date.now() < (o.rest || 0)) return; o.reading = true; const t0 = Date.now(), t = o.t, mine = () => o.t === t && logNames(o).includes(f); let f = "", there = false; // mine: 읽는 동안 대화가 바뀌지 않았다
   try {
-    const f = await logFile(o), m = (await desktop.fs.stat(f)).mtimeMs; if (o.ans?.f === f && o.ans.m === m) return;
-    let text = "", asked = "", act = "", actAt = 0, askAt = 0, cmd = "", cmdAt = 0, back = null, said = 0; const over = new Set(); const ls = (await desktop.fs.readFile(f, "utf8")).split("\n"); try { trail(o, f, ls); } catch { }
-    for (let i = ls.length - 1; i >= 0; i--) {
-      if (ls[i].includes("<task-id>")) for (const x of ls[i].matchAll(/<task-id>([\w-]+)</g)) over.add(x[1]);
-      if (ls[i].includes("Successfully stopped task")) for (const x of ls[i].matchAll(/"task_id":\s*"([\w-]+)"/g)) over.add(x[1]);
-      const run = !back && o.t && (ls[i].includes('"async_launched"') || ls[i].includes('"backgroundTaskId"')), me = !said && ls[i].includes('"type":"user"') && !ls[i].includes('"tool_result"'), sl = !cmd && ls[i].includes("<command-name>/docket:"), stop = text || asked; if (stop && !run && !sl && !me) continue;
-      if (!/"type":\s*"(assistant|user)"/.test(ls[i])) continue; let d; try { d = JSON.parse(ls[i]); } catch { continue; } if (d.isSidechain || d.isMeta || d.promptSource === "system" || /^task-/.test(d.origin?.kind || "")) continue; // 뒤에서 돌던 일이 끝났다는 자동 알림은 사용자의 말이 아니다
-      const c = d.message?.content, at = Date.parse(d.timestamp) || 0;
-      if (run && d.toolUseResult?.status === "async_launched" && at > o.t.born && !over.has(d.toolUseResult.agentId)) back = {t: d.toolUseResult.description || "리뷰", at};
-      if (run && d.toolUseResult?.backgroundTaskId && at > o.t.born && !over.has(d.toolUseResult.backgroundTaskId)) { // 뒤로 넘긴 명령(빌드 등). 설명은 명령을 부른 줄에 있다
-        const id = Array.isArray(c) && c.find(b => b.type === "tool_result")?.tool_use_id; let t = ""; for (let k = i - 1; id && !t && k >= 0 && k > i - 60; k--) if (ls[k].includes(id) && ls[k].includes('"tool_use"')) try { t = JSON.parse(ls[k]).message.content.find(b => b.id === id)?.input?.description || ""; } catch { }
-        back = {t: t || "명령", at}; }
-      if (me && d.type === "user" && (typeof c === "string" ? !c.startsWith("<local-command") : Array.isArray(c) && c.some(b => b.type === "text"))) said = at;
-      if (sl && d.type === "user" && typeof c === "string") { const x = c.match(/<command-name>(\/docket:[\w-]+)/); if (x) { cmd = `${x[1]} ${c.match(/<command-args>([^<]*)/)?.[1] || ""}`.trim(); cmdAt = at; } }
-      if (stop) continue;
-      if (d.type === "assistant" && Array.isArray(c)) { const u = c.filter(b => b.type === "tool_use").pop(); if (u && !act) actAt = at, act = u.input?.description || u.input?.file_path?.split(/[\\/]/).pop() || u.name; const x = c.filter(b => b.type === "text").map(b => b.text).join("\n\n").trim(); if (x) { text = x; askAt = at; actAt ||= at; act ||= plain(x.split("\n")[0]).slice(0, 90); } }
-      else if (d.type === "user" && (typeof c === "string" ? !c.startsWith("<local-command") : Array.isArray(c) && c.some(b => b.type === "text"))) asked = "아직 답이 없습니다.";
+    f = await logFile(o); const {mtimeMs: m, size} = await desktop.fs.stat(f); there = true; if (o.ans?.f === f && o.ans.m === m) return;
+    const was = o.ans?.f === f ? o.ans.fail ? o.ans.was : o.ans : null; let ls = null, g = null, part = false;
+    try { ls = (await desktop.fs.readFile(f, "utf8")).split("\n"); } catch (e) { if (!/EFBIG/.test(e?.message)) throw e; part = true; } // 앱이 한 번에 읽는 크기를 넘었다
+    if (!part) g = gist(o, ls);
+    else {
+      const last = o.tr?.f === f && o.tr.last; let met = false; // met: 전에 본 줄까지 이어서 읽었다
+      for (const n of [2e6, 16e6]) { ls = await tail(f, n, size); g = gist(o, ls); met = !last || ls.includes(last); if (n >= size || met && (g.text || g.asked) && (g.cmd || was?.cmd || o.far === f)) break; } o.far = f; // 마지막 명령은 대화마다 한 번만 멀리 찾는다
+      if (!g.text && !g.asked) { if (!was?.text) throw new Error("ENODATA"); g.text = was.text; g.askAt = was.askAt; if (!g.act) g.act = was.act, g.actAt = was.actAt; } // 끝부분에 없는 것은 알던 값을 지킨다
+      if (was) { if (!g.cmd) g.cmd = was.cmd, g.cmdAt = was.cmdAt; g.said ||= was.said; if (!g.back && met && was.back && o.t && was.back.at > o.t.born && !g.over.has(was.back.id)) g.back = was.back; }
     }
-    const wait = asks(text); o.ans = {f, m, text: text || asked, wait, askAt, act, actAt, cmd, cmdAt, back, said}; if (wait) o.show = true; strip(); ring(o);
-  } catch { } finally { o.reading = false; o.rest = Date.now() + (Date.now() - t0) * 8; /* 기록이 크면 덜 자주 읽는다 */ if (cur === o) bar(); }
+    if (!mine()) return; try { trail(o, f, ls, part); } catch { }
+    const {text, asked, askAt, act, actAt, cmd, cmdAt, back, said} = g, wait = asks(text); o.miss = 0; o.ans = {f, m, text: text || asked, wait, askAt, act, actAt, cmd, cmdAt, back, said}; if (wait) o.show = true; strip(); ring(o);
+  } catch (e) { // 아직 기록이 없는 새 대화는 오류가 아니다. 잠깐 못 읽은 것일 수 있어 두 번째부터 알린다
+    if (mine() && (there || !/ENOENT/.test(e?.message)) && (o.miss = (o.miss || 0) + 1) > 1) { const a = o.ans?.f === f ? o.ans : null, was = a?.fail ? a.was : a, {cmd = "", cmdAt = 0, said = 0} = was || {}; if (!a?.fail) o.show = true; o.ans = {f, m: null, text: UNREAD, wait: false, askAt: 0, act: "", actAt: 0, cmd, cmdAt, back: null, said, fail: true, was}; strip(); }
+  } finally { o.reading = false; o.rest = !mine() ? 0 : Date.now() + (!o.miss ? (Date.now() - t0) * 8 : o.miss > 2 ? 30000 : 5000); /* 기록이 크면 덜 자주 읽는다. 읽지 못하면 곧 다시 해 보고 알린다 */ if (cur === o) bar(); }
 }
 setInterval(() => { for (const o of projs.values()) if (o.t?.live) reply(o); }, 2500);
 const text = s => String(s || "").replace(/\[([^\]]+)\]\([^)]*\)/g, "$1").replace(/`|\*\*/g, "").trim(); // 이름에 든 _는 남긴다
