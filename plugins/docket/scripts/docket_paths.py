@@ -76,6 +76,25 @@ def marker_problems(root):
     return ([broken] if broken else []) + lay.problems, lay.notes
 
 
+class NotUtf8(Exception):
+    """UTF-8로 읽을 수 없는 문서. str()은 저장소 기준 경로."""
+
+
+def read_text(root, rel, newline=None):
+    """저장소의 글. UTF-8이 아니면 NotUtf8. 줄 끝을 그대로 두려면 newline=""."""
+    try:
+        with open(os.path.join(root, rel), encoding="utf-8", newline=newline) as f:
+            return f.read()
+    except UnicodeDecodeError:
+        raise NotUtf8(rel) from None
+
+
+def stop_not_utf8(error, name):
+    """고치는 명령이 UTF-8이 아닌 문서를 만났을 때 이유를 알리고 돌려줄 종료 코드. 쓰기 전에 모두 읽는 명령만 쓴다."""
+    print(f"{name}: {error} 파일이 UTF-8이 아니어서 멈췄습니다. 아무것도 바꾸지 않았습니다. 편집기에서 UTF-8로 다시 저장한 뒤 다시 하세요.", file=sys.stderr)
+    return 1
+
+
 def default_root():
     """명령에 폴더를 주지 않았을 때 볼 저장소."""
     return os.environ.get("CLAUDE_PROJECT_DIR") or "."

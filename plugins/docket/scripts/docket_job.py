@@ -15,7 +15,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from docket_format import JOBS, RUN, join_run, split_run  # noqa: E402
-from docket_paths import open_repo, take_root  # noqa: E402
+from docket_paths import NotUtf8, open_repo, read_text, stop_not_utf8, take_root  # noqa: E402
 
 USAGE = "사용법: docket.sh job <문서개정|구조점검|묶음검증> <시작 [대상]|끝> [--root 폴더]"
 
@@ -35,8 +35,10 @@ def main(argv):
     if not os.path.isfile(path):
         print(f"Docket job: STATUS 파일 {rel}이 없습니다.", file=sys.stderr)
         return 1
-    with open(path, encoding="utf-8", newline="") as f:
-        text = f.read()
+    try:
+        text = read_text(root, rel, newline="")
+    except NotUtf8 as e:
+        return stop_not_utf8(e, "Docket job")
     m = re.search(r"^" + re.escape(RUN) + r"([^\r\n]*)", text, flags=re.M)
     if not m:
         print(f"Docket job: {rel}에 '{RUN}' 줄이 없습니다.", file=sys.stderr)

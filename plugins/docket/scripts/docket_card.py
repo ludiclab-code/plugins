@@ -27,7 +27,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from docket_format import (  # noqa: E402
     CARD_STATES, DONE_STATES, RUN, batch_lines, card_field, is_done, join_run, list_lines, merged_ids, must_revise, open_mockups,
     phase_tasks, split_run, state_word)
-from docket_paths import open_repo, take_root  # noqa: E402
+from docket_paths import NotUtf8, open_repo, read_text, stop_not_utf8, take_root  # noqa: E402
 from docket_time import stamp_card  # noqa: E402
 
 USAGE = "사용법: docket.sh card <작업 ID> <대기|진행|검증대기|완료|막힘> [막힘 이유] [--root 폴더]"
@@ -48,8 +48,7 @@ class Files:
     def read(self, rel):
         if rel in self.new:
             return self.new[rel]
-        with open(self.path(rel), encoding="utf-8") as f:
-            return f.read()
+        return read_text(self.root, rel)
 
     def set(self, rel, text):
         self.new[rel] = text
@@ -91,7 +90,7 @@ def open_tasks(files, lay, phases):
                 continue
             try:
                 text = files.read(lay.card_dir(ph) + tid + ".md")
-            except (OSError, UnicodeDecodeError):
+            except (OSError, NotUtf8):  # 목록에 없는 카드일 수 있어 멈추지 않는다
                 out[tid] = False
                 continue
             for i in [tid] + merged_ids(lay, text):
@@ -245,7 +244,14 @@ def main(argv):
     if not re.fullmatch(lay.task_pattern, tid):
         print(f"Docket card: '{tid}'는 이 저장소의 작업 ID 형식이 아닙니다.", file=sys.stderr)
         return 1
+    try:
+        return change(root, lay, tid, state, reason)
+    except NotUtf8 as e:
+        return stop_not_utf8(e, "Docket card")
 
+
+def change(root, lay, tid, state, reason):
+    """카드, 목록 줄, 묶음 줄, STATUS를 함께 바꾼다. 종료 코드를 돌려준다."""
     files = Files(root)
     phases = phase_files(files, lay)
     hit = None

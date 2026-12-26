@@ -6,7 +6,7 @@ import shutil
 import unittest
 from datetime import datetime, timedelta
 
-from base import MOCKUPS, Base, CardBase, PHASE_HEAD, card, docket_format, roadmap, run, write
+from base import MOCKUPS, Base, CardBase, PHASE_HEAD, card, docket_format, roadmap, run, spoil, tree, write
 
 
 class OpenRepo(Base):
@@ -34,16 +34,28 @@ class OpenRepo(Base):
                                  f"{name}: docs/.docket.json에 잘못된 값이 있어 멈췄습니다. 아무것도 바꾸지 않았습니다.\n- taskPrefix: 글자가 아님\n"
                                  f"{name}: docs/.docket.json의 잘못된 값은 기본값으로 읽었습니다.\n- limits.docLines: 숫자가 아님\n")
 
-    def test_where(self):
+    def where(self, n):
         """폴더를 주지 않으면 CLAUDE_PROJECT_DIR, 그것도 없으면 지금 폴더. 준 폴더가 먼저다."""
-        for name, args, to_stdout in self.CALLS:
-            here = args("")[:-1] if to_stdout else args("")[:-2]
-            for call, env, cwd, found in ((here, {"CLAUDE_PROJECT_DIR": self.proj}, self.plain, True), (here, {}, self.proj, True),
-                                          (here, {"CLAUDE_PROJECT_DIR": self.plain}, self.proj, False),
-                                          (args(self.proj), {"CLAUDE_PROJECT_DIR": self.plain}, self.plain, True)):
-                with self.subTest(name, call=call, env=env):
-                    _, out, err = run(call, env=env, cwd=cwd)
-                    self.assertEqual("저장소가 아닙니다" not in out + err, found, out + err)
+        name, args, to_stdout = self.CALLS[n]
+        here = args("")[:-1] if to_stdout else args("")[:-2]
+        for call, env, cwd, found in ((here, {"CLAUDE_PROJECT_DIR": self.proj}, self.plain, True), (here, {}, self.proj, True),
+                                      (here, {"CLAUDE_PROJECT_DIR": self.plain}, self.proj, False),
+                                      (args(self.proj), {"CLAUDE_PROJECT_DIR": self.plain}, self.plain, True)):
+            with self.subTest(name, call=call, env=env):
+                _, out, err = run(call, env=env, cwd=cwd)
+                self.assertEqual("저장소가 아닙니다" not in out + err, found, out + err)
+
+    def test_where_card(self):
+        self.where(0)
+
+    def test_where_job(self):
+        self.where(1)
+
+    def test_where_precheck(self):
+        self.where(2)
+
+    def test_where_relocate(self):
+        self.where(3)
 
     def test_root_without_value(self):
         for name, args, to_stdout in self.CALLS:
@@ -247,14 +259,26 @@ class CardCommand(CardBase):
 
     def test_failure_changes_nothing(self):
         """STATUS를 읽지 못해 도중에 멈추면 카드와 목록도 바뀌지 않는다."""
-        with open(os.path.join(self.proj, "docs", "STATUS.md"), "wb") as f:
-            f.write("- 진행 중: 없음\n".encode("cp949"))
-        rels = ("docs/plan/phase-1.md", "docs/plan/phase-1/T-004.md")
-        before = [self.read(r) for r in rels]
-        code, _, err = self.card_cmd("T-004", "완료")
-        self.assertNotEqual(code, 0)
-        self.assertIn("UnicodeDecodeError", err)
-        self.assertEqual([self.read(r) for r in rels], before)
+        for rel in ("docs/STATUS.md", "docs/plan/phase-1/T-003.md", "docs/plan/phase-1.md"):  # 앞에서 망친 파일이 있어도 먼저 읽는 것을 알린다
+            with self.subTest(rel):
+                spoil(self.proj, rel)
+                before = tree(self.proj)
+                code, out, err = self.card_cmd("T-004", "완료")
+                self.assertEqual((code, out), (1, ""))
+                self.assertIn(f"Docket card: {rel} 파일이 UTF-8이 아니어서 멈췄습니다. 아무것도 바꾸지 않았습니다.", err)
+                self.assertNotIn("Traceback", err)
+                self.assertEqual(tree(self.proj), before)
+
+
+class JobNotUtf8(CardBase):
+    def test_changes_nothing(self):
+        spoil(self.proj, "docs/STATUS.md")
+        before = tree(self.proj)
+        code, out, err = run(["job", "구조점검", "시작", "--root", self.proj])
+        self.assertEqual((code, out), (1, ""))
+        self.assertIn("Docket job: docs/STATUS.md 파일이 UTF-8이 아니어서", err)
+        self.assertNotIn("Traceback", err)
+        self.assertEqual(tree(self.proj), before)
 
 
 class JobCommand(CardBase):

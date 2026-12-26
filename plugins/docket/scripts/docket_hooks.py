@@ -13,7 +13,7 @@ import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from docket_paths import Layout, load_marker, marker_path, marker_problems  # noqa: E402
+from docket_paths import Layout, load_marker, marker_path, marker_problems, NotUtf8, read_text  # noqa: E402
 
 STATUS_MAX_LINES = 120
 
@@ -48,10 +48,12 @@ def session_start(data):
     stops, notes = marker_problems(root)
     bad = (f"표시 파일(docs/{os.path.basename(marker_path(root) or '.docket.json')})의 잘못된 값을 기본값으로 읽었다"
            + (" (고치기 전에는 docket.sh 명령이 멈춘다)" if stops else "") + ": " + "; ".join(stops + notes) + "\n") if stops or notes else ""
-    path = os.path.join(root, *status.split("/"))
     try:
-        with open(path, encoding="utf-8") as f:
-            lines = f.read().splitlines()
+        lines = read_text(root, status).splitlines()
+    except NotUtf8:
+        out(f"Docket 프로젝트입니다 (docs/.docket.json). {status} 파일이 UTF-8이 아니어서 읽지 못했습니다. "
+            f"사용자에게 알리고, UTF-8로 다시 저장할 때까지 이 파일을 고치지 마세요.\n{bad}")
+        return 0
     except OSError:
         out(f"Docket 프로젝트입니다 (docs/.docket.json). {status}가 없습니다. `/docket:status`로 확인하세요.\n{bad}")
         return 0

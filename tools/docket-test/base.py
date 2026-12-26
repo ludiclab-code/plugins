@@ -76,6 +76,26 @@ def write(root, files):
             f.write(text)
 
 
+def spoil(root, rel):
+    """문서를 UTF-8이 아니게 만든다 (cp949로 다시 저장). 바뀌지 않았는지 볼 바이트를 돌려준다."""
+    p = os.path.join(root, *rel.split("/"))
+    with open(p, encoding="utf-8") as f:
+        raw = (f.read() + "\n끝\n").encode("cp949", "replace")
+    with open(p, "wb") as f:
+        f.write(raw)
+    return raw
+
+
+def tree(root):
+    """docs/ 아래 모든 파일의 {경로: 바이트}. 명령이 아무것도 바꾸지 않았는지 볼 때 쓴다."""
+    out = {}
+    for dp, _, fns in os.walk(os.path.join(root, "docs")):
+        for fn in fns:
+            with open(os.path.join(dp, fn), "rb") as f:
+                out[os.path.relpath(os.path.join(dp, fn), root)] = f.read()
+    return out
+
+
 def card(tid, name, state="대기"):
     return f"# {tid} {name}\n\n- 상태: {state}\n- 목표: a\n- 완료 기준: b\n- 바뀔 파일: c\n"
 

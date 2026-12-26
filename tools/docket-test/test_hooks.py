@@ -15,7 +15,7 @@ import time
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 
-from base import HERE, AdoptedBase, Base, PHASE_HEAD, card, git, git_init, run, write
+from base import HERE, AdoptedBase, Base, PHASE_HEAD, card, git, git_init, run, spoil, write
 
 
 class NotDocket(Base):
@@ -63,6 +63,12 @@ class SessionStart(Base):
         self.assertEqual(code, 0)
         self.assertIn("다음 작업: T-002 할 일 추가", out)
         self.assertIn("/docket:next", out)
+
+    def test_not_utf8(self):
+        spoil(self.proj, "docs/STATUS.md")
+        code, out, err = self.hook("session-start", {}, self.proj)
+        self.assertEqual((code, err), (0, ""))
+        self.assertIn("docs/STATUS.md 파일이 UTF-8이 아니어서", out)
 
     def test_windows_style_project_dir(self):
         code, out, _ = self.hook("session-start", {}, self.proj.replace("/", "\\"))
@@ -256,9 +262,9 @@ class Parallel(unittest.TestCase):
         return r.returncode, r.stdout.decode("utf-8"), r.stderr.decode("utf-8")
 
     def test_counts(self):
-        code, out, err = self.call("NotDocket", "SessionStart")
+        code, out, err = self.call("NotDocket", "BoardVersion", "OldMarker")
         self.assertEqual(code, 0, out + err)
-        self.assertIn("시험 3개: 통과 3, 실패 0, 건너뜀 0", out)
+        self.assertIn("시험 4개: 통과 4, 실패 0, 건너뜀 0", out)
 
     def test_failure_shows(self):
         code, out, _ = self.call("NotDocket", "BoardVersion", DOCKET_TEST_SH=sys.executable)  # sh가 아니어서 훅 시험만 실패한다

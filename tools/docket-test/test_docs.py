@@ -6,7 +6,7 @@ import subprocess
 import sys
 import unittest
 
-from base import AdoptedBase, Base, CardBase, DOCKET_SH, HERE, PHASE_HEAD, card, git, git_init, roadmap, run, write
+from base import AdoptedBase, Base, CardBase, DOCKET_SH, HERE, PHASE_HEAD, card, git, git_init, roadmap, run, spoil, tree, write
 
 
 class Precheck(Base):
@@ -282,6 +282,29 @@ class CardFiles(Base):
         self.assertIn("일지(docs/log/)가 없습니다", json.loads(out)["systemMessage"])
 
 
+class RelocateNotUtf8(AdoptedBase):
+    def test_changes_nothing(self):
+        git_init(self.proj)
+        spoil(self.proj, "docs/research/notes.md")
+        git(self.proj, "commit", "-aqm", "x")
+        before = tree(self.proj)
+        for apply in ([], ["--apply"]):
+            code, _, err = run(["relocate", self.proj, *apply])
+            self.assertEqual(code, 1)
+            self.assertIn("Docket relocate: docs/research/notes.md 파일이 UTF-8이 아니어서", err)
+            self.assertNotIn("Traceback", err)
+        self.assertEqual(tree(self.proj), before)
+
+    def test_code_outside_docs(self):
+        """옛 경로가 적힌 cp949 코드 파일은 자리만 알리면 된다."""
+        with open(os.path.join(self.proj, "tool.c"), "wb") as f:
+            f.write("// 단계 문서 docs/tasks/phase2.md\n".encode("cp949"))
+        git_init(self.proj)
+        code, out, err = run(["relocate", self.proj])
+        self.assertEqual((code, err), (0, ""))
+        self.assertIn("tool.c:1", out)
+
+
 class PrecheckReading(CardBase):
     """precheck가 카드 필드, 목록 줄, 묶음 줄, 코드 블록을 읽는 방식. card 쪽은 test_cards.py의 CardReading."""
     PHASE = "docs/plan/phase-1.md"
@@ -369,6 +392,47 @@ def has_browser():
     _s.path.insert(0, os.path.join(os.path.dirname(DOCKET_SH)))
     from docket_shot import find_browser
     return find_browser() is not None
+
+
+class NotUtf8(CardBase):
+    """UTF-8이 아닌 문서가 있어도 precheck는 나머지를 점검하고, 읽지 못한 문서를 없는 것으로 알리지 않는다."""
+
+    def check(self, *rels):
+        before = run(["precheck", self.proj])[1].splitlines()[1:]
+        for rel in rels:
+            spoil(self.proj, rel)
+        code, out, err = run(["precheck", self.proj])
+        self.assertEqual((code, err), (1, ""))
+        lines = out.splitlines()[1:]
+        for rel in rels:
+            self.assertEqual(len([x for x in lines if x.startswith(f"- [읽기] {rel} — UTF-8이 아니어서")]), 1, out)
+        return [x for x in lines if not x.startswith("- [읽기]") and x not in before]
+
+    def test_card_and_status(self):
+        write(self.proj, {"docs/prd.md": "# PRD\n\n- 리비전: 1.0   - 상태: 확정\n\n[없음](gone.md)\n"})
+        self.assertEqual(self.check("docs/plan/phase-1/T-004.md", "docs/STATUS.md"), [])
+        self.assertIn("깨진 링크 gone.md", run(["precheck", self.proj])[1])  # 다른 문서는 계속 점검한다
+
+    def test_phase_and_roadmap(self):
+        self.assertEqual(self.check("docs/plan/phase-1.md", "docs/plan/roadmap.md"), [])
+
+    def test_backlog(self):
+        write(self.proj, {"docs/plan/phase-2.md": "# 단계 2\n\n- 리비전: 1.0   - 상태: 초안\n", "docs/plan/backlog.md": "# 백로그\n\n- 리비전: 1.0   - 상태: 확정\n\n[단계 2](phase-2.md)\n"})
+        self.assertEqual(self.check("docs/plan/backlog.md"), [])
+
+    def test_ids_from_file_names(self):
+        write(self.proj, {"docs/decisions/0001-a.md": "# ADR-0001: 가\n\n- 상태: 채택\n", "docs/feedback/FB-001-a.md": "# FB-001 나\n\n- 상태: 새로\n",
+                          "docs/prd.md": "# PRD\n\n- 리비전: 1.0   - 상태: 확정\n\nADR-0001 FB-001\n"})
+        self.assertEqual(self.check("docs/decisions/0001-a.md", "docs/feedback/FB-001-a.md"), [])
+
+    def test_batch(self):
+        p = "docs/plan/phase-1/T-001.md"
+        write(self.proj, {"docs/plan/phase-1.md": self.read("docs/plan/phase-1.md") + "- 묶음 B1 (T-001): 빌드 — 완료\n"})
+        self.assertEqual([x for x in self.check(p) if "완료가 아닌" in x], [])
+
+    def test_claude_md(self):
+        write(self.proj, {"CLAUDE.md": "# 규칙\n"})
+        self.assertEqual(self.check("CLAUDE.md"), [])
 
 
 class CheckLinks(Base):

@@ -20,7 +20,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from docket_format import (  # noqa: E402
     BATCH_STATES, CARD_STATES, DONE_STATES, MOCKUP_STATES, OPEN_MOCKUPS, archived_task, batch_item, card_fields, checkbox_task,
     field_items, heading_task, list_item, mockups, plain_lines, state_word, strip_code)
-from docket_paths import default_root, open_repo  # noqa: E402
+from docket_paths import default_root, NotUtf8, open_repo, read_text  # noqa: E402
 
 DOC_STATES = {"초안", "검토됨", "확정"}
 ADR_STATES = {"제안", "채택"}
@@ -43,16 +43,29 @@ class Check:
         self.problems = defaultdict(list)
         self.lay = lay
         self.doc_lines = self.lay.doc_lines
-        self.docs = {}
+        self.docs, self.unread = {}, set()
         for dp, _, fns in os.walk(os.path.join(root, "docs")):
             for fn in fns:
                 if fn.endswith(".md"):
-                    p = os.path.join(dp, fn)
-                    with open(p, encoding="utf-8") as f:
-                        self.docs[rel(root, p)] = f.read()
-        claude = os.path.join(root, "CLAUDE.md")
-        self.claude = open(claude, encoding="utf-8").read() if os.path.isfile(claude) else None
+                    p = rel(root, os.path.join(dp, fn))
+                    text = self.read(p)
+                    if text is not None:
+                        self.docs[p] = text
+        self.claude = self.read("CLAUDE.md") if os.path.isfile(os.path.join(root, "CLAUDE.md")) else None
         self.links_checked = 0
+
+    def read(self, path):
+        """문서의 글. UTF-8이 아니면 알리고 None: 그 문서만 빼고 나머지를 점검한다."""
+        try:
+            return read_text(self.root, path)
+        except NotUtf8:
+            self.unread.add(path)
+            self.add("읽기", path, "UTF-8이 아니어서 점검하지 못함. 여기에 적힌 ID는 정의가 없다고 나올 수 있음")
+            return None
+
+    def missing(self, path):
+        """없는 문서인가. 읽지 못한 문서는 있는 것으로 본다."""
+        return path not in self.docs and path not in self.unread
 
     def add(self, kind, where, msg):
         self.problems[kind].append(f"{where} — {msg}")
@@ -141,10 +154,8 @@ class Check:
         id_re = re.compile(r"(?<![A-Za-z0-9-])(REQ-\d+|NFR-\d+|ADR-\d{4}|FB-\d+|Q-\d+|D-\d+|A-\d+)(?![\d])")
         task_re = self.lay.task_re
         dec, fb, arc = self.lay.dir_of("decisions"), self.lay.dir_of("feedback"), self.lay.dir_of("archive")
-        for path, text in self.docs.items():
-            kind = self.kind_of(path)
+        for path in [*self.docs, *self.unread]:  # 파일 이름이 정하는 ID는 읽지 못한 문서에서도 안다
             name = os.path.basename(path)
-            target = rec_defs if self.lay.is_record(path) else defs
             if path.startswith(dec) or (path.startswith(arc) and "/decisions/" in path[len(arc) - 1:]):
                 m = re.match(r"(\d{4})-", name)
                 if m:
@@ -153,6 +164,11 @@ class Check:
                 m = re.match(r"(FB-\d+)-", name)
                 if m:
                     defs[m.group(1)].append(path)
+            if path in self.unread and self.lay.is_card(path):  # 읽은 카드는 제목 줄에서 센다
+                defs[name[:-3]].append(path)
+        for path, text in self.docs.items():
+            kind = self.kind_of(path)
+            target = rec_defs if self.lay.is_record(path) else defs
             body = strip_code(text)
             lines = [line for _, line in plain_lines(text)]
             # 합쳐서 없어진 카드: 남은 카드의 `- 합친 작업: T-013, T-014`가 정의를 대신한다.
@@ -230,7 +246,7 @@ class Check:
         phases = [p for p in self.docs if self.kind_of(p) == "phase" or (
             p.startswith(arc) and not self.lay.is_record(p) and any(fnmatch.fnmatchcase(os.path.basename(p), n) for n in names))]
         if road not in self.docs:
-            if phases:
+            if phases and self.missing(road):
                 self.add("단계 목록", road, "단계 목록이 없음 (/docket:adopt로 만들 것)")
             return
         linked = set()
@@ -238,7 +254,7 @@ class Check:
             for t in LINK.findall(strip_code(self.docs.get(path, ""))):
                 linked.add(os.path.normpath(os.path.join(os.path.dirname(path), t.split("#")[0])).replace("\\", "/"))
         for p in sorted(phases):
-            if p not in linked:
+            if p not in linked and plan + "backlog.md" not in self.unread:
                 self.add("단계 목록", road, f"{p}의 줄이 없음")
         part = re.search(r"^## 단계[ \t]*$(.*?)(?=^## |\Z)", strip_code(self.docs[road]), flags=re.S | re.M)
         rows = [r for r in (part.group(1).splitlines() if part else []) if r.startswith("|")]
@@ -286,7 +302,7 @@ class Check:
                 self.add("작업 카드", path, f"파일 이름과 카드 ID({m[1]})가 다름")
             st = self.check_fields(f"{path} {m[1]}", text)
             card_states[path] = (m[1], state_word(st))
-            if self.lay.phase_of(path) not in self.docs:
+            if self.missing(self.lay.phase_of(path)):
                 self.add("작업 카드", path, f"단계 파일 {self.lay.phase_of(path)}이 없음")
         return card_states
 
@@ -332,7 +348,7 @@ class Check:
             order.append(tid)
             if lst not in CARD_STATES:
                 self.add("작업 카드", f"{path} {tid}", f"목록 상태 값 '{lst}' (대기/진행/검증대기/완료/막힘)")
-            if expect not in self.docs:
+            if self.missing(expect):
                 self.add("작업 카드", f"{path} {tid}", f"카드 파일 {expect}이 없음")
             elif lst in CARD_STATES and card_states.get(expect, (None, lst))[1] != lst:
                 self.add("작업 카드", f"{path} {tid}",
@@ -364,7 +380,7 @@ class Check:
                     self.add("작업 카드", where, f"{i}이 묶음 {in_batch[i]}에도 있음")
                 in_batch[i] = bid
             if bst == "완료":
-                open_ids = [i for i in ids if card_states.get(folder + i + ".md", (None, ""))[1] != "완료"]
+                open_ids = [i for i in ids if folder + i + ".md" not in self.unread and card_states.get(folder + i + ".md", (None, ""))[1] != "완료"]
                 if open_ids:
                     self.add("작업 카드", where, f"묶음은 완료인데 완료가 아닌 카드: {', '.join(open_ids)}")
 
@@ -377,7 +393,7 @@ class Check:
         self.cards()
         total = sum(len(v) for v in self.problems.values())
         print(f"Docket 문서 사전 점검: 문서 {len(self.docs)}개, 링크 {self.links_checked}개 검사, 문제 {total}개")
-        order = ["머리말", "자리표시", "링크", "길이", "중복 ID", "정의 없는 ID", "단계 목록", "작업 카드"]
+        order = ["읽기", "머리말", "자리표시", "링크", "길이", "중복 ID", "정의 없는 ID", "단계 목록", "작업 카드"]
         for k in order:
             for line in self.problems.get(k, []):
                 print(f"- [{k}] {line}")

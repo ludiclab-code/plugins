@@ -18,7 +18,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from docket_format import card_field, code_spans  # noqa: E402
-from docket_paths import DEFAULTS, default_root, load_marker, Layout, marker_path, open_repo  # noqa: E402
+from docket_paths import DEFAULTS, default_root, load_marker, Layout, marker_path, NotUtf8, open_repo, read_text, stop_not_utf8  # noqa: E402
 
 NEW_PLAN = DEFAULTS["plan"]
 PLAN_FILES = {"roadmap.md", "debt.md", "backlog.md"}
@@ -32,7 +32,7 @@ def standard(name):
 
 
 def git(root, *args):
-    r = subprocess.run(["git", "-c", "core.quotepath=off", *args], cwd=root, capture_output=True, text=True, encoding="utf-8")
+    r = subprocess.run(["git", "-c", "core.quotepath=off", *args], cwd=root, capture_output=True, text=True, encoding="utf-8", errors="replace")
     return r.returncode, r.stdout, r.stderr
 
 
@@ -106,8 +106,7 @@ class Move:
         return out
 
     def read(self, f):
-        with open(os.path.join(self.root, f), encoding="utf-8", newline="") as h:
-            return h.read()
+        return read_text(self.root, f, newline="")
 
     def target(self, path):
         return self.map.get(path) or self.dirs.get(path)
@@ -260,7 +259,12 @@ class Move:
 def main(argv):
     args = [a for a in argv[1:] if a != "--apply"]
     root, lay, code = open_repo(args[0] if args else default_root(), "Docket relocate", to_stdout=True)
-    return code or Move(root, lay).run("--apply" in argv)
+    if code:
+        return code
+    try:
+        return Move(root, lay).run("--apply" in argv)
+    except NotUtf8 as e:
+        return stop_not_utf8(e, "Docket relocate")
 
 
 if __name__ == "__main__":
