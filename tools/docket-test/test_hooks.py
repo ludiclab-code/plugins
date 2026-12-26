@@ -2,16 +2,20 @@
 
 사용법: python tools/docket-test/test_hooks.py          전체 (test_docs.py, test_cards.py, test_board.py도 함께)
         python tools/docket-test/test_hooks.py Launcher  클래스 하나 (어느 파일에 있든)
+        python tools/docket-test/test_hooks.py -j 4      시험을 하나씩 따로, 한 번에 네 개까지 돌린다. 뒤에 클래스 이름도 줄 수 있다
 sh가 PATH에 있어야 한다: Git Bash, macOS, Linux. 같은 폴더의 base.py를 쓰므로 `python -I`로는 돌지 않는다.
 """
+import argparse
 import json
 import os
 import shutil
 import subprocess
 import sys
+import time
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 
-from base import AdoptedBase, Base, PHASE_HEAD, card, git, git_init, run, write
+from base import HERE, AdoptedBase, Base, PHASE_HEAD, card, git, git_init, run, write
 
 
 class NotDocket(Base):
@@ -243,6 +247,40 @@ class Launcher(Base):
         self.assertEqual(r.stdout.strip(), b"3")
 
 
+class Parallel(unittest.TestCase):
+    """`-j`로 돌려도 빠뜨리거나 실패를 숨기지 않는다."""
+
+    def call(self, *args, **env):
+        r = subprocess.run([sys.executable, os.path.join(HERE, "test_hooks.py"), "-j", "2", *args], capture_output=True,
+                           env={**os.environ, "PYTHONIOENCODING": "cp949", **env}, timeout=120)  # 출력은 PC의 코드 페이지와 관계없이 UTF-8이어야 한다
+        return r.returncode, r.stdout.decode("utf-8"), r.stderr.decode("utf-8")
+
+    def test_counts(self):
+        code, out, err = self.call("NotDocket", "SessionStart")
+        self.assertEqual(code, 0, out + err)
+        self.assertIn("시험 3개: 통과 3, 실패 0, 건너뜀 0", out)
+
+    def test_failure_shows(self):
+        code, out, _ = self.call("NotDocket", "BoardVersion", DOCKET_TEST_SH=sys.executable)  # sh가 아니어서 훅 시험만 실패한다
+        self.assertEqual(code, 1)
+        self.assertIn("시험 2개: 통과 1, 실패 1, 건너뜀 0", out)
+        self.assertIn("실패: NotDocket.test_all_hooks_silent", out)
+        self.assertIn("AssertionError", out)
+
+    def test_skip_counts(self):
+        code, out, err = self.call("BoardPicks", PATH="")  # Node.js를 찾지 못하면 건너뛴다
+        self.assertEqual(code, 0, out + err)
+        self.assertIn("시험 1개: 통과 0, 실패 0, 건너뜀 1", out)
+
+    def test_nothing_ran(self):
+        code, out, _ = self.call("Base")
+        self.assertEqual(code, 1)
+        self.assertIn("시험 0개", out)
+        code, out, err = self.call("NotDocket", "NoSuchClass")
+        self.assertEqual(code, 1)
+        self.assertIn("NoSuchClass", out + err)
+
+
 class AllFiles(unittest.TestLoader):
     """시험 파일 네 개를 함께 싣는다. 이름을 주면 그 클래스가 있는 파일마다 찾는다 (이름이 겹쳐도 빠지지 않게)."""
 
@@ -255,6 +293,9 @@ class AllFiles(unittest.TestLoader):
         return self.suiteClass([super(AllFiles, self).loadTestsFromModule(m) for m in each])
 
     def loadTestsFromName(self, name, module=None):
+        if name.startswith("__main__."):  # 시험의 id()가 주는 이름. 이 파일의 시험이다
+            return super().loadTestsFromName(name[len("__main__."):], self.modules[0])
+
         def has(at):
             for part in name.split("."):
                 at = getattr(at, part, None)
@@ -263,8 +304,55 @@ class AllFiles(unittest.TestLoader):
         return self.suiteClass([super(AllFiles, self).loadTestsFromName(name, m) for m in found])
 
 
+def each_test(suite):
+    for t in suite:
+        if isinstance(t, unittest.TestSuite):
+            yield from each_test(t)
+        else:
+            yield t
+
+
+def run_one(test):
+    """시험 하나를 새 프로세스에서 돌린다. (결과, 오류 글, 걸린 시간)"""
+    t0 = time.time()
+    r = subprocess.run([sys.executable, os.path.abspath(__file__), test.id()], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                       env={**os.environ, "PYTHONIOENCODING": "utf-8"})
+    out = r.stdout.decode("utf-8", "replace").replace("\r\n", "\n")
+    ok = r.returncode == 0 and "Ran 1 test in" in out  # 이름을 못 찾아 아무것도 돌지 않은 것은 통과가 아니다
+    return "실패" if not ok else "건너뜀" if "skipped=1" in out else "통과", out, time.time() - t0
+
+
+def run_parallel(loader, argv):
+    """-j N: 시험마다 프로세스를 하나씩 쓰고 한 번에 N개까지 돌린다. 모두 통과하면 0, 하나라도 실패하거나 돌린 시험이 없으면 1."""
+    p = argparse.ArgumentParser(description="시험을 나눠 동시에 돌린다")
+    p.add_argument("-j", type=int, required=True, metavar="N", help="한 번에 돌릴 시험 수")
+    p.add_argument("names", nargs="*", help="클래스나 시험 이름. 없으면 전체")
+    a = p.parse_args(argv)
+    if a.j < 1:
+        p.error("-j에는 1 이상의 수를 준다")
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")  # 오류 글에는 코드 페이지에 없는 글자가 있다
+    main = sys.modules["__main__"]
+    tests = list(each_test(loader.loadTestsFromNames(a.names) if a.names else loader.loadTestsFromModule(main)))
+    t0, count, slow = time.time(), {"통과": 0, "실패": 0, "건너뜀": 0}, []
+    with ThreadPoolExecutor(a.j) as pool:
+        for test, (state, out, took) in zip(tests, pool.map(run_one, tests)):
+            name = test.id().replace("__main__.", "", 1)
+            count[state] += 1
+            slow.append((took, name))
+            if state != "통과":
+                print(f"{state}: {name}" + (f"\n{out}" if state == "실패" else ""), flush=True)
+    print(f"시험 {len(tests)}개: " + ", ".join(f"{k} {n}" for k, n in count.items()) + f" ({time.time() - t0:.1f}초, 동시에 {a.j}개)")
+    if slow:
+        print("오래 걸린 시험: " + ", ".join(f"{name} {took:.1f}초" for took, name in sorted(slow, reverse=True)[:3]))
+    return 1 if count["실패"] or not tests else 0
+
+
 if __name__ == "__main__":
     import test_board
     import test_cards
     import test_docs
-    unittest.main(testLoader=AllFiles([sys.modules["__main__"], test_board, test_cards, test_docs]))
+    every = AllFiles([sys.modules["__main__"], test_board, test_cards, test_docs])
+    if any(a.startswith("-j") for a in sys.argv[1:]):
+        sys.exit(run_parallel(every, sys.argv[1:]))
+    unittest.main(testLoader=every)
