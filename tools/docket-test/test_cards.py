@@ -9,6 +9,50 @@ from datetime import datetime, timedelta
 from base import MOCKUPS, Base, CardBase, PHASE_HEAD, card, docket_format, roadmap, run, write
 
 
+class OpenRepo(Base):
+    """네 명령이 저장소를 여는 절차: 어느 폴더를 보는지, 저장소가 아니거나 설정값이 잘못됐을 때 무엇을 어디에 쓰고 어떤 종료 코드로 끝나는지."""
+    CALLS = (("Docket card", lambda root: ["card", "T-002", "진행", "--root", root], False),
+             ("Docket job", lambda root: ["job", "구조점검", "시작", "--root", root], False),
+             ("Docket precheck", lambda root: ["precheck", root], True),
+             ("Docket relocate", lambda root: ["relocate", root], True))
+
+    def test_not_a_repository(self):
+        for name, args, to_stdout in self.CALLS:
+            with self.subTest(name):
+                code, out, err = run(args(self.plain))
+                want = f"Docket 저장소가 아닙니다 (docs/.docket.json 없음): {os.path.abspath(self.plain)}\n" if to_stdout else ""
+                self.assertEqual((code, out.replace("\r\n", "\n")), (2, want))
+                self.assertEqual(err.replace("\r\n", "\n"), "" if to_stdout else f"{name}: Docket 저장소가 아닙니다 (docs/.docket.json 없음).\n")
+
+    def test_wrong_value(self):
+        write(self.proj, {"docs/.docket.json": '{"taskPrefix": 7, "limits": {"docLines": "많이"}}'})
+        for name, args, _ in self.CALLS:
+            with self.subTest(name):
+                code, out, err = run(args(self.proj))
+                self.assertEqual((code, out), (1, ""))
+                self.assertEqual(err.replace("\r\n", "\n"),
+                                 f"{name}: docs/.docket.json에 잘못된 값이 있어 멈췄습니다. 아무것도 바꾸지 않았습니다.\n- taskPrefix: 글자가 아님\n"
+                                 f"{name}: docs/.docket.json의 잘못된 값은 기본값으로 읽었습니다.\n- limits.docLines: 숫자가 아님\n")
+
+    def test_where(self):
+        """폴더를 주지 않으면 CLAUDE_PROJECT_DIR, 그것도 없으면 지금 폴더. 준 폴더가 먼저다."""
+        for name, args, to_stdout in self.CALLS:
+            here = args("")[:-1] if to_stdout else args("")[:-2]
+            for call, env, cwd, found in ((here, {"CLAUDE_PROJECT_DIR": self.proj}, self.plain, True), (here, {}, self.proj, True),
+                                          (here, {"CLAUDE_PROJECT_DIR": self.plain}, self.proj, False),
+                                          (args(self.proj), {"CLAUDE_PROJECT_DIR": self.plain}, self.plain, True)):
+                with self.subTest(name, call=call, env=env):
+                    _, out, err = run(call, env=env, cwd=cwd)
+                    self.assertEqual("저장소가 아닙니다" not in out + err, found, out + err)
+
+    def test_root_without_value(self):
+        for name, args, to_stdout in self.CALLS:
+            if not to_stdout:
+                code, out, err = run(args("")[:-1])
+                self.assertEqual((code, out), (2, ""), name)
+                self.assertIn("사용법", err)
+
+
 class CardCommand(CardBase):
     """docket.sh card: 카드 파일, 목록 줄, STATUS를 함께 바꾼다."""
 

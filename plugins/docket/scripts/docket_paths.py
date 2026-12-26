@@ -76,6 +76,40 @@ def marker_problems(root):
     return ([broken] if broken else []) + lay.problems, lay.notes
 
 
+def default_root():
+    """명령에 폴더를 주지 않았을 때 볼 저장소."""
+    return os.environ.get("CLAUDE_PROJECT_DIR") or "."
+
+
+def take_root(args):
+    """인자 목록에서 `--root <폴더>`를 빼고 그 폴더를 준다. 없으면 default_root(), 폴더를 빠뜨렸으면 None (사용법을 알릴 것)."""
+    if "--root" not in args:
+        return default_root()
+    i = args.index("--root")
+    if i + 1 >= len(args):
+        return None
+    root = args[i + 1]
+    del args[i:i + 2]
+    return root
+
+
+def open_repo(root, name, to_stdout=False):
+    """명령이 저장소를 여는 절차: (절대 경로, Layout, 종료 코드). 종료 코드가 0이 아니면 이유를 알렸으니 그대로 끝낸다.
+
+    저장소가 아니면 2, 문서 위치나 작업 ID를 알 수 없는 설정값이 있으면 1. to_stdout은 저장소가 아니라는 말을 결과로 내는 명령(precheck, relocate)이 쓴다.
+    """
+    root = os.path.abspath(root)
+    if not marker_path(root):
+        if to_stdout:
+            print(f"Docket 저장소가 아닙니다 (docs/.docket.json 없음): {root}")
+        else:
+            print(f"{name}: Docket 저장소가 아닙니다 (docs/.docket.json 없음).", file=sys.stderr)
+        return root, None, 2
+    if report_problems(root, name):
+        return root, None, 1
+    return root, Layout(load_marker(root)), 0
+
+
 def report_problems(root, name):
     """잘못된 값을 stderr에 알린다. 문서 위치나 작업 ID를 알 수 없으면 True: 명령은 엉뚱한 곳에 쓰지 않도록 멈춘다."""
     probs, notes = marker_problems(root)

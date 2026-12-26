@@ -15,32 +15,22 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from docket_format import JOBS, RUN, join_run, split_run  # noqa: E402
-from docket_paths import load_marker, Layout, marker_path, report_problems  # noqa: E402
+from docket_paths import open_repo, take_root  # noqa: E402
 
 USAGE = "사용법: docket.sh job <문서개정|구조점검|묶음검증> <시작 [대상]|끝> [--root 폴더]"
 
 
 def main(argv):
     args = list(argv[1:])
-    root = os.environ.get("CLAUDE_PROJECT_DIR") or "."
-    if "--root" in args:
-        i = args.index("--root")
-        if i + 1 >= len(args):
-            print(USAGE, file=sys.stderr)
-            return 2
-        root = args[i + 1]
-        del args[i:i + 2]
+    root = take_root(args)
     kind = next((k for k in JOBS if args and k.replace(" ", "") == args[0].replace(" ", "")), None)
-    if not kind or len(args) < 2 or args[1] not in ("시작", "끝"):
+    if root is None or not kind or len(args) < 2 or args[1] not in ("시작", "끝"):
         print(USAGE, file=sys.stderr)
         return 2
-    root = os.path.abspath(root)
-    if not marker_path(root):
-        print("Docket job: Docket 저장소가 아닙니다 (docs/.docket.json 없음).", file=sys.stderr)
-        return 2
-    if report_problems(root, "Docket job"):
-        return 1
-    rel = Layout(load_marker(root)).paths["status"]
+    root, lay, code = open_repo(root, "Docket job")
+    if code:
+        return code
+    rel = lay.paths["status"]
     path = os.path.join(root, rel)
     if not os.path.isfile(path):
         print(f"Docket job: STATUS 파일 {rel}이 없습니다.", file=sys.stderr)

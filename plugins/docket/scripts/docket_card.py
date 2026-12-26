@@ -27,7 +27,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from docket_format import (  # noqa: E402
     CARD_STATES, DONE_STATES, RUN, batch_lines, card_field, is_done, join_run, list_lines, merged_ids, must_revise, open_mockups,
     phase_tasks, split_run, state_word)
-from docket_paths import load_marker, Layout, marker_path, report_problems  # noqa: E402
+from docket_paths import open_repo, take_root  # noqa: E402
 from docket_time import stamp_card  # noqa: E402
 
 USAGE = "사용법: docket.sh card <작업 ID> <대기|진행|검증대기|완료|막힘> [막힘 이유] [--root 폴더]"
@@ -230,15 +230,8 @@ def new_status(files, lay, phases, phase, tid, state, reason, waiting, changed, 
 
 def main(argv):
     args = list(argv[1:])
-    root = os.environ.get("CLAUDE_PROJECT_DIR") or "."
-    if "--root" in args:
-        i = args.index("--root")
-        if i + 1 >= len(args):
-            print(USAGE, file=sys.stderr)
-            return 2
-        root = args[i + 1]
-        del args[i:i + 2]
-    if len(args) < 2 or args[1] not in CARD_STATES:
+    root = take_root(args)
+    if root is None or len(args) < 2 or args[1] not in CARD_STATES:
         print(USAGE, file=sys.stderr)
         return 2
     tid, state = args[0], args[1]
@@ -246,13 +239,9 @@ def main(argv):
     if state == "막힘" and not reason:
         print("Docket card: 막힘에는 한 문장 이유가 필요합니다.", file=sys.stderr)
         return 2
-    root = os.path.abspath(root)
-    if not marker_path(root):
-        print("Docket card: Docket 저장소가 아닙니다 (docs/.docket.json 없음).", file=sys.stderr)
-        return 2
-    if report_problems(root, "Docket card"):
-        return 1
-    lay = Layout(load_marker(root))
+    root, lay, code = open_repo(root, "Docket card")
+    if code:
+        return code
     if not re.fullmatch(lay.task_pattern, tid):
         print(f"Docket card: '{tid}'는 이 저장소의 작업 ID 형식이 아닙니다.", file=sys.stderr)
         return 1

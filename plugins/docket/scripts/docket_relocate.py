@@ -18,7 +18,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from docket_format import card_field, code_spans  # noqa: E402
-from docket_paths import DEFAULTS, load_marker, Layout, marker_path, report_problems  # noqa: E402
+from docket_paths import DEFAULTS, default_root, load_marker, Layout, marker_path, open_repo  # noqa: E402
 
 NEW_PLAN = DEFAULTS["plan"]
 PLAN_FILES = {"roadmap.md", "debt.md", "backlog.md"}
@@ -37,11 +37,11 @@ def git(root, *args):
 
 
 class Move:
-    def __init__(self, root):
+    def __init__(self, root, lay):
         self.root = root
         self.marker_file = marker_path(root)
         self.marker = load_marker(root)
-        self.lay = Layout(self.marker)
+        self.lay = lay
         self.plan, self.arc = self.lay.dir_of("plan"), self.lay.dir_of("archive")
         self.old_arc = self.arc + (self.plan[5:] if self.plan.startswith("docs/") else self.plan)
         self.new_arc = self.arc + "plan/"
@@ -259,13 +259,8 @@ class Move:
 
 def main(argv):
     args = [a for a in argv[1:] if a != "--apply"]
-    root = os.path.abspath(args[0] if args else os.environ.get("CLAUDE_PROJECT_DIR") or ".")
-    if not marker_path(root):
-        print(f"Docket 저장소가 아닙니다 (docs/.docket.json 없음): {root}")
-        return 2
-    if report_problems(root, "Docket relocate"):
-        return 1
-    return Move(root).run("--apply" in argv)
+    root, lay, code = open_repo(args[0] if args else default_root(), "Docket relocate", to_stdout=True)
+    return code or Move(root, lay).run("--apply" in argv)
 
 
 if __name__ == "__main__":

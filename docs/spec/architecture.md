@@ -1,6 +1,6 @@
 # Docket 플러그인 아키텍처
 
-- 리비전: 2.7   - 상태: 확정   - 최근 개정: 2026-12-26
+- 리비전: 2.8   - 상태: 확정   - 최근 개정: 2026-12-26
 - 근거: [overview.md](../docket/overview.md), [tech-stack.md](../tech-stack.md), 보관한 [제작 계획](../archive/docket/plan.md) 6~8절·11절, [ADR-0001](../decisions/0001-format-reading-module.md), `plugins/docket/`의 코드(0.9.5)
 - 표기: [가정] 아직 확인 안 됨(확인 방법 적음), [미정] 아직 안 정함
 
@@ -69,7 +69,7 @@ flowchart LR
 | `job` | `docket_job.py` | 특수 작업의 시작과 끝을 STATUS에 적음 |
 | `relocate` | `docket_relocate.py` | 단계 문서를 표준 위치로 옮기고 링크를 고침 |
 | `shot` | `docket_shot.py` | 시안 이미지와 비교 이미지 |
-| (직접 부르지 않음) | `docket_paths.py` | `.docket.json` 읽기, 문서 위치와 작업 ID 규칙 |
+| (직접 부르지 않음) | `docket_paths.py` | `.docket.json` 읽기, 문서 위치와 작업 ID 규칙, 명령이 저장소를 여는 절차(`open_repo`: 저장소인지와 설정값을 확인하고 종료 코드를 정함) |
 | (직접 부르지 않음) | `docket_format.py` | 작업·묶음·시안 상태값과 문서 형식 읽기 (카드 필드, 시안 줄, 목록 줄, 묶음 줄, 옛 형식의 작업, 합친 작업, 코드 거르기, STATUS의 `고칠 문서`와 `진행 중`). 글을 받아 값을 돌려주며 파일을 읽거나 쓰지 않음 |
 | (직접 부르지 않음) | `docket_time.py` | 카드의 시작·끝 시각과 걸린 시간 |
 
@@ -79,7 +79,7 @@ flowchart LR
 - **설치 폴더에 상태를 쓰지 않는다.** 설치 폴더는 업데이트할 때 바뀐다. PC마다 다른 값은 `CLAUDE_PLUGIN_DATA`, 프로젝트의 값은 그 프로젝트의 `docs/`에 둔다.
 - **규칙은 `conventions.md` 한 곳에 적는다.** 스킬은 가리키기만 한다. 둘이 다르면 `conventions.md`가 맞다.
 - **스킬과 훅은 `docket.sh`를 거쳐 스크립트를 부른다.** `docket_*.py`를 직접 부르지 않는다.
-- **스크립트에서 문서 위치와 작업 ID는 `docket_paths.py`로만, 작업·묶음·시안 상태값과 위 표에 적은 문서 형식은 `docket_format.py`로만 푼다.** 이 둘은 여러 스크립트가 함께 쓴다. `docket_card.py`는 `docket_time.py`도 쓴다. 그 밖의 스크립트끼리는 부르지 않는다.
+- **스크립트에서 문서 위치와 작업 ID는 `docket_paths.py`로만, 작업·묶음·시안 상태값과 위 표에 적은 문서 형식은 `docket_format.py`로만 푼다.** 이 둘은 여러 스크립트가 함께 쓴다. 저장소의 문서를 다루는 명령은 `open_repo`로 저장소를 연다. `docket_card.py`는 `docket_time.py`도 쓴다. 그 밖의 스크립트끼리는 부르지 않는다.
 - **에이전트는 고치지 않는다.** 도구는 Read, Grep, Glob뿐이다.
 - **작업 구현을 서브에이전트에 맡기지 않는다.** 서브에이전트는 작업 중에 사용자에게 묻거나 승인을 받을 수 없다.
 - **보드는 프로젝트 파일을 고치지 않는다.** 새로 시작할 때 빈 폴더를 만드는 것만 예외다. 파일은 보드가 연 Claude Code가 고친다.
@@ -138,10 +138,10 @@ plugins/                     저장소 루트 = 마켓플레이스 ludiclab
 
 | 리비전 | 날짜 | 바뀐 내용 | 이유 |
 | --- | --- | --- | --- |
-| 2.3 | 2026-12-24 | 종료 코드 3의 뜻과 `docket_format.py`가 맡는 형식에 시안을 더함 | T-038 |
 | 2.4 | 2026-12-24 | 스킬 표: `ui`를 요청할 때만 쓰는 묶음에서 개발 묶음으로 옮김 | T-039 |
 | 2.5 | 2026-12-24 | 데이터 흐름에 보드가 시안 그림을 읽는 방법을 더함 | T-041 |
 | 2.6 | 2026-12-24 | 보드의 링크와 권한 명령, 시안 코드의 규칙을 끝난 카드에서 옮겨 적음 (T-041, T-043) | 단계 3 정리 |
 | 2.7 | 2026-12-26 | 시험을 동시에 돌리는 방식과 시험이 지킬 것을 적음 | T-032 |
+| 2.8 | 2026-12-26 | 저장소를 여는 절차를 `docket_paths.py`의 `open_repo`에 모은 것을 적음 | T-044 |
 
 이전 이력: [spec-architecture.changelog.md](../archive/changelog/spec-architecture.changelog.md)

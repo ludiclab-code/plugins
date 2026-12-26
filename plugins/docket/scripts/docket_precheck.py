@@ -20,7 +20,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from docket_format import (  # noqa: E402
     BATCH_STATES, CARD_STATES, DONE_STATES, MOCKUP_STATES, OPEN_MOCKUPS, archived_task, batch_item, card_fields, checkbox_task,
     field_items, heading_task, list_item, mockups, plain_lines, state_word, strip_code)
-from docket_paths import load_marker, Layout, marker_path, report_problems  # noqa: E402
+from docket_paths import default_root, open_repo  # noqa: E402
 
 DOC_STATES = {"초안", "검토됨", "확정"}
 ADR_STATES = {"제안", "채택"}
@@ -38,11 +38,10 @@ def rel(root, p):
 
 
 class Check:
-    def __init__(self, root):
+    def __init__(self, root, lay):
         self.root = root
         self.problems = defaultdict(list)
-        self.marker = load_marker(root)
-        self.lay = Layout(self.marker)
+        self.lay = lay
         self.doc_lines = self.lay.doc_lines
         self.docs = {}
         for dp, _, fns in os.walk(os.path.join(root, "docs")):
@@ -386,13 +385,8 @@ class Check:
 
 
 def main(argv):
-    root = os.path.abspath(argv[1] if len(argv) > 1 else os.environ.get("CLAUDE_PROJECT_DIR") or ".")
-    if not marker_path(root):
-        print(f"Docket 저장소가 아닙니다 (docs/.docket.json 없음): {root}")
-        return 2
-    if report_problems(root, "Docket precheck"):
-        return 1
-    return Check(root).run()
+    root, lay, code = open_repo(argv[1] if len(argv) > 1 else default_root(), "Docket precheck", to_stdout=True)
+    return code or Check(root, lay).run()
 
 
 if __name__ == "__main__":
