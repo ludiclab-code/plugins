@@ -22,22 +22,16 @@ import difflib
 import glob
 import os
 import re
-import shutil
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from docket_format import (  # noqa: E402
     CARD_STATES, DONE_STATES, RUN, batch_lines, card_field, is_done, join_run, list_lines, merged_ids, must_revise, open_mockups,
     phase_tasks, split_run, state_word)
-from docket_paths import NotUtf8, open_repo, read_text, stop_not_utf8, take_root  # noqa: E402
+from docket_paths import CannotWrite, NotUtf8, open_repo, read_text, stop_not_utf8, take_root, write_files  # noqa: E402
 from docket_time import stamp_card  # noqa: E402
 
 USAGE = "사용법: docket.sh card <작업 ID> <대기|진행|검증대기|완료|막힘> [막힘 이유] [--root 폴더]"
-TEMP = ".docket-tmp"  # save가 쓰는 임시 파일의 끝 이름
-
-
-class CannotWrite(Exception):
-    """쓸 수 없는 문서. str()은 사용자에게 보일 이유."""
 
 
 def keep_ends(old, new):
@@ -80,52 +74,12 @@ class Files:
         self.new[rel] = text
 
     def save(self):
-        """모두 쓰거나 아무것도 바꾸지 않는다. 새 글을 옆의 임시 파일에 다 쓴 뒤 하나씩 바꿔 끼우고, 실패하면 되돌린다."""
-        todo = []  # (문서, 실제 파일, 옛 바이트, 새 바이트)
+        """모두 쓰거나 아무것도 바꾸지 않는다 (docket_paths.py의 write_files)."""
+        new = {}
         for rel, text in self.new.items():
-            path = os.path.realpath(self.path(rel))  # 링크로 둔 문서는 링크를 남기고 원본을 고친다
-            with open(path, "rb") as f:
-                old = f.read()
-            new = keep_ends(old.decode("utf-8"), text).encode("utf-8")
-            if new != old:
-                todo.append((rel, path, old, new))
-        for rel, path, _, _ in todo:
-            # 바꿔 끼우기는 읽기 전용 파일도 덮을 수 있는 OS가 있어 먼저 본다
-            if not os.stat(path).st_mode & 0o222 or not os.access(path, os.W_OK):
-                raise CannotWrite(f"{rel} 파일에 쓸 수 없어 멈췄습니다 (읽기 전용). 아무것도 바꾸지 않았습니다.")
-        done = []
-        try:
-            for rel, path, _, new in todo:
-                put_temp(path, new)
-            for rel, path, old, _ in todo:
-                os.replace(path + TEMP, path)
-                done.append((rel, path, old))
-        except OSError as e:
-            left = [r for r, p, old in done if not put_back(p, old)]
-            raise CannotWrite(f"{rel} 파일에 쓸 수 없어 멈췄습니다 ({e.strerror or e}). " + (
-                f"되돌리지 못한 파일: {', '.join(left)}. git diff로 확인하세요." if left else "아무것도 바꾸지 않았습니다.")) from None
-        finally:
-            for _, path, _, _ in todo:
-                try:
-                    os.remove(path + TEMP)
-                except OSError:
-                    pass  # 바꿔 끼운 것은 이미 없다
-
-
-def put_temp(path, data):
-    with open(path + TEMP, "wb") as f:
-        f.write(data)
-    shutil.copymode(path, path + TEMP)
-
-
-def put_back(path, data):
-    """바꿔 끼운 파일을 옛 글로 되돌린다. 되돌렸으면 True."""
-    try:
-        put_temp(path, data)
-        os.replace(path + TEMP, path)
-        return True
-    except OSError:
-        return False
+            with open(self.path(rel), "rb") as f:
+                new[rel] = keep_ends(f.read().decode("utf-8"), text).encode("utf-8")
+        write_files(self.root, new)
 
 
 def phase_files(files, lay):

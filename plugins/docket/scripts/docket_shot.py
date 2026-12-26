@@ -28,6 +28,7 @@ import urllib.request
 from pathlib import Path
 
 USAGE = ("사용법: docket.sh shot <시안.html> [출력.png] [--size WxH]\n"
+         "        docket.sh shot <http(s)://주소> <출력.png> [--size WxH]\n"
          "        docket.sh shot compare <이전.png> <이후.png> <출력.png> [--labels 이전,이후]")
 
 CANDIDATES = [

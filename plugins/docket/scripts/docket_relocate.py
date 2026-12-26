@@ -8,7 +8,7 @@
   끝난 단계와 계획 폴더에 있던 옛 기록은 <archive>/plan/ (이름의 phase9는 phase-9로).
 고치는 것: 문서의 상대 링크 전부, 지금 읽는 문서와 CLAUDE.md·README.md에 글로 적힌 경로, .docket.json의 paths.
 일지·ADR·보관·기록 문서와 변경 이력 줄은 링크만 고치고 글은 그대로 둔다. 코드와 설정 파일은 고치지 않고 알려만 준다.
-종료 코드 0 = 됨(옮길 것이 없을 때 포함), 1 = 지금은 옮길 수 없음, 2 = Docket 저장소가 아님.
+종료 코드 0 = 됨(옮길 것이 없을 때 포함), 1 = 지금은 옮길 수 없음(글을 쓰거나 옮기다 실패한 것 포함. 이유와 되돌리는 방법을 알린다), 2 = Docket 저장소가 아님.
 """
 import json
 import os
@@ -18,11 +18,13 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from docket_format import card_field, code_spans, link_path, link_text  # noqa: E402
-from docket_paths import DEFAULTS, default_root, load_marker, Layout, marker_path, NotUtf8, open_repo, read_text, stop_not_utf8  # noqa: E402
+from docket_paths import (  # noqa: E402
+    CannotWrite, DEFAULTS, default_root, load_marker, Layout, marker_path, NotUtf8, open_repo, put_back, read_text, stop_not_utf8, write_files)
 
 NEW_PLAN = DEFAULTS["plan"]
 PLAN_FILES = {"roadmap.md", "debt.md", "backlog.md"}
 LINK = re.compile(r"(\]\()([^)\s]+)(\))")
+UNDO = "시작할 때 커밋하지 않은 변경이 없었으므로 git stash -u를 하면 옮기기 전으로 돌아갑니다 (git이 무시하는 파일은 직접 되돌리세요)."
 HISTORY = re.compile(r"^\|\s*\d+\.\d+\s*\|")
 
 
@@ -88,7 +90,7 @@ class Move:
 
     def blockers(self):
         out = []
-        code, st, _ = git(self.root, "status", "--porcelain")
+        code, st, _ = git(self.root, "status", "--porcelain", "--untracked-files=normal")
         if code:
             return ["git 저장소가 아님"]
         if st.strip():
@@ -201,13 +203,55 @@ class Move:
             out += [":".join(x.split(":", 2)[:2]) for x in txt.splitlines()]
         return sorted(set(out))
 
+    def move(self, new):
+        """글을 쓰고 파일을 옮긴다. 실패하면 모두 되돌린 뒤 CannotWrite. git이 무시하는 파일도 옮기므로 git에 맡기지 않는다."""
+        old = {}
+        for f in new:
+            with open(os.path.join(self.root, f), "rb") as h:
+                old[f] = h.read()
+        write_files(self.root, new)
+        moved, made = [], []  # 옮긴 것, 새로 만든 폴더
+        try:
+            for a, b in self.map.items():
+                d = os.path.dirname(os.path.join(self.root, b))
+                while not os.path.isdir(d):
+                    made.append(d)
+                    d = os.path.dirname(d)
+                os.makedirs(os.path.dirname(os.path.join(self.root, b)), exist_ok=True)
+                src, dst = os.path.join(self.root, a), os.path.join(self.root, b)
+                if os.path.lexists(dst) and not os.path.samefile(src, dst):  # 이름의 대소문자만 바꾸는 것은 된다
+                    raise FileExistsError(17, f"{b}에 다른 파일이 있음")
+                os.rename(src, dst)
+                moved.append((a, b))
+        except OSError as e:
+            left = []
+            for x, y in reversed(moved):
+                try:
+                    os.rename(os.path.join(self.root, y), os.path.join(self.root, x))
+                except OSError:
+                    left.append(y)
+            for d in sorted(made, key=len, reverse=True):
+                try:
+                    os.rmdir(d)
+                except OSError:
+                    pass
+            for f, data in old.items():  # 옮긴 자리에 남은 파일은 새 글이 그 자리와 맞으므로 둔다
+                path = os.path.realpath(os.path.join(self.root, f))
+                if data != new[f] and os.path.exists(path) and not put_back(path, data):
+                    left.append(f)
+            raise CannotWrite(f"{a} 파일을 옮길 수 없어 멈췄습니다 ({e.strerror or e}). " + (
+                f"되돌리지 못한 파일: {', '.join(left)}. git status로 확인하세요." if left else "아무것도 바꾸지 않았습니다."), left) from None
+
     def run(self, apply):
         if not self.map:
             print("단계 문서가 모두 표준 위치에 있습니다. 옮길 것이 없습니다.")
             return 0
         blocks = self.blockers()
         edits, links, words = {}, 0, 0
-        for f in [x for x in self.files if x.endswith(".md")] + [x for x in ("CLAUDE.md", "README.md") if os.path.isfile(os.path.join(self.root, x))]:
+        docs = [x for x in self.files if x.endswith(".md")]
+        real = {os.path.realpath(os.path.join(self.root, x)) for x in docs}  # 루트의 문서가 docs/ 문서의 링크이면 한 번만 고친다
+        tops = [x for x in ("CLAUDE.md", "README.md") if os.path.isfile(os.path.join(self.root, x)) and os.path.realpath(os.path.join(self.root, x)) not in real]
+        for f in docs + tops:
             old = self.read(f)
             new, a, b = self.rewrite(f, old)
             if new != old:
@@ -233,17 +277,10 @@ class Move:
             return 1 if blocks else 0
         if blocks:
             return 1
-        for f, text in edits.items():
-            with open(os.path.join(self.root, f), "w", encoding="utf-8", newline="") as h:
-                h.write(text)
         marker = os.path.relpath(self.marker_file, self.root).replace("\\", "/")
         data = self.new_marker()
-        with open(self.marker_file, "w", encoding="utf-8", newline="\n") as h:
-            h.write(json.dumps(data, ensure_ascii=False, indent=2) + "\n")
-        for a, b in self.map.items():
-            to = os.path.join(self.root, b)
-            os.makedirs(os.path.dirname(to), exist_ok=True)
-            os.rename(os.path.join(self.root, a), to)
+        new = {f: text.encode("utf-8") for f, text in edits.items()}
+        self.move({**new, marker: (json.dumps(data, ensure_ascii=False, indent=2) + "\n").encode("utf-8")})
         for d in sorted({os.path.dirname(a) for a in self.map}, key=len, reverse=True):
             try:
                 os.rmdir(os.path.join(self.root, d))  # 빈 폴더만 지워진다
@@ -266,6 +303,9 @@ def main(argv):
         return Move(root, lay).run("--apply" in argv)
     except NotUtf8 as e:
         return stop_not_utf8(e, "Docket relocate")
+    except CannotWrite as e:
+        print(f"Docket relocate: {e}" + (f" {UNDO}" if e.left else ""), file=sys.stderr)
+        return 1
 
 
 if __name__ == "__main__":

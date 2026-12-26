@@ -10,6 +10,7 @@ from unittest import mock
 
 from base import BATCH_LINES, FIELDS, LIST_LINES, MARKERS, MOCKUPS, STATE_WORDS, WITH_RECORD, Base, CardBase, PHASE_HEAD, card, docket_format, next_cases, roadmap, run, spoil, tree, write
 import docket_card
+import docket_paths
 from docket_paths import Layout
 
 
@@ -354,7 +355,7 @@ class CardWrites(CardBase):
         files, calls = docket_card.Files(self.proj), []
         for rel in self.RELS:
             files.set(rel, files.read(rel) + "새 줄\n")
-        owner = os if name == "replace" else docket_card
+        owner = os if name == "replace" else docket_paths
         real = getattr(owner, name)
 
         def call(*args):
@@ -362,7 +363,7 @@ class CardWrites(CardBase):
             if len(calls) == fail_at or (len(calls) > fail_at and not back):
                 raise PermissionError(13, "Permission denied")
             return real(*args)
-        with mock.patch.object(owner, name, call), self.assertRaises(docket_card.CannotWrite) as e:
+        with mock.patch.object(owner, name, call), self.assertRaises(docket_paths.CannotWrite) as e:
             files.save()
         return str(e.exception)
 
@@ -378,6 +379,10 @@ class CardWrites(CardBase):
         names = set(tree(self.proj))
         self.assertIn(f"되돌리지 못한 파일: {self.RELS[0]}. git diff로 확인하세요.", self.save(2, back=False))
         self.assertEqual(set(tree(self.proj)), names)
+
+    def test_two_names_for_one_file(self):
+        docket_paths.write_files(self.proj, {"docs/STATUS.md": b"1\n", "docs/../docs/STATUS.md": b"2\n"})
+        self.assertEqual(self.read("docs/STATUS.md"), "2\n")
 
     def test_linked_document(self):
         """링크로 둔 문서는 링크를 남기고 원본을 고친다."""
@@ -474,6 +479,26 @@ class JobCommand(CardBase):
         self.job("묶음검증", "시작", "T-002")
         self.card_cmd("T-002", "완료")  # 검증 중에 카드를 끝내도 검증은 남는다
         self.assertEqual(self.running(), "- 진행 중: 묶음 검증 (T-002)")
+
+    def test_read_only(self):
+        p, before = os.path.join(self.proj, "docs", "STATUS.md"), tree(self.proj)
+        os.chmod(p, stat.S_IREAD)
+        try:
+            code, out, err = self.job("구조점검", "시작")
+        finally:
+            os.chmod(p, stat.S_IREAD | stat.S_IWRITE)
+        self.assertEqual((code, out), (1, ""))
+        self.assertEqual(err.replace("\r\n", "\n"), "Docket job: docs/STATUS.md 파일에 쓸 수 없어 멈췄습니다 (읽기 전용). 아무것도 바꾸지 않았습니다.\n")
+        self.assertEqual(tree(self.proj), before)
+
+    def test_line_ends(self):
+        p = os.path.join(self.proj, "docs", "STATUS.md")
+        old = self.read("docs/STATUS.md").replace("\n", "\r\n").encode("utf-8")
+        with open(p, "wb") as f:
+            f.write(old)
+        self.assertEqual(self.job("구조점검", "시작")[0], 0)
+        with open(p, "rb") as f:
+            self.assertEqual(f.read(), old.replace("진행 중: 없음".encode("utf-8"), "진행 중: 구조 점검".encode("utf-8")))
 
     def test_bad_input(self):
         self.assertEqual(self.job("청소", "시작")[0], 2)

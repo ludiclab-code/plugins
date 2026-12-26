@@ -1,12 +1,18 @@
 """Docket 문서 시험: 사전 점검(precheck), 표준 위치로 옮기기(relocate), 시안 이미지(shot). test_hooks.py가 함께 돌린다."""
+import contextlib
+import io
 import json
 import os
 import re
+import stat
 import subprocess
 import sys
 import unittest
+from unittest import mock
 
 from base import AdoptedBase, Base, CardBase, DOCKET_SH, HERE, PHASE_HEAD, card, docket_format, git, git_init, roadmap, run, spoil, tree, write
+import docket_paths
+import docket_relocate
 
 
 class Precheck(Base):
@@ -139,6 +145,92 @@ class Relocate(AdoptedBase):
         code, out, err = run(["relocate", self.proj, "--apply"])
         self.assertEqual(code, 0, out + err)
         self.assertIn(same.replace("DIR", "../tasks/"), self.read("docs/plan/phase-2.md"))
+
+    def test_cannot_write(self):
+        """글을 쓰지 못하면 모두 전과 같다."""
+        p, before = os.path.join(self.proj, "docs", "tasks", "phase2.md"), tree(self.proj)
+        os.chmod(p, stat.S_IREAD)
+        try:
+            code, _, err = run(["relocate", self.proj, "--apply"])
+        finally:
+            os.chmod(p, stat.S_IREAD | stat.S_IWRITE)
+        self.assertEqual(code, 1)
+        self.assertIn("Docket relocate: docs/tasks/phase2.md 파일에 쓸 수 없어 멈췄습니다 (읽기 전용). 아무것도 바꾸지 않았습니다.", err)
+        self.assertNotIn("Traceback", err)
+        self.assertEqual(tree(self.proj), before)
+
+    def stop_at(self, name, at, back=True):
+        """os의 name이 at번째에 실패할 때(back이 아니면 그 뒤에도) 옮기기를 돌린 (종료 코드, 오류 글)."""
+        real, calls, err = getattr(os, name), [], io.StringIO()
+
+        def call(*args):
+            calls.append(args)
+            if len(calls) == at or (len(calls) > at and not back):
+                raise PermissionError(13, "Permission denied")
+            return real(*args)
+        with mock.patch.object(os, name, call), contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
+            return docket_relocate.main(["relocate", self.proj, "--apply"]), err.getvalue()
+
+    def test_cannot_move(self):
+        """옮기다 실패하면 git이 무시하는 파일까지 모두 되돌린다."""
+        write(self.proj, {".gitignore": "*.tmp.md\n"})
+        git(self.proj, "add", "-A")
+        git(self.proj, "commit", "-qm", "x")
+        write(self.proj, {"docs/tasks/phase2/a.tmp.md": "[단계](../phase2.md)\n"})
+        docs = os.path.join(self.proj, "docs")
+        before, dirs = tree(self.proj), sorted(d for d, _, _ in os.walk(docs))
+        for at in (1, 2, 5):
+            with self.subTest(at):
+                code, err = self.stop_at("rename", at)
+                self.assertEqual(code, 1)
+                self.assertRegex(err, r"^Docket relocate: docs/\S+ 파일을 옮길 수 없어 멈췄습니다 \(Permission denied\)\. 아무것도 바꾸지 않았습니다\.\n$")
+                self.assertEqual((tree(self.proj), sorted(d for d, _, _ in os.walk(docs))), (before, dirs))
+
+    def test_cannot_put_back(self):
+        for name in ("rename", "replace"):
+            with self.subTest(name):
+                code, err = self.stop_at(name, 2, back=False)
+                self.assertEqual(code, 1)
+                self.assertRegex(err, r"되돌리지 못한 파일: \S+\. git (status|diff)로 확인하세요\. 시작할 때 .*git stash -u")
+                git(self.proj, "stash", "-u")
+
+    def test_two_names_for_one_file(self):
+        """README.md가 docs/README.md의 링크여도 옮긴다."""
+        try:
+            os.symlink(os.path.join("docs", "README.md"), os.path.join(self.proj, "README.md"))
+        except OSError:
+            self.skipTest("링크를 만들 권한이 없음 (Windows)")
+        git(self.proj, "add", "-A")
+        git(self.proj, "commit", "-qm", "x")
+        code, out, err = run(["relocate", self.proj, "--apply"])
+        self.assertEqual(code, 0, out + err)
+        self.assertIn("[단계](plan/)", self.read("docs/README.md"))  # 링크는 docs/를 기준으로 푼다
+
+    def test_does_not_overwrite(self):
+        """옮길 자리에 아직 옮기지 않은 파일이 있으면 덮어쓰지 않는다 (os.rename은 POSIX에서 덮어쓴다)."""
+        before = tree(self.proj)
+        move = docket_relocate.Move(self.proj, docket_paths.Layout(self.MARKER))
+        move.map = {"docs/tasks/debt.md": "docs/tasks/checklist.md", "docs/tasks/checklist.md": "docs/plan/checklist.md"}
+        with mock.patch.object(os, "rename", os.replace), self.assertRaises(docket_paths.CannotWrite) as e:
+            move.move({})
+        self.assertTrue(before)
+        self.assertEqual((e.exception.left, tree(self.proj)), ([], before))
+
+    def test_names_what_is_left(self):
+        """옮기기에 실패하고 글 하나를 되돌리지도 못하면 그 파일만 알린다."""
+        before, real, calls = tree(self.proj), os.replace, []
+
+        def replace(a, b):
+            calls.append(b)
+            if calls.count(b) == 2 and b.endswith("debt.md"):
+                raise PermissionError(13, "Permission denied")
+            real(a, b)
+        with mock.patch.object(os, "replace", replace):
+            code, err = self.stop_at("rename", 2)
+        self.assertEqual(code, 1)
+        self.assertIn("되돌리지 못한 파일: docs/tasks/debt.md. git status", err)
+        now = tree(self.proj)
+        self.assertEqual([k for k in now if now[k] != before.get(k)], [os.path.join("docs", "tasks", "debt.md")])
 
     def test_blocked(self):
         write(self.proj, {"docs/tasks/phase2/P2-08.md": card("P2-08", "새 카드", "진행")})

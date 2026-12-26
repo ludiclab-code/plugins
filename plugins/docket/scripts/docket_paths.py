@@ -1,4 +1,4 @@
-"""Docket 문서 위치와 작업 ID 규칙: docs/.docket.json을 읽어 기본값과 합친다.
+"""Docket 문서 위치와 작업 ID 규칙: docs/.docket.json을 읽어 기본값과 합친다. 저장소의 글을 읽고 안전하게 쓰는 함수도 여기에 있다.
 
 docket_hooks.py, docket_precheck.py, docket_card.py, docket_job.py, docket_relocate.py가 함께 쓴다. 경로는 모두 저장소 기준 상대 경로이며
 `/`로 쓴다. 문서 안의 형식은 docket_format.py가 읽는다. 표준 라이브러리만 쓴다.
@@ -17,6 +17,7 @@ import fnmatch
 import json
 import os
 import re
+import shutil
 import sys
 
 DEFAULTS = {
@@ -93,6 +94,71 @@ def stop_not_utf8(error, name):
     """고치는 명령이 UTF-8이 아닌 문서를 만났을 때 이유를 알리고 돌려줄 종료 코드. 쓰기 전에 모두 읽는 명령만 쓴다."""
     print(f"{name}: {error} 파일이 UTF-8이 아니어서 멈췄습니다. 아무것도 바꾸지 않았습니다. 편집기에서 UTF-8로 다시 저장한 뒤 다시 하세요.", file=sys.stderr)
     return 1
+
+
+class CannotWrite(Exception):
+    """쓸 수 없는 문서. str()은 사용자에게 보일 이유, left는 되돌리지 못한 문서."""
+
+    def __init__(self, reason, left=()):
+        super().__init__(reason)
+        self.left = list(left)
+
+
+TEMP = ".docket-tmp"  # write_files가 쓰는 임시 파일의 끝 이름
+
+
+def write_files(root, new):
+    """{저장소 기준 경로: 새 바이트}를 모두 쓰거나 아무것도 바꾸지 않는다. 있는 파일만 고친다.
+
+    새 글을 옆의 임시 파일에 다 쓴 뒤 하나씩 바꿔 끼우고, 실패하면 되돌린 뒤 CannotWrite."""
+    todo = []  # (문서, 실제 파일, 옛 바이트, 새 바이트)
+    # 링크로 둔 문서는 링크를 남기고 원본을 고친다. 두 이름이 한 파일이면 뒤의 글을 한 번만 쓴다
+    for path, (rel, data) in {os.path.realpath(os.path.join(root, rel)): (rel, data) for rel, data in new.items()}.items():
+        with open(path, "rb") as f:
+            old = f.read()
+        if data != old:
+            todo.append((rel, path, old, data))
+    for rel, path, _, _ in todo:
+        # 바꿔 끼우기는 읽기 전용 파일도 덮을 수 있는 OS가 있어 먼저 본다
+        if not os.stat(path).st_mode & 0o222 or not os.access(path, os.W_OK):
+            raise CannotWrite(f"{rel} 파일에 쓸 수 없어 멈췄습니다 (읽기 전용). 아무것도 바꾸지 않았습니다.")
+    done = []
+    try:
+        for rel, path, _, data in todo:
+            put_temp(path, data)
+        for rel, path, old, _ in todo:
+            os.replace(path + TEMP, path)
+            done.append((rel, path, old))
+    except OSError as e:
+        left = [r for r, p, old in done if not put_back(p, old)]
+        raise CannotWrite(f"{rel} 파일에 쓸 수 없어 멈췄습니다 ({e.strerror or e}). " + (
+            f"되돌리지 못한 파일: {', '.join(left)}. git diff로 확인하세요." if left else "아무것도 바꾸지 않았습니다."), left) from None
+    finally:
+        for _, path, _, _ in todo:
+            try:
+                os.remove(path + TEMP)
+            except OSError:
+                pass  # 바꿔 끼운 것은 이미 없다
+
+
+def put_temp(path, data):
+    with open(path + TEMP, "wb") as f:
+        f.write(data)
+    shutil.copymode(path, path + TEMP)
+
+
+def put_back(path, data):
+    """바꿔 끼운 파일을 옛 글로 되돌린다. 되돌렸으면 True."""
+    try:
+        put_temp(path, data)
+        os.replace(path + TEMP, path)
+        return True
+    except OSError:
+        try:
+            os.remove(path + TEMP)
+        except OSError:
+            pass
+        return False
 
 
 def default_root():
