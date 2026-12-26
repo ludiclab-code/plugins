@@ -371,16 +371,18 @@ async function readProject(d, archived) {
   const at = p => stage.indexOf(p.path.split("/").pop()); // 여러 단계가 적혀 있으면 먼저 나온 것
   const cur = phases.filter(p => !p.archived && at(p) >= 0).sort((a, b) => at(a) - at(b))[0] || phases.find(p => !p.archived && p.cards.some(c => c.state !== "완료")) || phases.find(p => !p.archived); // 화면에서 연 보관 단계는 지금 단계가 아니다
   const fb = []; for (const e of await soft(d.list(L.feedback), [])) if (/^FB-.*\.md$/.test(e.name)) { const p = L.feedback + "/" + e.name, t = await soft(d.read(p), ""); fb.push({path: p, title: t.split(/\r?\n/)[0].replace(/^#\s*/, "") || e.name, state: (t.match(/상태:\s*([^\s-]+)/) || [])[1] || ""}); }
-  const logs = (await soft(d.list(L.log), [])).filter(e => !e.dir && /\.md$/.test(e.name)).map(e => L.log + "/" + e.name).sort(), since = new Set(), head = new RegExp("^(" + L.id + ")(?![A-Za-z0-9])"), recs = [], order = []; let review = "";
+  const logs = (await soft(d.list(L.log), [])).filter(e => !e.dir && /\.md$/.test(e.name)).map(e => L.log + "/" + e.name).sort(), since = new Set(), head = new RegExp("^(" + L.id + ")(?![A-Za-z0-9])"), recs = [], order = [], ends = new Map(), idRe = idsRe(L.id); let review = "", seq = 0; // ends: 작업이 완료된 차례. 클수록 최근
   for (const f of logs) for (const e of (await soft(d.read(f), "")).split(/^## /m).slice(1)) { // 일지는 아래로 갈수록 새것. 마지막 구조 점검 뒤에 끝난 작업을 세고 (conventions §13), 검증과 점검은 완료 열에 보일 기록으로 모은다
     const h = e.split(/\r?\n/)[0].trim(), date = (h.match(/\d{4}-\d\d-\d\d/) || [""])[0], m = h.match(head), v = h.match(/^묶음 검증\s+(?:단계\s*(\d+)\s+)?(.*?)\s*—/), g = /^구조 점검[^—]*—/.test(h), rv = /^문서 개정[^—]*—/.test(h);
-    if (h.startsWith("구조 점검 —")) { review = date || "있음"; since.clear(); } if (m) { since.add(m[1]); order.push(m[1]); }
-    if (v || g || rv) recs.push({k: g ? "restructure" : rv ? "revise" : "verify", t: g ? "구조 점검" : rv ? "문서 개정" : /^B\d/.test(v[2]) ? `묶음 ${v[2].replace(/\s*\(.*$/, "")} 검증` : `${v[2] || "묶음"} 검증`, no: v?.[1] || "", date, bad: !!v && /^- 결과:.*(FAIL(?!\s*0)|실패(?!\s*(0|없)))/m.test(e), path: f, text: e, at: order.length});
+    if (h.startsWith("구조 점검 —")) { review = date || "있음"; since.clear(); } seq++; if (m) { since.add(m[1]); order.push(m[1]); if (!/^\s*고침\s*[:(—]/.test(h.slice(m[1].length))) ends.set(m[1], seq); }
+    if (v) { const l = k => (e.match(new RegExp("^- " + k + ":.*", "m")) || [""])[0], r = l("결과"), said = [...r.matchAll(idRe)]; // 검증대기였던 작업은 묶음 검증을 통과한 때가 완료된 때다. 이유에 나온 작업은 세지 않는다
+      for (const i of l("대상").match(idRe) || (h + "\n" + r).match(idRe) || []) { const x = said.find(x => x[0] === i); if (!x || !/^\s*:?\s*(FAIL|미확인|실패)/.test(r.slice(x.index + i.length))) ends.set(i, seq); } }
+    if (v || g || rv) recs.push({k: g ? "restructure" : rv ? "revise" : "verify", t: g ? "구조 점검" : rv ? "문서 개정" : /^B\d/.test(v[2]) ? `묶음 ${v[2].replace(/\s*\(.*$/, "")} 검증` : `${v[2] || "묶음"} 검증`, no: v?.[1] || "", date, bad: !!v && /^- 결과:.*(FAIL(?!\s*0)|실패(?!\s*(0|없)))/m.test(e), path: f, text: e, at: order.length, seq});
   }
   for (const x of recs) x.prev = order.slice(0, x.at).reverse(); // 이 기록 앞에 끝난 작업. 가까운 것부터
   const open = new Set(phases.flatMap(p => p.cards).filter(c => c.state !== "완료" && c.state !== "검증대기").map(c => c.id)), n = [...since].filter(i => !open.has(i)).length;
   const job = line("진행 중").split(" · ").map(x => x.trim().match(/^(문서 개정|구조 점검|묶음 검증)(?:\s*\(([^)]*)\))?$/)).filter(Boolean).map(m => ({k: Object.keys(JOBS).find(k => JOBS[k].t === m[1]), of: (m[2] || "").trim()}))[0] || null; // docket_job.py가 적는다
-  return {d, L, name, phases, old, road, later, cur, job, review: {n, last: review}, recs, status: {stage, run: line("진행 중"), next: line("다음 작업"), sec: sections(status), plain: sections(uncoded(status))}, fb, at: new Date(), stages: steps, watch: [...steps.flatMap(x => [x.path, x.talk]), L.status, L.plan + "/roadmap.md", L.plan + "/backlog.md", ...found, ...phases.filter(h => !h.archived).flatMap(h => h.cards).filter(c => !c.old && c.file && c.state !== "완료").map(c => c.file), ...phases.flatMap(h => h.extra), ...logs.slice(-1)]};
+  return {d, L, name, phases, old, road, later, cur, job, review: {n, last: review}, recs, ends, status: {stage, run: line("진행 중"), next: line("다음 작업"), sec: sections(status), plain: sections(uncoded(status))}, fb, at: new Date(), stages: steps, watch: [...steps.flatMap(x => [x.path, x.talk]), L.status, L.plan + "/roadmap.md", L.plan + "/backlog.md", ...found, ...phases.filter(h => !h.archived).flatMap(h => h.cards).filter(c => !c.old && c.file && c.state !== "완료").map(c => c.file), ...phases.flatMap(h => h.extra), ...logs.slice(-1)]};
 }
 const stamp = async p => (await each(p.watch, f => soft(p.d.time(f), 0))).join() + (p.phases.some(h => h.cards.some(c => c.commit)) ? "|" + await soft(p.d.git(["rev-parse", "HEAD"]), "") : ""); // 커밋은 문서의 시각을 바꾸지 않는다
 
@@ -418,10 +420,11 @@ const kind = c => { const k = word(field(c, "종류")); return k ? tag(k, k === 
 const took = c => { const v = field(c, "걸린 시간"), [d, h] = (field(c, "다시 시작") || field(c, "시작")).split(" "), t = new Date(), today = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`; return c.state === "진행" ? h ? `${d === today ? "" : d.slice(5).replace("-", "/") + " "}${h} 시작` : "" : v.split(" (")[0]; }; // docket_time.py가 카드에 적은 값
 const size = c => { const k = word(field(c, "크기")); return k ? tag("크기 " + k) : ""; };
 const batch = c => c.batch ? tag("묶음 " + c.batch, hue(c.batch)) : "";
-function records(cs) { // 고른 단계의 검증·점검 기록을, 바로 앞에 끝난 카드 옆에 놓는다. 작업이 아니므로 개수에는 넣지 않는다
-  const u = cur.ui, h = P.phases.find(h => h.path === chosen()), hs = h ? [h] : P.phases, ids = new Set(hs.flatMap(h => h.cards).map(c => c.id)), nos = hs.map(h => parts(h.title).no || (h.path.match(/phase-?(\d+)[^/]*$/) || [])[1]).filter(Boolean), done = new Set(cs.map(c => c.id)), out = new Map();
+const latest = l => l.map((c, i) => [c, P.ends.get(c.id) || 0, i]).sort((a, b) => b[1] - a[1] || b[2] - a[2]).map(x => x[0]); // 최근에 완료된 것부터. 일지에 없는 작업은 그 아래에 목록의 뒤부터
+function records(cs) { // cs는 latest의 순서. 고른 단계의 검증·점검 기록을, 바로 앞에 끝난 카드 옆에 놓는다. 작업이 아니므로 개수에는 넣지 않는다
+  const u = cur.ui, h = P.phases.find(h => h.path === chosen()), hs = h ? [h] : P.phases, ids = new Set(hs.flatMap(h => h.cards).map(c => c.id)), nos = hs.map(h => parts(h.title).no || (h.path.match(/phase-?(\d+)[^/]*$/) || [])[1]).filter(Boolean), out = new Map();
   if (u.q || u.bt) return out;
-  P.recs.forEach((x, i) => { if (!(x.no && nos.length ? nos.includes(x.no) : ids.has(x.prev[0]))) return; const k = x.prev.find(id => done.has(id)) || ""; out.set(k, [i, ...(out.get(k) || [])]); }); return out;
+  P.recs.forEach((x, i) => { if (!(x.no && nos.length ? nos.includes(x.no) : ids.has(x.prev[0]))) return; const k = cs.find(c => (P.ends.get(c.id) || 0) <= x.seq)?.id || ""; out.set(k, [i, ...(out.get(k) || [])]); }); return out;
 }
 const recBtn = i => { const x = P.recs[i]; return `<button class="rec" data-rec="${i}"><span aria-hidden="true">${x.bad ? "!" : jico(x.k)}</span><b>${esc(x.t)}</b>${x.bad ? tag("실패 있음", "s-stop") : ""}<time datetime="${esc(x.date)}">${esc(x.date.slice(5))}</time></button>`; };
 function openRec(i) {
@@ -602,8 +605,9 @@ const views = {
     if (!all().length) return `<div class="box"><h2>작업 카드를 만들기까지</h2><p class="dim">한 단계를 마치고 확정하면 다음 단계의 버튼이 켜집니다. 질문은 아래에 나옵니다.</p>${road(P.stages)}</div>`;
     const r = running(cur), gs = groups(P), now = r?.k === "verify" ? gs.filter(g => ours(r, g)) : [], pend = gs.filter(g => g.pend && !now.includes(g)), has = new Set(cs), inCol = l => l.map(g => ({...g, cards: g.cards.filter(c => has.has(c))})).filter(g => g.cards.length), held = l => `<div class="in">${l.map(cardBtn).join("")}</div>`, moved = [...inCol(now), ...inCol(pend)], away = new Set(moved.flatMap(g => g.cards)); // 검증하는 묶음과 커밋만 남은 묶음은 진행 열에 둔다
     const html = cols.map(s => {
-      let list = cs.filter(c => c.state === s && !away.has(c)), n = list.length + (s === "진행" ? away.size : 0), more = "", note = "", rec = s === "완료" ? records(list) : new Map(), row = c => (rec.get(c.id) || []).map(recBtn).join("") + cardBtn(c);
-      if (s === "완료") { list = list.reverse(); if (n > cur.ui.done) { more = `<button id="more">${n - cur.ui.done}개 더 보기</button>`; list = list.slice(0, cur.ui.done); } else more = (rec.get("") || []).map(recBtn).join(""); }
+      let list = cs.filter(c => c.state === s && !away.has(c)); if (s === "완료") list = latest(list);
+      let n = list.length + (s === "진행" ? away.size : 0), more = "", note = "", rec = s === "완료" ? records(list) : new Map(), row = c => (rec.get(c.id) || []).map(recBtn).join("") + cardBtn(c);
+      if (s === "완료") { if (n > cur.ui.done) { more = `<button id="more">${n - cur.ui.done}개 더 보기</button>`; list = list.slice(0, cur.ui.done); } else more = (rec.get("") || []).map(recBtn).join(""); }
       if (s === "검증대기") { const rest = new Set(list); for (const g of inCol(gs)) if (!moved.some(m => m.job === g.job)) { note += box(g, held(g.cards)); g.cards.forEach(c => rest.delete(c)); } list = [...rest]; }
       if (s === "진행") { if (r) note += r.k === "verify" && now.length ? inCol(now).map(g => doing(P, r, g)).join("") : doing(P, r); for (const g of inCol(pend)) note += box(g, held(g.cards));
         const b = star(list); if (b) { note += bigCard(b); for (const c of list) if (c !== b && c.commit) note += box({hot: "s-run", t: "커밋만 남음", why: `커밋하면 ${c.commit}로 넘어갑니다.`, commit: safe([c]) ? c.id : ""}, `<div class="in">${cardBtn(c)}</div>`); list = list.filter(c => c !== b && !c.commit); }

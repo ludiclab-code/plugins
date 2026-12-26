@@ -265,8 +265,8 @@ class BoardReads(unittest.TestCase):
                 self.assertEqual(self.read(self.line("T-001"), {"T-001": "- 상태: 대기"}, fix)["locks"], {"T-001": want})
 
 
-def read_project(files, archived, show):
-    """보드의 readProject를 그대로 돌려 p를 얻고, show(p의 식)의 값을 돌려준다. files는 {경로: 글}, archived는 화면에서 연 보관 단계."""
+def read_project(files, archived, show, more=""):
+    """보드의 readProject를 그대로 돌려 p를 얻고, show(p의 식)의 값을 돌려준다. files는 {경로: 글}, archived는 화면에서 연 보관 단계, more는 show가 쓸 JS."""
     code = "let P;\n" + cut("const STATES =", ", SC =") + ";\n" + cut("const slash =", "\n") + cut("const JOBS =", "\n") + cut("const plain =", "\n")
     code += cut("async function uncommitted(", "const stamp =") + cut("const field =", "const kind =") + cut("const live =", "\n")
     code += cut("const GROUPS =", "const chosen =") + cut("function nextOf(p)", "\n") + cut("function mockups(", "const undrawn")
@@ -274,7 +274,7 @@ def read_project(files, archived, show):
           read: async p => { if (!(p in files)) throw new Error("ENOENT"); return files[p]; },
           list: async p => { const l = [...new Set(under(p).map(f => f.slice(p.length + 1).split("/")[0]))]; if (!l.length) throw new Error("ENOENT"); return l.map(name => ({name, dir: !(p + "/" + name in files)})); }};
         readProject(d, %s).then(p => { P = p; console.log(JSON.stringify(%s)); });""" % (json.dumps(files), json.dumps(archived), show)
-    return run_node(code)
+    return run_node(code + more)
 
 
 @unittest.skipUnless(shutil.which("node"), "node가 없음")
@@ -323,6 +323,69 @@ class BoardPhases(unittest.TestCase):
                     files = self.project([(0, "../archive/plan/phase-0.md", "완료"), (1, "phase-1.md", "대기"), (2, "phase-2.md", "대기")], status,
                                          self.phase(0, "완료", "docs/archive/plan"), self.phase(1, st1), self.phase(2, st2))
                     self.assertEqual(read_project(files, archived, "p.cur.path"), want)
+
+
+@unittest.skipUnless(shutil.which("node"), "node가 없음")
+class BoardDone(unittest.TestCase):
+    """완료 열의 순서와 기록의 자리."""
+
+    def column(self, logs, n=3, done=30, waiting=(), q="", name="완료", second=99, chosen="*"):
+        """보드 탭의 name 열을 그대로 만들어 위에서부터 카드 ID와 기록 이름을 돌려준다. logs: {달: [(제목, 본문)]}, second: 이 번호부터 단계 2."""
+        ids = [f"T-{i:03}" for i in range(1, n + 1)]
+        state = {i: "검증대기" if i in waiting else "완료" for i in ids}
+        files = BoardPhases.project([(1, "phase-1.md", "진행")], "개발 단계 1 (phase-1.md)", {
+            f"docs/plan/phase-{p}.md": f"# 단계 {p}: 이름\n\n" + "".join(f"- [{i}](phase-{p}/{i}.md) 일 — {state[i]}\n" for i in l) for p, l in ((1, ids[:second - 1]), (2, ids[second - 1:])) if l})
+        files.update({f"docs/plan/phase-{p}/{i}.md": f"# {i} 일\n\n- 상태: {state[i]}\n" for p in (1, 2) for i in ids})
+        files.update({f"docs/log/{m}.md": f"# 일지 {m}\n\n" + "".join(f"## {h} — {m}-10\n\n{b}\n\n" for h, b in l) for m, l in logs.items()})
+        page = board_page()
+        i = page.index("  board() {")
+        js = cut("const latest =", "const recBtn") + "const VIEW = {" + page[i:page.index("  list() {", i)] + "};\n" + """
+            const cur = {ui: {q: Q, bt: "", done: DONE}}, chosen = () => CHOSEN, shown = () => P.phases.filter(h => CHOSEN === "*" || h.path === CHOSEN).flatMap(h => h.cards), all = shown, roomy = () => true, running = () => null, review = () => "", revising = () => "",
+              ico = () => "", sign = () => "", SC = {}, esc = x => x, star = l => l[0], groups = () => [], recBtn = i => `<i>${P.recs[i].t}</i>`, cardBtn = c => `<i>${c.id}</i>`;
+            const col = () => [...VIEW.board().split('data-col="NAME"')[1].split("</section>")[0].matchAll(/<i>(.*?)<\\/i>|(\\d+개 더 보기)/g)].map(x => x[1] || x[2]);""".replace("Q,", json.dumps(q) + ",").replace("DONE", str(done)).replace("CHOSEN", json.dumps(chosen)).replace("NAME", name)
+        return read_project(files, [], "col()", js)
+
+    def test_latest_first(self):
+        """단계 목록이 아니라 일지에 적힌 순서로, 최근 것이 위에 나온다. 달이 바뀌어도 같다."""
+        self.assertEqual(self.column({"2026-01": [("T-003 일", ""), ("T-001 일", ""), ("T-002 일", "")]}), ["T-002", "T-001", "T-003"])
+        self.assertEqual(self.column({"2026-02": [("T-001 일", "")], "2026-01": [("T-003 일", ""), ("T-002 일", "")]}), ["T-001", "T-002", "T-003"])
+
+    def test_batch_is_the_end(self):
+        """묶음 검증을 통과한 때가 완료된 때다. 통과하지 못한 작업과 `고침` 기록은 차례를 바꾸지 않는다."""
+        logs = {"2026-01": [("T-001 일", ""), ("T-002 일", ""), ("T-003 일", ""),
+                            ("묶음 검증 단계 1 B1", "- 대상: T-001, T-002\n- 결과: T-001 PASS (전에는 실패), T-002 미확인: 화면")]}
+        self.assertEqual(self.column(logs), ["묶음 B1 검증", "T-001", "T-003", "T-002"])
+        logs["2026-01"] += [("T-003 고침", ""), ("묶음 검증 단계 1 B1", "- 대상: T-002\n- 결과: T-002 PASS")]
+        self.assertEqual(self.column(logs), ["묶음 B1 검증", "T-002", "묶음 B1 검증", "T-001", "T-003"])
+
+    def test_batch_reasons(self):
+        """`결과:`의 이유에 다시 나온 작업은 차례를 바꾸지 않고, 작업마다 처음 나온 판정을 본다. `고침:`도 고침 기록이다."""
+        for target, result, top in (("T-002", "T-002 미확인: T-001의 화면이 없어 보지 못함", ["T-003", "T-002", "T-001"]),
+                                    ("T-001, T-002", "T-001 PASS, T-002 미확인: T-001 실패 때와 같음", ["T-001", "T-003", "T-002"])):
+            with self.subTest(result):
+                logs = {"2026-01": [("T-001 일", ""), ("T-002 일", ""), ("T-003 일", ""), ("묶음 검증 단계 1 B1", f"- 대상: {target}\n- 결과: {result}"), ("T-002 고침: 요약", "")]}
+                self.assertEqual(self.column(logs), ["묶음 B1 검증"] + top)
+
+    def test_phases_and_other_columns(self):
+        """단계가 섞여도 완료된 차례로 나오고, 단계 하나를 고르면 그 단계의 기록만 나온다. 다른 열은 목록의 순서다."""
+        logs = {"2026-01": [("T-003 일", ""), ("문서 개정", ""), ("T-001 일", ""), ("구조 점검", ""), ("T-004 일", ""), ("T-002 일", "")]}
+        self.assertEqual(self.column(logs, 4, second=3), ["T-002", "T-004", "구조 점검", "T-001", "문서 개정", "T-003"])
+        self.assertEqual(self.column(logs, 4, second=3, chosen="docs/plan/phase-2.md"), ["T-004", "문서 개정", "T-003"])
+        self.assertEqual(self.column(logs, 4, second=3, done=2), ["T-002", "T-004", "2개 더 보기"])
+        self.assertEqual(self.column(logs, 4, waiting=["T-001", "T-003", "T-004"], name="검증대기"), ["T-001", "T-003", "T-004"])
+
+    def test_not_in_log(self):
+        """일지에 없는 작업은 있는 작업 아래에 목록의 뒤부터 나오고, 더 보기는 최근 것부터 센다."""
+        logs = {"2026-01": [("T-004 일", ""), ("T-001 일", "")]}
+        self.assertEqual(self.column(logs, 5), ["T-001", "T-004", "T-005", "T-003", "T-002"])
+        self.assertEqual(self.column(logs, 5, done=2), ["T-001", "T-004", "3개 더 보기"])
+
+    def test_records_in_time(self):
+        """점검과 개정 기록은 바로 앞에 끝난 작업 위에 나온다. 검증대기 작업은 완료 열에 없다."""
+        logs = {"2026-01": [("T-003 일", ""), ("구조 점검", ""), ("T-001 일", ""), ("T-002 일", ""), ("문서 개정", "")]}
+        self.assertEqual(self.column(logs), ["문서 개정", "T-002", "T-001", "구조 점검", "T-003"])
+        self.assertEqual(self.column(logs, waiting=["T-002"]), ["문서 개정", "T-001", "구조 점검", "T-003"])
+        self.assertEqual(self.column(logs, q="일"), ["T-002", "T-001", "T-003"])
 
 
 @unittest.skipUnless(shutil.which("node"), "node가 없음")
