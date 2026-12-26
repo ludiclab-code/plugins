@@ -278,6 +278,19 @@ def read_project(files, archived, show, more=""):
     return run_node(code + more)
 
 
+def board_column(files, name, show, more, ui, chosen="*"):
+    """보드 탭의 board()를 그대로 돌려 show(name 열의 HTML s와 탭 전체 h로 쓴 식)의 값을 돌려준다.
+
+    more는 board()가 부르는 나머지(실제 코드나 대역)로, 시험마다 다르다. ui는 화면의 상태, chosen은 고른 단계."""
+    page = board_page()
+    i = page.index("  board() {")
+    js = """const cur = {ui: %s}, chosen = () => %s, shown = () => P.phases.filter(h => chosen() === "*" || h.path === chosen()).flatMap(h => h.cards), all = shown, roomy = () => true, revising = () => "",
+          ico = () => "", SC = {}, esc = x => x, star = l => l[0], recBtn = i => `<i>${P.recs[i].t}</i>`, cardBtn = c => `<i>${c.id}</i>`;
+        const column = () => { cur.p = P; const h = VIEW.board(), s = (h.split('data-col="%s"')[1] || "").split("</section>")[0]; return %s; };
+        """ % (json.dumps(ui), json.dumps(chosen), name, show)
+    return read_project(files, [], "column()", js + more + cut("const latest =", "const recBtn") + "const VIEW = {" + page[i:page.index("  list() {", i)] + "};")
+
+
 @unittest.skipUnless(shutil.which("node"), "node가 없음")
 class BoardPhases(unittest.TestCase):
     """단계 목록과 지금 단계."""
@@ -352,13 +365,9 @@ class BoardDone(unittest.TestCase):
             f"docs/plan/phase-{p}.md": f"# 단계 {p}: 이름\n\n" + "".join(f"- [{i}](phase-{p}/{i}.md) 일 — {state[i]}\n" for i in l) for p, l in ((1, ids[:second - 1]), (2, ids[second - 1:])) if l})
         files.update({f"docs/plan/phase-{p}/{i}.md": f"# {i} 일\n\n- 상태: {state[i]}\n" for p in (1, 2) for i in ids})
         files.update({f"docs/log/{m}.md": f"# 일지 {m}\n\n" + "".join(f"## {h} — {m}-10\n\n{b}\n\n" for h, b in l) for m, l in logs.items()})
-        page = board_page()
-        i = page.index("  board() {")
-        js = cut("const latest =", "const recBtn") + "const VIEW = {" + page[i:page.index("  list() {", i)] + "};\n" + """
-            const cur = {ui: {q: Q, bt: "", done: DONE}}, chosen = () => CHOSEN, shown = () => P.phases.filter(h => CHOSEN === "*" || h.path === CHOSEN).flatMap(h => h.cards), all = shown, roomy = () => true, running = () => null, review = () => "", revising = () => "",
-              ico = () => "", sign = () => "", SC = {}, esc = x => x, star = l => l[0], groups = () => [], recBtn = i => `<i>${P.recs[i].t}</i>`, cardBtn = c => `<i>${c.id}</i>`;
-            const col = () => [...VIEW.board().split('data-col="NAME"')[1].split("</section>")[0].matchAll(/<i>(.*?)<\\/i>|(\\d+개 더 보기)/g)].map(x => x[1] || x[2]);""".replace("Q,", json.dumps(q) + ",").replace("DONE", str(done)).replace("CHOSEN", json.dumps(chosen)).replace("NAME", name)
-        return read_project(files, [], "col()", js)
+        stubs = 'const running = () => null, review = () => "", sign = () => "", groups = () => [];'
+        show = r"[...s.matchAll(/<i>(.*?)<\/i>|(\d+개 더 보기)/g)].map(x => x[1] || x[2])"
+        return board_column(files, name, show, stubs, {"q": q, "bt": "", "done": done}, chosen)
 
     def test_latest_first(self):
         """단계 목록이 아니라 일지에 적힌 순서로, 최근 것이 위에 나온다. 달이 바뀌어도 같다."""
@@ -415,14 +424,10 @@ class BoardJobs(unittest.TestCase):
         """진행 열을 그대로 만들어 [진행 열, 카드가 없을 때의 안내인가, 개수]를 얻는다. talk: [t, ans]"""
         files = BoardPhases.project([(1, "phase-1.md", "진행")], "개발 단계 1 (phase-1.md)", BoardPhases.phase(1, state) if state else {})
         files["docs/STATUS.md"] = files["docs/STATUS.md"].replace("- 진행 중: 없음", "- 진행 중: " + line)
-        page = board_page()
-        i = page.index("  board() {")
-        js = cut("const jico =", "const live =") + cut("const latest =", "const recBtn") + cut("const holds =", "const PACE =") + cut("function redo(p)", "const locks =") + cut("function running(o)", "function spot(o)")
-        js += "const VIEW = {" + page[i:page.index("  list() {", i)] + "};\n" + """
-            const cur = {ui: {done: 30}}, chosen = () => "*", all = () => P.phases.flatMap(h => h.cards), shown = all, roomy = () => true, revising = () => "", road = () => "", able = () => true, SC = {},
-              ico = () => "", esc = x => x, star = l => l[0], recBtn = () => "", cardBtn = c => c.id, bigCard = cardBtn, DOTS = "";
-            const col = talk => { cur.p = P; [cur.t, cur.ans] = talk || []; const h = VIEW.board(), s = (h.split('data-col="진행"')[1] || "").split("</section>")[0]; return [s.replace(/<svg.*?<\\/svg>/g, ""), h.includes("작업 카드를 만들기까지"), (s.match(/<span>(\\d+)</) || [])[1] || ""]; };"""
-        return read_project(files, [], f"col({talk})", js)
+        real = cut("const jico =", "const live =") + cut("const holds =", "const PACE =") + cut("function redo(p)", "const locks =") + cut("function running(o)", "function spot(o)")
+        real += f'const road = () => "", able = () => true, bigCard = c => c.id, DOTS = "", talk = {talk};'
+        show = r"""[s.replace(/<svg.*?<\/svg>/g, ""), h.includes("작업 카드를 만들기까지"), (s.match(/<span>(\d+)</) || [])[1] || ""]"""
+        return board_column(files, "진행", show, real + "[cur.t, cur.ans] = talk || [];", {"done": 30})
 
     def test_phase_end(self):
         """단계 정리가 STATUS에 있으면 진행 열에 보이고, 지워지면 없어진다. 개수에는 넣지 않는다."""
