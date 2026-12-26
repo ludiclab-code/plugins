@@ -205,6 +205,16 @@ def next_cases():
 
 PHASE_HEAD = "# 단계 1\n\n- 리비전: 1.0   - 상태: 확정\n\n## 작업\n\n"
 
+# 단계 문서 이름에 맞지만 기록 전용인 파일이 있는 저장소. 그 안의 T-001은 열린 작업이 아니라서 T-002 다음은 T-003이다
+WITH_RECORD = {
+    "docs/.docket.json": json.dumps({"paths": {"phases": ["docs/plan/phase*.md"], "records": ["docs/plan/phase*-done.md"]}}),
+    "docs/plan/phase-1-done.md": "# 옛 단계 기록\n\n- [ ] **T-001 옛 작업**\n",
+    "docs/plan/phase-2.md": PHASE_HEAD + "- [T-002](phase-2/T-002.md) 이름 — 진행\n- [T-003](phase-2/T-003.md) 이름 — 대기\n",
+    "docs/plan/phase-2/T-002.md": card("T-002", "이름", "진행"),
+    "docs/plan/phase-2/T-003.md": card("T-003", "이름") + "- 선행 작업: T-001, T-002\n",
+    "docs/STATUS.md": "# 현황\n\n- 단계: 개발 단계 2 (phase-2.md)\n- 진행 중: T-002 (진행)\n- 다음 작업: T-002 이름\n",
+}
+
 
 class AdoptedBase(Base):
     """adopt로 연결한 저장소: 문서 위치와 작업 ID가 기본과 다르다 (conventions §2)."""

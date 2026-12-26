@@ -129,11 +129,12 @@ def put_back(path, data):
 
 
 def phase_files(files, lay):
+    """열린 단계 파일. 기록 전용(records)은 보관된 것처럼 뺀다 (conventions §2)."""
     found = []
     for g in lay.phases:
-        for p in sorted(glob.glob(files.path(g))):
+        for p in sorted(glob.glob(os.path.join(glob.escape(files.root), g))):
             r = os.path.relpath(p, files.root).replace("\\", "/")
-            if lay.is_phase(r) and r not in found:
+            if lay.is_phase(r) and not lay.is_record(r) and r not in found:
                 found.append(r)
     return found
 
@@ -330,7 +331,7 @@ def change(root, lay, tid, state, reason):
             if lid == tid:
                 hit = (ph, n, was, span)
     if not hit:
-        print(f"Docket card: 단계 파일 목록에서 {tid}를 찾지 못했습니다. 옛 형식 작업이면 /docket:plan {tid}로 카드로 바꾸세요.", file=sys.stderr)
+        print(f"Docket card: 단계 파일 목록에서 {tid}를 찾지 못했습니다. 옛 형식 작업이면 /docket:plan {tid}로 카드로 바꾸세요. 보관했거나 기록 전용(paths.records)인 단계 문서는 보지 않습니다.", file=sys.stderr)
         return 1
     phase, n, was, span = hit
     if was not in CARD_STATES:  # 이름에 든 —를 상태로 읽었을 수 있다

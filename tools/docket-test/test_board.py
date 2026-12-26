@@ -6,7 +6,7 @@ import shutil
 import subprocess
 import unittest
 
-from base import BATCH_LINES, FIELDS, HERE, LIST_LINES, MARKERS, MOCKUPS, STATE_WORDS, docket_format, next_cases
+from base import BATCH_LINES, FIELDS, HERE, LIST_LINES, MARKERS, MOCKUPS, STATE_WORDS, WITH_RECORD, docket_format, next_cases
 
 
 def board_page():
@@ -296,6 +296,9 @@ class BoardPhases(unittest.TestCase):
         for p in phases:
             files.update(p)
         return files
+
+    def test_records_are_not_open(self):
+        self.assertEqual(read_project(WITH_RECORD, [], "[P.phases.map(h => h.path), nextOf(P)?.id]"), [["docs/plan/phase-2.md"], "T-003"])
 
     def test_opened_archived_phase(self):
         """단계 파일이 없는 때에 보관된 단계를 열어 봐도 진행 중으로 나오지 않는다."""

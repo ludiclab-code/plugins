@@ -8,7 +8,7 @@ import unittest
 from datetime import datetime, timedelta
 from unittest import mock
 
-from base import BATCH_LINES, FIELDS, LIST_LINES, MARKERS, MOCKUPS, STATE_WORDS, Base, CardBase, PHASE_HEAD, card, docket_format, next_cases, roadmap, run, spoil, tree, write
+from base import BATCH_LINES, FIELDS, LIST_LINES, MARKERS, MOCKUPS, STATE_WORDS, WITH_RECORD, Base, CardBase, PHASE_HEAD, card, docket_format, next_cases, roadmap, run, spoil, tree, write
 import docket_card
 from docket_paths import Layout
 
@@ -307,6 +307,28 @@ class SharedTables(Base):
                 f = docket_card.Files(root)
                 phases = docket_card.phase_files(f, lay)
                 self.assertEqual(docket_card.next_task(f, lay, phases)[0], f"{'T-002' if wait else 'T-001'} 이름 (/docket:next)")
+
+
+class PhaseFiles(Base):
+    """card가 단계 파일을 찾는 방법."""
+
+    def finish(self, root):
+        write(root, WITH_RECORD)
+        code, out, err = run(["card", "T-002", "완료", "--root", root])
+        self.assertEqual(code, 0, err)
+        self.assertIn("STATUS: 다음 작업 T-003 이름", out)
+        code, _, err = run(["card", "T-003", "진행", "--root", root])
+        self.assertEqual(code, 0, err)
+        with open(os.path.join(root, "docs", "plan", "phase-2.md"), encoding="utf-8") as f:
+            self.assertIn("이름 — 완료\n- [T-003](phase-2/T-003.md) 이름 — 진행\n", f.read())
+        with open(os.path.join(root, "docs", "plan", "phase-2", "T-003.md"), encoding="utf-8") as f:
+            self.assertIn("- 상태: 진행\n", f.read())
+
+    def test_records_are_not_open(self):
+        self.finish(self.proj)
+
+    def test_brackets_in_folder(self):
+        self.finish(os.path.join(self.tmp, "앱[1]"))
 
 
 class CardWrites(CardBase):
