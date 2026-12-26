@@ -6,7 +6,7 @@ import shutil
 import subprocess
 import unittest
 
-from base import HERE, MOCKUPS, docket_format
+from base import BATCH_LINES, FIELDS, HERE, LIST_LINES, MARKERS, MOCKUPS, STATE_WORDS, docket_format, next_cases
 
 
 def board_page():
@@ -76,7 +76,7 @@ class BoardNext(unittest.TestCase):
     ]
 
     def test_next(self):
-        code = "let P;\n" + cut("const field =", "const kind =") + cut("const live =", "\n")
+        code = "let P;\n" + cut("const idsRe =", "\n") + cut("const field =", "const kind =") + cut("const live =", "\n")
         code += cut("function nextOf(p)", "\n")
         code += """\nconsole.log(JSON.stringify(%s.map(([next, l]) => { const cards = l.map(([id, state, pre]) => ({id, state, fields: [["선행 작업", pre]]}));
             return nextOf({status: {next}, L: {id: "T-[0-9]+"}, cur: {cards}, phases: [{cards}]}).id; })));""" % json.dumps([c[:2] for c in self.CASES])
@@ -169,14 +169,17 @@ class BoardReads(unittest.TestCase):
         """단계 파일의 줄과 {ID: 카드의 필드 줄}을 읽혀 카드, 기다리는 작업, 다음 작업, 막는 문서 수를 얻는다."""
         files = {"docs/plan/phase-1.md": "# 단계 1\n\n" + phase}
         files.update({f"docs/plan/phase-1/{i}.md": f"# {i} 이름\n\n{t}\n" for i, t in cards.items()})
+        return self.read_files(files, fix)
+
+    def read_files(self, files, fix=""):
         code = "let P;\n" + cut("const STATES =", ", SC =") + ";\n" + cut("const slash =", "\n") + cut("async function each(", "/* 카드가 생기기 전")
         code += cut("const field =", "const kind =") + cut("const live =", "\n") + cut("function nextOf(p)", "\n")
         code += cut("function redo(p)", "const locks =") + cut("function sections(", "\n") + cut("function mockups(", "const undrawn")
         code += """const files = %s, fix = %s, d = {read: async p => { if (!(p in files)) throw new Error("ENOENT"); return files[p]; },
               list: async p => { const l = Object.keys(files).filter(f => dirOf(f) === p); if (!l.length) throw new Error("ENOENT"); return l.map(f => ({name: f.slice(p.length + 1), dir: false})); }};
-            (async () => { const L = layout({}), ph = await readPhase(d, L, "docs/plan/phase-1.md", false), status = {next: "없음", plain: sections(uncoded(fix))};
-              const p = {L, status, cur: ph, phases: [ph]}, r = redo(p);
-              console.log(JSON.stringify({cards: ph.cards.map(c => [c.id, c.name, c.listed]), waits: Object.fromEntries(ph.cards.map(c => [c.id, waits(c, p)])),
+            (async () => { const L = layout({}), phases = await each(Object.keys(files).filter(f => /^docs\\/plan\\/phase-[0-9]+\\.md$/.test(f)).sort(), f => readPhase(d, L, f, false)), ph = phases[0], status = {next: "없음", plain: sections(uncoded(fix))};
+              const p = {L, status, cur: ph, phases}, r = redo(p);
+              console.log(JSON.stringify({cards: ph.cards.map(c => [c.id, c.name, c.listed]), waits: Object.fromEntries(ph.cards.map(c => [c.id, waits(c, p)])), odd: ph.cards.map(c => [c.id, c.state, c.warn || "", c.reason || ""]),
                 next: nextOf(p)?.id, locks: Object.fromEntries(ph.cards.map(c => [c.id, r ? r.must(c.id).length : 0]))})); })();""" % (json.dumps(files), json.dumps(fix))
         return run_node(code)
 
@@ -220,6 +223,38 @@ class BoardReads(unittest.TestCase):
         got = self.read(self.line("T-001") + "### T-009 옛 작업\n", {"T-001": "- 상태: 대기\n- 선행 작업: T-009"})
         self.assertIsNone(got.get("next"), "대기 카드가 모두 기다리면 다음 작업이 없다")
 
+    def test_same_next_as_card(self):
+        """어긋난 문서에서도 기다리는 작업과 다음 작업이 card와 같다 (test_cards.py의 SharedTables.test_next와 같은 표)."""
+        for name, files, wait in next_cases():
+            with self.subTest(name):
+                got = self.read_files(files)
+                self.assertEqual(got["waits"]["T-001"], wait)
+                self.assertEqual(got["next"], "T-002" if wait else "T-001")
+                self.assertLessEqual(sum(c[0] == "T-009" for c in got["cards"]), 1)  # 체크박스와 카드가 두 장으로 보이지 않는다
+
+    def test_unknown_state_shows(self):
+        """card가 모르는 상태는 보드에 이유를 보인다. 완료로 시작하면 card도 끝난 것으로 보므로 완료 열에 둔다."""
+        cards = {"T-001": "- 상태: 완료, 확인함", "T-002": "- 상태: 대기, 곧", "T-003": "- 크기: S", "T-004": "- 상태: 막힘(이유)"}
+        got = self.read("".join(self.line(t) for t in cards), cards)["odd"]
+        self.assertEqual(got, [["T-001", "완료", "알 수 없는 상태 '완료,'", ""], ["T-002", "대기", "알 수 없는 상태 '대기,'", ""], ["T-003", "대기", "상태 없음", ""], ["T-004", "막힘", "목록에는 대기", "이유"]])
+
+        got = self.read("- [T-001](phase-1/T-001.md) 이름 - 대기\n- [x] **T-009 옛 작업**\n", {"T-001": "- 상태: 대기", "T-009": "- 상태: 막힘(이유)"})["odd"]
+        self.assertEqual(got, [["T-001", "대기", "목록 줄에 상태 없음", ""], ["T-009", "막힘", "", "이유"]])
+
+    def test_uncommitted_state(self):
+        """커밋하지 않은 완료를 가리는 옛 상태도 같은 기준으로 읽고, 모르는 상태의 경고는 남긴다."""
+        code = cut("const STATES =", ", SC =") + ";\n" + cut("const soft =", "\n") + cut("const dirOf =", "\n") + cut("const word =", "function coded(") + cut("async function uncommitted(", "async function each(")
+        cases = [("- 상태: 진행", False, ["진행", ""]), ("- 상태: 검증대기 (B1)", False, ["검증대기", ""]), ("- 상태: 진행", True, ["진행", "모름"]),
+                 ("- 상태： 진행", False, ["완료", "모름"]), ("- 상태: 진행, 곧", False, ["완료", "모름"])]
+        code += """(async () => { const out = []; for (const [old, odd] of %s) { const c = {file: "p/T-001.md", state: "완료", warn: "모름", odd};
+            await uncommitted({git: async () => "diff --git a/p/T-001.md b/p/T-001.md\\n+++ b/p/T-001.md\\n@@ -3 +3 @@\\n-" + old + "\\n+- 상태: 완료\\n"}, [c]); out.push([c.state, c.warn]); }
+            console.log(JSON.stringify(out)); })();""" % json.dumps([c[:2] for c in cases])
+        self.assertEqual(run_node(code), [c[2] for c in cases])
+
+    def test_old_task_can_be_next(self):
+        """카드 파일이 없는 체크박스 작업은 card와 달리 보드에서 다음 작업이 될 수 있다. 보드는 그 작업을 카드로 바꾸는 단추를 보이기 때문이다."""
+        self.assertEqual(self.read("- [ ] **T-009 옛 작업**\n", {})["next"], "T-009")
+
     def test_no_card_folder(self):
         self.assertEqual(self.read(self.line("T-001"), {})["cards"], [["T-001", "이름", "대기"]])
 
@@ -228,6 +263,33 @@ class BoardReads(unittest.TestCase):
         for fix, want in (("## 고칠 문서\n\n" + must, 1), ("## 고칠 문서\n\n```\n" + must + "```\n", 0), ("```\n## 고칠 문서\n```\n" + must, 0)):
             with self.subTest(fix):
                 self.assertEqual(self.read(self.line("T-001"), {"T-001": "- 상태: 대기"}, fix)["locks"], {"T-001": want})
+
+
+@unittest.skipUnless(shutil.which("node"), "node가 없음")
+class BoardTables(unittest.TestCase):
+    """스크립트와 함께 쓰는 표 (base.py). 스크립트 쪽은 test_cards.py의 SharedTables가 본다."""
+    CODE = cut("const slash =", "\n") + cut("const globRe =", "function table(") + cut("const field =", "function known(")
+
+    def test_lines(self):
+        got = run_node(self.CODE + """const id = layout({}).id, F = %s, S = %s, L = %s, B = %s;
+            console.log(JSON.stringify([F.map(([t, k]) => { const c = {fields: fields("# T-001 이름\\n\\n" + t)}; return c.fields.some(f => f[0] === k) ? one(c, k) : null; }),
+              F.map(([t, k]) => one({fields: fields(("# T-001 이름\\n\\n" + t).replace(/\\n/g, "\\r\\n"))}, k)), S.map(stateWord), L.map(l => listItem(id, l)), B.map(l => batchItem(id, l))]));""" % tuple(
+            json.dumps(x) for x in ([f[1:3] for f in FIELDS], [s[0] for s in STATE_WORDS], [x[0] for x in LIST_LINES], [x[0] for x in BATCH_LINES])))
+        self.assertEqual(got[0], [f[3] for f in FIELDS])
+        self.assertEqual(got[1], [f[3] or "" for f in FIELDS])
+        self.assertEqual(got[2], [s[1] for s in STATE_WORDS])
+        self.assertEqual(got[3], [x[1] and list(x[1]) for x in LIST_LINES])
+        self.assertEqual(got[4], [x[1] and list(x[1]) for x in BATCH_LINES])
+
+    def test_markers(self):
+        got = run_node(self.CODE + """console.log(JSON.stringify(%s.map(([m, r, o, a, b]) => { const L = layout(m), re = new RegExp("^(?:" + L.id + ")$");
+            return [[...r, ...o].filter(p => isRecord(L, p)), re.test(a), re.test(b), L.pending, L.bad]; })));""" % json.dumps(MARKERS))
+        for m, g in zip(MARKERS, got):
+            with self.subTest(m[0]):
+                self.assertEqual(g, [m[1], True, False, m[5], m[6]])
+
+    def test_wrong_value_shows(self):
+        self.assertRegex(cut("function draw(own", "\n}"), r"P\.L\.bad\.length \? `docs/\.docket\.json의")
 
 
 @unittest.skipUnless(shutil.which("node"), "node가 없음")

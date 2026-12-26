@@ -8,8 +8,9 @@ import unittest
 from datetime import datetime, timedelta
 from unittest import mock
 
-from base import MOCKUPS, Base, CardBase, PHASE_HEAD, card, docket_format, roadmap, run, spoil, tree, write
+from base import BATCH_LINES, FIELDS, LIST_LINES, MARKERS, MOCKUPS, STATE_WORDS, Base, CardBase, PHASE_HEAD, card, docket_format, next_cases, roadmap, run, spoil, tree, write
 import docket_card
+from docket_paths import Layout
 
 
 class OpenRepo(Base):
@@ -271,6 +272,41 @@ class CardCommand(CardBase):
                 self.assertIn(f"Docket card: {rel} 파일이 UTF-8이 아니어서 멈췄습니다. 아무것도 바꾸지 않았습니다.", err)
                 self.assertNotIn("Traceback", err)
                 self.assertEqual(tree(self.proj), before)
+
+
+class SharedTables(Base):
+    """보드와 함께 쓰는 표 (base.py). 보드 쪽은 test_board.py의 BoardTables가 본다."""
+
+    def test_lines(self):
+        lay = Layout({})
+        for name, lines, field, want in FIELDS:
+            with self.subTest(name):
+                self.assertEqual(docket_format.card_field("# T-001 이름\n\n" + lines, field), want)
+        self.assertEqual([docket_format.state_word(v) for v, _ in STATE_WORDS], [w for _, w in STATE_WORDS])
+        for read, table in ((docket_format.list_item, LIST_LINES), (docket_format.batch_item, BATCH_LINES)):
+            for line, want in table:
+                with self.subTest(line):
+                    got = read(lay, line)
+                    self.assertEqual(got and got[:4], want)
+
+    def test_markers(self):
+        for marker, records, others, tid, no, pending, bad in MARKERS:
+            with self.subTest(marker):
+                lay = Layout(marker)
+                self.assertEqual([p for p in records + others if lay.is_record(p)], records)
+                self.assertTrue(re.fullmatch(lay.task_pattern, tid))
+                self.assertFalse(re.fullmatch(lay.task_pattern, no))
+                self.assertEqual(lay.pending_verify, pending)
+                self.assertEqual([x.split(":")[0] for x in lay.problems], bad)
+
+    def test_next(self):
+        for n, (name, files, wait) in enumerate(next_cases()):
+            with self.subTest(name):
+                root, lay = os.path.join(self.tmp, str(n)), Layout({})
+                write(root, files)
+                f = docket_card.Files(root)
+                phases = docket_card.phase_files(f, lay)
+                self.assertEqual(docket_card.next_task(f, lay, phases)[0], f"{'T-002' if wait else 'T-001'} 이름 (/docket:next)")
 
 
 class CardWrites(CardBase):
