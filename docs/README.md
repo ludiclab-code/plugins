@@ -17,6 +17,7 @@
 | [plan/roadmap.md](plan/roadmap.md) | 단계 목록 |
 | [plan/phase-5.md](plan/phase-5.md) | 단계 5의 작업 목록. 카드는 같은 이름의 폴더에 있다 |
 | [plan/backlog.md](plan/backlog.md) | 아직 단계에 넣지 않은 일 |
+| [plan/phase-6.md](plan/phase-6.md) | 단계 6의 작업 목록 초안. 구조 점검에서 나온 카드 |
 | [plan/debt.md](plan/debt.md) | 구조 점검에서 미룬 지적 |
 | [archive/plan/phase-1.md](archive/plan/phase-1.md) | 끝난 단계 1의 작업 목록 |
 | [archive/plan/phase-2.md](archive/plan/phase-2.md) | 끝난 단계 2의 작업 목록. 카드는 같은 이름의 폴더에 있다 |
