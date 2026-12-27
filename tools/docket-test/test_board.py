@@ -1,13 +1,18 @@
 """Docket 보드 시험: index.html의 함수를 Node.js로 그대로 돌린다. test_hooks.py가 함께 돌린다."""
+import base64
 import json
 import os
 import re
 import shutil
 import subprocess
+import sys
+import tempfile
 import unittest
+from pathlib import Path
 
-from base import BATCH_LINES, FIELDS, HERE, LIST_LINES, MARKERS, MOCKUPS, STATE_WORDS, WITH_RECORD, docket_format, next_cases
+from base import BATCH_LINES, FIELDS, HERE, LIST_LINES, MARKERS, MOCKUPS, STATE_WORDS, WITH_RECORD, docket_format, git_init, next_cases
 from docket_paths import Layout
+from docket_shot import find_browser
 
 
 def board_page():
@@ -800,6 +805,138 @@ class BoardSteps(unittest.TestCase):
             console.log(JSON.stringify([out, lately(o.tr.l, T).map(x => x.t), lately(o.tr.l, T, "시험이 통과했습니다. 다음은 리뷰입니다.").map(x => x.t)]));"""
         self.assertEqual(run_node(code), [
             ["읽기", "읽기", "구현", "리뷰+", "마무리+", "커밋+"], ["시험이 통과했습니다.", "Run tests"], ["Run tests"]])
+
+
+class BoardView(unittest.TestCase):
+    """board_view.py: 보드의 실제 화면을 브라우저에 그려 찍고 비교한다. 화면을 그리는 시험은 브라우저가 없으면 건너뛴다."""
+    TOOL = os.path.join(HERE, "board_view.py")
+    BOARD = os.path.join(HERE, "..", "..", "plugins", "docket", "board", "index.html")
+
+    def setUp(self):
+        self.tmp = os.path.realpath(tempfile.mkdtemp(prefix="docket-view-test-"))
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        cards = {1: [("T-001", "완료")], 2: [(f"T-{n:03}", "완료") for n in range(2, 19)] + [("T-019", "진행"), ("T-020", "대기")]}
+        docs = {"docs/.docket.json": "{}",
+                "docs/STATUS.md": "# 현황\n\n- 단계: 단계 2\n- 진행 중: T-019 (진행)\n- 다음 작업: T-020 이름\n\n## 위험\n\n- 하나\n",
+                "docs/plan/roadmap.md": "# 로드맵\n\n## 단계\n\n| 단계 | 목표 | 완료 기준 | 계획 | 상태 |\n| --- | --- | --- | --- | --- |\n"
+                                        "| 1 | 처음: 돈다 | 보인다 | [phase-1.md](../archive/plan/phase-1.md) | 완료 |\n"
+                                        "| 2 | 지금: 잇는다 | 보인다 | [phase-2.md](phase-2.md) | 진행 |\n| 3 | 다음: 늘린다 | 보인다 | 없음 | 대기 |\n",
+                "docs/log/2026-12.md": "# 일지\n\n## T-001 이름 — 2026-12-01\n\n- 한 일: 만듦\n\n## 문서 개정 — 2026-12-02\n\n- 고친 것: 하나\n",
+                "src/a.py": "x = 1\n"}
+        for n, l in cards.items():
+            at = f"docs/{'archive/' if n == 1 else ''}plan/phase-{n}"
+            docs[at + ".md"] = f"# 단계 {n}\n\n- 상태: 확정\n\n## 작업\n\n" + "".join(f"- [{i}](phase-{n}/{i}.md) 이름 {i} — {s}\n" for i, s in l)
+            for i, s in l:
+                docs[f"{at}/{i}.md"] = (f"# {i} 이름 {i}\n\n- 상태: {s}\n- 종류: 기능\n- 목표: 목표 {i}\n- 선행 작업: 없음\n- 완료 기준: 보인다\n"
+                                        + ("- 시안: [home](../../ui/phase-2/home.png) — 확정\n" if i == "T-020" else ""))
+        self.repo = self.files("repo", docs)
+        picture = Path(self.repo, "docs/ui/phase-2/home.png")
+        picture.parent.mkdir(parents=True)
+        picture.write_bytes(base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="))
+        git_init(self.repo)
+        self.files("repo", {"src/a.py": "x = 1\ny = 2\n", "src/b.py": "z = 3\n"})  # 진행 카드에 보일 바뀐 파일 2개
+
+    def files(self, name, files):
+        for path, text in files.items():
+            p = Path(self.tmp, name, path)
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text(text, encoding="utf-8")
+        return os.path.join(self.tmp, name)
+
+    def board(self, name, old, new):
+        """글자를 바꾼 보드 사본. 바꿀 글자는 보드에 한 번만 있어야 한다."""
+        page = board_page()
+        self.assertEqual(page.count(old), 1, old)
+        return os.path.join(self.files("boards", {name: page.replace(old, new)}), name)
+
+    def view(self, *args, **env):
+        r = subprocess.run([sys.executable, self.TOOL, *args], capture_output=True, timeout=300, cwd=self.tmp, env={**os.environ, **env})
+        return (r.returncode, *(x.decode("utf-8").replace("\r\n", "\n") for x in (r.stdout, r.stderr)))
+
+    def tree(self):
+        return {str(p.relative_to(self.tmp)): (p.read_bytes(), p.stat().st_mtime_ns) for p in Path(self.tmp).rglob("*") if p.is_file()}
+
+    @unittest.skipUnless(find_browser(), "Edge·Chrome·Chromium 없음")
+    def test_same(self):
+        """같은 보드면 다름이 없고, 탭·카드·기록을 실제로 열어 보며, 파일을 남기거나 바꾸지 않는다."""
+        before = self.tree()
+        code, out, err = self.view("compare", self.repo, self.BOARD, self.BOARD, "--out", "diff")
+        self.assertEqual((code, err), (0, ""), out)
+        self.assertIn("(스타일 1, 전체 1, 탭 7, 단계 3, 끝난 단계까지 2, 카드 20, 기록 1), 다름 0개", out)
+        self.assertEqual(self.tree(), before)
+
+    @unittest.skipUnless(find_browser(), "Edge·Chrome·Chromium 없음")
+    def test_one_letter(self):
+        """현황 탭의 본문에만 쓰는 글자를 바꾸면 그 화면만 다르다고 나온다. 지난번에 쓴 파일은 섞이지 않는다."""
+        self.files("diff", {"001-old.old.html": "x", "mine.html": "x"})
+        code, out, _ = self.view("compare", self.repo, self.BOARD, self.board("new.html", '["위험", "h1"]', '["위험", "h2"]'), "--out", "diff")
+        self.assertEqual(code, 1, out)
+        self.assertEqual(re.findall("^다름: (.*)$", out, re.M), ["탭/status"])
+        self.assertNotIn("JavaScript 오류", out)
+        self.assertEqual(sorted(os.listdir(os.path.join(self.tmp, "diff"))), ["001-탭_status.new.html", "001-탭_status.old.html", "mine.html"])
+
+    @unittest.skipUnless(find_browser(), "Edge·Chrome·Chromium 없음")
+    def test_running_card(self):
+        """진행 카드에 바뀐 파일의 수가 나온다. 보드가 git에 묻는 것이 달라지면 틀린 화면 대신 오류를 알린다."""
+        new = self.board("new.html", "<b>바뀐 파일</b> ${d.n}개", "<b>바뀐 파일</b> 모두 ${d.n}개")
+        code, out, _ = self.view("compare", self.repo, self.BOARD, new)
+        self.assertEqual(code, 1, out)
+        self.assertRegex(out, "이후: .*바뀐 파일&lt;/b&gt; 모두 2개")
+        self.assertNotIn("JavaScript 오류", out)
+        code, out, _ = self.view("shot", self.repo, "a.png", "--board", self.board("git.html", '"ls-files", "--others"', '"status", "--short"'))
+        self.assertEqual(code, 1, out)
+        self.assertIn("도구가 답을 모르는 git 명령: git", out)
+
+    @unittest.skipUnless(find_browser(), "Edge·Chrome·Chromium 없음")
+    def test_hidden_name(self):
+        """지역 이름이 공용 함수를 가리는 오류를 잡는다. 함수를 잘라 돌리는 시험은 놓쳤던 것이다 (T-047)."""
+        new = self.board("new.html", "function planned() {", "function planned() { const esc = 0;")
+        code, out, _ = self.view("compare", self.repo, self.BOARD, new)
+        self.assertEqual(code, 1, out)
+        self.assertIn("JavaScript 오류 (이후): TypeError: esc is not a function", out)
+        self.assertNotIn("(이전):", out)
+
+    @unittest.skipUnless(find_browser(), "Edge·Chrome·Chromium 없음")
+    def test_shot(self):
+        """카드를 열어 찍고, 버튼이 보내려던 명령을 적는다. 그림 말고는 아무것도 바뀌지 않는다."""
+        before = self.tree()
+        code, out, err = self.view("shot", self.repo, "out/card.png", "--card", "T-020", "--press", "카드 고치기", "--size", "900x700")
+        self.assertEqual((code, err), (0, ""), out)
+        self.assertIn("보내려던 것 (실행하지 않음): /docket:plan T-020\n", out)
+        after = self.tree()
+        png = after.pop(os.path.join("out", "card.png"))[0]
+        self.assertEqual(after, before)
+        self.assertEqual((png[:8], int.from_bytes(png[16:20], "big"), int.from_bytes(png[20:24], "big")), (b"\x89PNG\r\n\x1a\n", 900, 700))
+
+    @unittest.skipUnless(find_browser(), "Edge·Chrome·Chromium 없음")
+    def test_shot_problems(self):
+        """화면의 오류는 1, 찾지 못한 카드나 버튼은 2로 끝난다. 확인하지 못했을 때는 그림을 남기지 않는다."""
+        bad = self.board("bad.html", "function openRec(", "nowhere(); function openRec(")
+        code, out, _ = self.view("shot", self.repo, "bad.png", "--board", bad)
+        self.assertEqual(code, 1, out)
+        self.assertIn("JavaScript 오류: ReferenceError: nowhere is not defined", out)
+        code, out, err = self.view("shot", self.repo, "none.png", "--card", "T-099")
+        self.assertEqual((code, out), (2, ""))
+        self.assertIn("확인하지 못함: 이 탭에 카드 T-099이(가) 없습니다.", err)
+        stuck = self.board("stuck.html", "make = await claudeBin()", "make = await claudeBon()")  # 보드가 잡아 버리는 오류
+        code, out, err = self.view("shot", self.repo, "none.png", "--board", stuck, "--card", "T-020", "--press", "카드 고치기")
+        self.assertEqual((code, out), (2, ""))
+        self.assertIn('확인하지 못함: 버튼 "카드 고치기"을(를) 눌렀지만 명령이 나가지 않았습니다.', err)
+        self.assertFalse(os.path.exists(os.path.join(self.tmp, "none.png")))
+
+    def test_no_browser(self):
+        """브라우저가 없으면 같음이나 다름이 아니라 확인하지 못함(2)이다."""
+        for args in (("compare", self.repo, self.BOARD, self.BOARD), ("shot", self.repo, "a.png")):
+            code, out, err = self.view(*args, DOCKET_BROWSER=os.path.join(self.tmp, "none.exe"))
+            self.assertEqual((code, out), (2, ""))
+            self.assertIn("확인하지 못함: Edge, Chrome, Chromium을 찾지 못했습니다.", err)
+        self.assertFalse(os.path.exists(os.path.join(self.tmp, "a.png")))
+
+    def test_cannot_write(self):
+        """쓰지 못한 것은 다름(1)이 아니다. 브라우저를 열기 전에 멈추므로 없어도 돈다."""
+        code, out, err = self.view("shot", self.repo, os.path.join(self.repo, "src", "a.py", "a.png"), DOCKET_BROWSER=sys.executable)
+        self.assertEqual((code, out), (2, ""))
+        self.assertIn("확인하지 못함: 파일을 읽거나 쓰지 못했습니다.", err)
 
 
 if __name__ == "__main__":
