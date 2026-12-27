@@ -4,6 +4,7 @@ import io
 import json
 import os
 import re
+import shutil
 import stat
 import subprocess
 import sys
@@ -62,6 +63,70 @@ class Adopted(AdoptedBase):
         self.assertIn("[정의 없는 ID] P2-09", out)
         self.assertNotIn("P9-99", out)  # 기록 전용 문서의 참조는 보지 않음
         self.assertNotIn("phase2-done", out)
+
+
+class RequirementTables(Base):
+    """요구사항 표의 `| REQ-001 |` 줄을 정의로 볼 문서와 보지 않을 문서."""
+    PRD = "# PRD\n\n- 리비전: 1.0   - 상태: 확정\n\n| ID | 내용 |\n| --- | --- |\n| REQ-001 | 더하기 |\n"
+    HEAD = PHASE_HEAD.replace("## 작업", "## 준비 점검\n\n| 요구 | 작업 |\n| --- | --- |\n| REQ-001 | T-001 |\n\n## 작업")
+
+    def ids(self, files, **paths):
+        """files를 새로 쓴 저장소를 점검해 ID에 대한 줄만 돌려준다."""
+        shutil.rmtree(os.path.join(self.proj, "docs"))
+        write(self.proj, {"docs/.docket.json": json.dumps({"paths": paths}), "docs/STATUS.md": "# 현황\n", **files})
+        out = run(["precheck", self.proj])[1]
+        self.assertIn("사전 점검: 문서", out)
+        return [x for x in out.splitlines() if " ID] " in x]
+
+    def closed(self, path, tid="T-001"):
+        """닫은 단계 파일과 카드 하나."""
+        text = self.HEAD.replace("T-001", tid)
+        self.assertIn("| REQ-001 | " + tid, text)
+        return {path: text, f"{path[:-3]}/{tid}.md": card(tid, "일", "완료") + "- 근거: REQ-001\n"}
+
+    def test_archived_phase(self):
+        """보관한 단계 파일의 표는 정의가 아니다. 여럿이거나 보관 폴더와 단계 파일의 이름이 달라도 같다."""
+        prd = {"docs/prd.md": self.PRD}
+        one = self.closed("docs/archive/plan/phase-1.md")
+        self.assertEqual(self.ids({**prd, **one}), [])
+        self.assertEqual(self.ids({**prd, **one, **self.closed("docs/archive/plan/phase-2.md", "T-002")}), [])
+        self.assertEqual(self.ids({**prd, **self.closed("docs/old/plan/phase-1.md")}, archive="docs/old/"), [])
+        self.assertEqual(self.ids({**prd, **self.closed("docs/archive/tasks/step1.md")}, phases=["docs/tasks/step*.md"]), [])
+
+    def test_records(self):
+        """기록 전용 문서의 표는 중복으로 세지 않지만, 거기에만 있어도 정의된 것이다."""
+        old = {"docs/tasks/phase1-done.md": "| REQ-001 | 더하기 |\n| REQ-002 | 빼기 |\n", "docs/spec/a.md": "# 스펙\n\n- 리비전: 1.0   - 상태: 확정\n\nREQ-002\n"}
+        self.assertEqual(self.ids({"docs/prd.md": self.PRD, **old}, records=["docs/tasks/"]), [])
+        moved = {"docs/archive/plan/phase-1-done.md": old["docs/tasks/phase1-done.md"], "docs/spec/a.md": old["docs/spec/a.md"]}  # relocate가 옮긴 자리
+        self.assertEqual(self.ids({"docs/prd.md": self.PRD, **moved}, records=["docs/archive/plan/phase-1-done.md"]), [])
+
+    def test_still_reported(self):
+        """두 문서의 정의는 중복이고, 보관한 PRD는 정의이며, 보관한 단계 파일에만 있는 요구는 정의가 없다."""
+        out = self.ids({"docs/prd.md": self.PRD, "docs/spec/a.md": self.PRD})
+        self.assertEqual(len(out), 1)
+        self.assertIn("[중복 ID] REQ-001", out[0])
+        one = self.closed("docs/archive/plan/phase-1.md")
+        self.assertEqual(self.ids({"docs/archive/prd.md": self.PRD, **one}), [])
+        self.assertIn("[중복 ID] REQ-001", "".join(self.ids({"docs/prd.md": self.PRD, "docs/archive/prd.md": self.PRD})))
+        out = self.ids(one)
+        self.assertEqual(len(out), 1)
+        self.assertIn("[정의 없는 ID] REQ-001", out[0])
+
+    def test_wide_phase_names(self):
+        """단계 파일의 이름이 `*.md`여도 보관한 PRD는 정의이고, 보관한 단계 파일은 정의가 아니다."""
+        for folder in ("plan", "tasks"):
+            one = self.closed(f"docs/archive/{folder}/first.md")
+            self.assertEqual(self.ids({"docs/archive/prd.md": self.PRD, **one}, phases=["docs/tasks/*.md"]), [])
+            self.assertIn("[정의 없는 ID] REQ-001", "".join(self.ids(one, phases=["docs/tasks/*.md"])))
+
+    def test_archived_tasks(self):
+        """보관한 단계의 작업 ID는 그대로 정의다."""
+        one = self.closed("docs/archive/plan/phase-1.md")
+        spec = {"docs/prd.md": self.PRD + "\nT-001, T-009\n"}
+        out = self.ids({**spec, **one})
+        self.assertEqual(len(out), 1)
+        self.assertIn("[정의 없는 ID] T-009", out[0])
+        self.assertIn("[중복 ID] T-001", "".join(self.ids({**spec, **one, "docs/archive/plan/phase-2/T-001.md": card("T-001", "일", "완료")})))
 
 
 class Relocate(AdoptedBase):
