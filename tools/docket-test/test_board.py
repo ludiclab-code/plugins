@@ -355,12 +355,12 @@ class BoardPhases(unittest.TestCase):
 
 @unittest.skipUnless(shutil.which("node"), "node가 없음")
 class BoardDone(unittest.TestCase):
-    """완료 열의 순서와 기록의 자리."""
+    """완료 열과 검증대기 열의 순서, 기록의 자리."""
 
-    def column(self, logs, n=3, done=30, waiting=(), q="", name="완료", second=99, chosen="*"):
-        """보드 탭의 name 열을 그대로 만들어 위에서부터 카드 ID와 기록 이름을 돌려준다. logs: {달: [(제목, 본문)]}, second: 이 번호부터 단계 2."""
+    def column(self, logs, n=3, done=30, waiting=(), q="", name="완료", second=99, chosen="*", word="검증대기"):
+        """보드 탭의 name 열을 그대로 만들어 위에서부터 카드 ID와 기록 이름을 돌려준다. logs: {달: [(제목, 본문)]}, second: 이 번호부터 단계 2, word: waiting의 상태."""
         ids = [f"T-{i:03}" for i in range(1, n + 1)]
-        state = {i: "검증대기" if i in waiting else "완료" for i in ids}
+        state = {i: word if i in waiting else "완료" for i in ids}
         files = BoardPhases.project([(1, "phase-1.md", "진행")], "개발 단계 1 (phase-1.md)", {
             f"docs/plan/phase-{p}.md": f"# 단계 {p}: 이름\n\n" + "".join(f"- [{i}](phase-{p}/{i}.md) 일 — {state[i]}\n" for i in l) for p, l in ((1, ids[:second - 1]), (2, ids[second - 1:])) if l})
         files.update({f"docs/plan/phase-{p}/{i}.md": f"# {i} 일\n\n- 상태: {state[i]}\n" for p in (1, 2) for i in ids})
@@ -391,12 +391,52 @@ class BoardDone(unittest.TestCase):
                 self.assertEqual(self.column(logs), ["묶음 B1 검증"] + top)
 
     def test_phases_and_other_columns(self):
-        """단계가 섞여도 완료된 차례로 나오고, 단계 하나를 고르면 그 단계의 기록만 나온다. 다른 열은 목록의 순서다."""
+        """단계가 섞여도 완료된 차례로 나오고, 단계 하나를 고르면 그 단계의 기록만 나온다. 대기 열은 목록의 순서다."""
         logs = {"2026-01": [("T-003 일", ""), ("문서 개정", ""), ("T-001 일", ""), ("구조 점검", ""), ("T-004 일", ""), ("T-002 일", "")]}
         self.assertEqual(self.column(logs, 4, second=3), ["T-002", "T-004", "구조 점검", "T-001", "문서 개정", "T-003"])
         self.assertEqual(self.column(logs, 4, second=3, chosen="docs/plan/phase-2.md"), ["T-004", "문서 개정", "T-003"])
         self.assertEqual(self.column(logs, 4, second=3, done=2), ["T-002", "T-004", "2개 더 보기"])
-        self.assertEqual(self.column(logs, 4, waiting=["T-001", "T-003", "T-004"], name="검증대기"), ["T-001", "T-003", "T-004"])
+        self.assertEqual(self.column(logs, 4, waiting=["T-001", "T-003", "T-004"], word="대기", name="대기"), ["T-001", "T-003", "T-004"])
+
+    def waiting(self, logs, batches="", ids=("T-001", "T-002", "T-003"), commit=(), run="없음", name="검증대기"):
+        """실제 groups로 만든 name 열을 [상자 이름, 카드, …]로, 뒤에 보내는 명령들을 돌려준다. ids는 모두 검증대기, commit은 검증을 마치고 커밋만 남은 작업."""
+        files = BoardPhases.project([(1, "phase-1.md", "진행")], "개발 단계 1 (phase-1.md)", {
+            "docs/plan/phase-1.md": "# 단계 1: 이름\n\n" + "".join(f"- [{i}](phase-1/{i}.md) 일 — 검증대기\n" for i in ids) + batches})
+        files["docs/STATUS.md"] = files["docs/STATUS.md"].replace("- 진행 중: 없음", "- 진행 중: " + run)
+        files.update({f"docs/plan/phase-1/{i}.md": f"# {i} 일\n\n- 상태: 검증대기\n" for i in ids})
+        files["docs/log/2026-01.md"] = "# 일지\n\n" + "".join(f"## {h} — 2026-01-10\n\n{b}\n\n" for h, b in logs)
+        real = cut("const jico =", "const live =") + cut("const holds =", "const PACE =") + cut("function redo(p)", "const locks =") + cut("function running(o)", "function spot(o)")
+        real += 'const road = () => "", able = () => true, bigCard = c => c.id, DOTS = "", talk = null, hue = () => "";'
+        show = r"""(() => { for (const c of P.phases[0].cards) if (%s.includes(c.id)) c.commit = "완료"; const h = VIEW.board(), s = (h.split('data-col="%s"')[1] || "").split("</section>")[0];
+            return [[...s.matchAll(/<b>(.*?)<\/b>|<i>(T-.*?)<\/i>/g)].map(x => x[1] || x[2]), [...s.matchAll(/data-run="(.*?)"/g)].map(x => x[1])]; })()""" % (json.dumps(list(commit)), name)
+        return board_column(files, name, show, real, {"done": 30})
+
+    B12 = "- 묶음 B1 (T-001, T-002): 기기 — 대기\n- 묶음 B2 (T-003, T-004): 기기 — 대기\n"
+
+    def test_waiting_latest_first(self):
+        """검증대기 열은 상자 안의 카드도 상자도 최근에 구현을 마친 것이 위다. 보내는 명령은 목록의 순서 그대로다."""
+        logs = [("T-003 일", ""), ("T-001 일", ""), ("T-002 일", "")]
+        self.assertEqual(self.waiting(logs), [["묶음 없는 작업", "T-002", "T-001", "T-003"], ["/docket:verify T-001 T-002 T-003"]])
+        one = "- 묶음 B1 (T-001, T-002, T-003): 기기 — 대기\n"
+        self.assertEqual(self.waiting(logs, one), [["묶음 B1", "T-002", "T-001", "T-003"], ["/docket:verify B1"]])
+        four = ("T-001", "T-002", "T-003", "T-004")
+        logs = [("T-001 일", ""), ("T-004 일", ""), ("T-002 일", ""), ("T-003 일", "")]
+        self.assertEqual(self.waiting(logs, self.B12, four)[0], ["묶음 B2", "T-003", "T-004", "묶음 B1", "T-002", "T-001"])
+        self.assertEqual(self.waiting(logs[:3], self.B12, four)[0], ["묶음 B1", "T-002", "T-001", "묶음 B2", "T-004", "T-003"])
+
+    def test_waiting_order_holds(self):
+        """통과하지 못한 묶음 검증과 `고침`은 차례를 바꾸지 않고, 일지에 없는 작업은 아래에 목록의 뒤부터 온다."""
+        logs = [("T-001 일", ""), ("T-002 일", ""), ("T-003 일", ""), ("묶음 검증 단계 1 B1", "- 대상: T-001\n- 결과: T-001 FAIL: 화면"), ("T-001 고침", "")]
+        self.assertEqual(self.waiting(logs)[0], ["묶음 없는 작업", "T-003", "T-002", "T-001"])
+        self.assertEqual(self.waiting(logs[1:2])[0], ["묶음 없는 작업", "T-002", "T-003", "T-001"])
+
+    def test_waiting_moved(self):
+        """검증 중이거나 커밋만 남아 진행 열로 옮겨진 상자도 같은 차례다."""
+        four, logs = ("T-001", "T-002", "T-003", "T-004"), [("T-002 일", ""), ("T-001 일", ""), ("T-003 일", ""), ("T-004 일", "")]
+        cards = [x for x in self.waiting(logs, self.B12, four, run="묶음 검증 (B1)", name="진행")[0] if x.startswith("T-")]
+        self.assertEqual(cards, ["T-001", "T-002"])
+        logs.append(("묶음 검증 단계 1 T-001 T-002 T-003 T-004", "- 대상: T-001, T-002, T-003, T-004\n- 결과: T-001 PASS, T-002 PASS, T-003 PASS, T-004 PASS"))  # 커밋을 묻기 전에 이미 적혀 있다
+        self.assertEqual(self.waiting(logs, self.B12, four, commit=four, name="진행")[0], ["묶음 B2 결과", "T-004", "T-003", "묶음 B1 결과", "T-001", "T-002"])
 
     def test_not_in_log(self):
         """일지에 없는 작업은 있는 작업 아래에 목록의 뒤부터 나오고, 더 보기는 최근 것부터 센다."""

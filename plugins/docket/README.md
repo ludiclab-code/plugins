@@ -203,7 +203,7 @@ Updating the plugin does not change a board you already made. After updating the
 
 | Tab | Contents |
 | --- | --- |
-| `보드` (board) | Task cards in columns by state: waiting, in progress, blocked, awaiting verification, done. In the done column the latest finished task is on top. Click a card for its text and log |
+| `보드` (board) | Task cards in columns by state: waiting, in progress, blocked, awaiting verification, done. In the done column the latest finished task is on top, and in the awaiting-verification column the latest implemented one. Click a card for its text and log |
 | `목록` (list) | A table of tasks by phase |
 | `시안` (mockups) | The mockups of a phase, one per screen, with the cards that use them. Appears only when a card has a mockup |
 | `현황` (status) | The contents of `STATUS.md`. Long notes about the current phase appear as `단계 메모` |
@@ -471,7 +471,7 @@ Claude Code를 다시 시작하거나 `/reload-plugins`를 실행하면 `/docket
 
 | 탭 | 내용 |
 | --- | --- |
-| 보드 | 상태별 열(대기, 진행, 막힘, 검증대기, 완료)에 놓인 작업 카드. 완료 열은 최근에 끝난 작업이 위에 온다. 카드를 누르면 본문과 일지가 나온다 |
+| 보드 | 상태별 열(대기, 진행, 막힘, 검증대기, 완료)에 놓인 작업 카드. 완료 열은 최근에 끝난 작업이, 검증대기 열은 최근에 구현을 마친 작업이 위에 온다. 카드를 누르면 본문과 일지가 나온다 |
 | 목록 | 단계별 작업 표 |
 | 시안 | 단계의 시안을 화면마다 하나씩, 그 시안을 쓰는 카드와 함께 보여 준다. 시안이 있는 카드가 있을 때만 나온다 |
 | 현황 | `STATUS.md`의 내용. 지금 단계에 길게 적은 글은 `단계 메모`로 나온다 |
