@@ -51,7 +51,7 @@ If the user gives a sketch, photo or screenshot, open it and work from the image
 
 1. Capture the built screen at the mockup's size (`docket-size` in its HTML): `sh "${CLAUDE_PLUGIN_ROOT}/scripts/docket.sh" shot <http://localhost:… or local HTML build> docs/ui/phase-N/<screen>-built-<작업 ID>.png --size WxH` (all files next to the mockup, also when it lies in another folder). If the command warns that the address refuses to be framed, do not use the picture (conventions §16). For a device or native screen, ask the user for a photo or screenshot file. If it is not a PNG or not at the mockup's size, do not just rename it: write a temporary HTML outside the repository that shows it in an `<img>` fitted to the mockup's size (`object-fit: contain`), and make the `-built-` PNG from that with `shot … --size WxH`.
 2. `sh "${CLAUDE_PLUGIN_ROOT}/scripts/docket.sh" shot compare docs/ui/phase-N/<screen>.png docs/ui/phase-N/<screen>-built-<작업 ID>.png docs/ui/phase-N/<screen>-compare-<작업 ID>.png --labels "시안,<작업 ID> 구현"`. A mockup without a PNG cannot be put into the image: open its HTML, compare by eye and say so.
-3. Open the image, list the differences, and settle them as conventions §16 says. Add a row to the phase README (comparison, task ID, date). The files belong to the task's commit; when the task is already `완료`, commit as in step 1.7.
+3. Open the image, list the differences, and settle them as conventions §16 says. Add a row to the phase README (comparison, task ID, date). The files belong to the task's commit (made during `/docket:verify`: to its commit); when the task is already `완료`, commit as in step 1.7.
 
 **Before and after (전후).** Only when the user asks.
 
