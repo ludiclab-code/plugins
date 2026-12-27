@@ -104,7 +104,7 @@ Hooks work only in repositories that have `docs/.docket.json`. They need `sh` (G
 | --- | --- | --- |
 | Load status | Session start | Puts `docs/STATUS.md` into the context |
 | Protect secrets | Before a file edit | Blocks edits to `.env`, key and certificate files (`.pem`, `.key`, `.p12` and so on) and `.ssh/` |
-| Missing documents | Before `git commit` | Only warns when a task commit (`T-012`, or `taskPattern` in `.docket.json`) has code but no document or log change (option `docMissingWarning`) |
+| Missing documents | After `git commit` | Looks at the commit that was made and only warns when a task commit (`T-012`, or `taskPattern` in `.docket.json`) has code but no document or log change (option `docMissingWarning`) |
 
 The skills also run these scripts. The arguments are Korean words.
 
@@ -376,7 +376,7 @@ claude plugin update docket@ludiclab
 | --- | --- | --- |
 | 현황 불러오기 | 세션 시작 | `docs/STATUS.md`를 컨텍스트에 넣는다 |
 | 비밀 정보 보호 | 파일 편집 전 | `.env`, 키·인증서 파일(`.pem`, `.key`, `.p12` 등), `.ssh/` 편집을 막는다 |
-| 문서 누락 알림 | `git commit` 전 | 작업 커밋(`T-012`, 또는 `.docket.json`의 `taskPattern`)에 코드만 있고 문서나 일지가 없으면 경고만 한다 (옵션 `docMissingWarning`) |
+| 문서 누락 알림 | `git commit` 뒤 | 만들어진 커밋을 보고, 작업 커밋(`T-012`, 또는 `.docket.json`의 `taskPattern`)에 코드만 있고 문서나 일지가 없으면 경고만 한다 (옵션 `docMissingWarning`) |
 
 카드 상태 바꾸기: `sh scripts/docket.sh card <작업 ID> <대기|진행|검증대기|완료|막힘> [이유] [--root 저장소]` — 카드 파일, 단계 파일 목록 줄과 묶음 줄, STATUS(진행 중, 막힌 것, 검증대기, 다음 작업)를 함께 고친다. `/docket:next`가 쓴다.
 

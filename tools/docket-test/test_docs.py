@@ -458,8 +458,7 @@ class CardFiles(Base):
         git_init(self.proj)
         write(self.proj, {"src/a.py": "x = 1\n", "docs/plan/phase-1/T-002.md": card("T-002", "할 일 추가", "완료")})
         git(self.proj, "add", "-A")
-        data = {"tool_name": "Bash", "tool_input": {"command": "git commit -m 'T-002: 할 일 추가'"}}
-        _, out, _ = self.hook("doc-missing", data, self.proj)
+        _, out, _ = self.commit_hook("git commit -m 'T-002: 할 일 추가'")
         self.assertIn("일지(docs/log/)가 없습니다", json.loads(out)["systemMessage"])
 
 

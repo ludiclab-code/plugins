@@ -1,6 +1,6 @@
 # Docket 플러그인 아키텍처
 
-- 리비전: 2.15   - 상태: 확정   - 최근 개정: 2026-12-27
+- 리비전: 2.16   - 상태: 확정   - 최근 개정: 2026-12-27
 - 근거: [overview.md](../docket/overview.md), [tech-stack.md](../tech-stack.md), 보관한 [제작 계획](../archive/docket/plan.md) 6~8절·11절, [ADR-0001](../decisions/0001-format-reading-module.md), `plugins/docket/`의 코드(0.9.6)
 - 표기: [가정] 아직 확인 안 됨(확인 방법 적음), [미정] 아직 안 정함
 
@@ -35,7 +35,7 @@ flowchart LR
 | 에이전트 | `agents/` | 새 컨텍스트에서 하는 읽기 전용 리뷰. `doc-reviewer`, `code-reviewer`, `structure-reviewer` |
 | 공통 규칙 | `reference/conventions.md` | 스킬과 에이전트가 따르는 규칙의 원본 |
 | 템플릿 | `templates/` | 프로젝트에 만들 문서의 틀, 분야별 리뷰 기준 시작 템플릿 6종 |
-| 훅 | `hooks/hooks.json` | 세션 시작 때 현황 전달, 비밀 정보 파일 편집 막기, 일지가 빠진 작업 커밋 경고 |
+| 훅 | `hooks/hooks.json` | 세션 시작 때 현황 전달, 비밀 정보 파일 편집 막기, 일지가 빠진 작업 커밋 경고(커밋한 뒤에 만들어진 커밋을 봄) |
 | 실행기 | `scripts/docket.sh` | Python 3.8 이상을 찾아 스크립트를 실행 |
 | 스크립트 | `scripts/docket_*.py` | 기계적으로 할 수 있는 점검과 수정 (아래 표) |
 | 보드 | `board/index.html` | 여러 프로젝트의 카드를 보이고 Claude Code에 일을 시키는 데스크톱 앱. 파일 하나 |
@@ -139,10 +139,10 @@ plugins/                     저장소 루트 = 마켓플레이스 ludiclab
 
 | 리비전 | 날짜 | 바뀐 내용 | 이유 |
 | --- | --- | --- | --- |
-| 2.11 | 2026-12-27 | 보드가 큰 대화 기록을 읽는 방법과 읽지 못할 때의 표시를 적음 | T-049 |
 | 2.12 | 2026-12-27 | `docket_format.py`가 링크의 경로도 푸는 것을 적음 | T-052 |
 | 2.13 | 2026-12-27 | 안전하게 쓰는 함수를 `docket_paths.py`에 모아 `job`과 `relocate`도 쓰는 것을 적음 | T-053 |
 | 2.14 | 2026-12-27 | 읽기를 공용 표로 함께 시험하는 규칙과 끝난 순서의 기준을 카드에서 옮김, 근거의 버전 | 단계 4 정리 |
 | 2.15 | 2026-12-27 | 검증대기 작업의 순서 기준을 적음 | T-056 |
+| 2.16 | 2026-12-27 | 일지 경고가 커밋한 뒤에 나오는 것을 적음 | T-058 |
 
 이전 이력: [spec-architecture.changelog.md](../archive/changelog/spec-architecture.changelog.md)

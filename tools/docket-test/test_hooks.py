@@ -22,6 +22,7 @@ class NotDocket(Base):
     def test_all_hooks_silent(self):
         for name, data in [("session-start", {}),
                            ("guard-secrets", {"tool_input": {"file_path": os.path.join(self.plain, ".env")}}),
+                           ("commit-start", {"tool_input": {"command": "git commit -m 'T-001 x'"}}),
                            ("doc-missing", {"tool_input": {"command": "git commit -m 'T-001 x'"}})]:
             code, out, err = self.hook(name, data, self.plain)
             self.assertEqual((code, out, err), (0, "", ""), name)
@@ -95,8 +96,11 @@ class BadMarker(Base):
                 for text in ("T-002 할 일 추가", *names):
                     self.assertIn(text, out)
         self.put(self.STOP[1][0])
-        code, _, err = self.hook("doc-missing", {"tool_input": {"command": "git commit -m 'T-002: x'"}}, self.proj)
+        git_init(self.proj)
+        write(self.proj, {"src/app.py": "x\n"})
+        code, out, err = self.commit_hook("git add -A && git commit -m 'T-002: x'")
         self.assertEqual((code, err), (0, ""))
+        self.assertIn("T-002", out)
 
     def test_commands_name_the_value(self):
         # 네 명령이 같은 검사(report_problems)를 쓰므로 값은 card로 모두 보고, 나머지는 값 하나로 본다
@@ -154,9 +158,6 @@ class DocMissing(Base):
         super().setUp()
         git_init(self.proj)
 
-    def commit_hook(self, cmd, **env):
-        return self.hook("doc-missing", {"tool_name": "Bash", "tool_input": {"command": cmd}}, self.proj, **env)
-
     def test_code_only_warns(self):
         write(self.proj, {"src/app.py": "x\n"})
         git(self.proj, "add", "-A")
@@ -198,7 +199,106 @@ class DocMissing(Base):
         write(self.proj, {"src/app.py": "x\n"})
         git(self.proj, "add", "-A")
         out = self.commit_hook("git commit -m 'T-002 추가'", CLAUDE_PLUGIN_OPTION_DOCMISSINGWARNING="false")
-        self.assertEqual(out, (0, "", ""))
+        self.assertEqual((out, self.ran), ((0, "", ""), 0))
+
+    def test_log_written_in_same_command(self):
+        """일지를 쓰는 것부터 커밋까지 한 명령이면, 경고는 커밋에 일지가 들었는지로 정한다."""
+        cmd = "mkdir -p src docs/log && echo x > src/app.py && printf '## T-002 추가\\n' > docs/log/2026-12.md && git add {} && git commit -m 'T-002: 추가'"
+        self.assertEqual(self.commit_hook(cmd.format("src docs")), (0, "", ""))
+        self.assertEqual(self.ran, 0)
+        _, out, _ = self.commit_hook(cmd.format("src").replace("echo x", "echo y"))
+        self.assertIn("문서와 일지(docs/log/)가 없습니다", json.loads(out)["systemMessage"])
+
+    def test_id_from_message(self):
+        """경고는 명령에 먼저 나온 작업 ID가 아니라 커밋 메시지의 것을 말한다."""
+        _, out, _ = self.commit_hook("echo T-001 > app.py && git add -A && git commit -m 'docket: T-003 추가'")
+        msg = json.loads(out)["systemMessage"]
+        self.assertIn("T-003 커밋", msg)
+        self.assertNotIn("T-001", msg)
+
+    def test_doc_commit_with_code(self):
+        for n, message in enumerate(("DOC: 정리", "docket: DOC: 정리 (T-002)", "DOC: 묶음 검증 단계 1 B1 (T-001)")):
+            with self.subTest(message):
+                self.assertEqual(self.commit_hook(f"echo T-001 {n} > app.py && git add -A && git commit -m '{message}'"), (0, "", ""))
+                self.assertEqual(self.ran, 0)
+        _, out, _ = self.commit_hook("echo z > app.py && git add -A && git commit -m 'T-002: DOC: 줄 읽기'")
+        self.assertIn("T-002 커밋", out)
+
+    def test_no_new_commit(self):
+        """커밋이 생기지 않았거나 받아 온 것뿐이면, 앞서 있던 커밋을 두고 경고하지 않는다."""
+        write(self.proj, {"app.py": "x\n"})
+        git(self.proj, "add", "-A")
+        git(self.proj, "commit", "-q", "-m", "T-001: 일지 없음")
+        self.assertEqual(self.commit_hook("git commit -m 'T-002: 커밋할 것이 없음'"), (0, "", ""))
+        self.assertNotEqual(self.ran, 0)
+        git(self.proj, "checkout", "-q", "-b", "other")
+        write(self.proj, {"other.py": "x\n"})
+        git(self.proj, "add", "-A")
+        git(self.proj, "commit", "-q", "-m", "T-004: 다른 가지")
+        git(self.proj, "checkout", "-q", "-")
+        self.assertEqual(self.commit_hook("git merge -q other && git commit -m 'T-002: 커밋할 것이 없음'"), (0, "", ""))
+        self.assertIn("T-004", subprocess.run(["git", "-C", self.proj, "log", "-1", "--format=%s"], capture_output=True, text=True, encoding="utf-8").stdout)
+
+    def test_push_fails(self):
+        """커밋 뒤의 명령이 실패해도 경고하고, 실패를 받는 훅의 이름으로 답한다. 여러 커밋은 하나씩 본다."""
+        _, out, _ = self.commit_hook("echo a > a.py && git add -A && git commit -m 'T-002: 가' && echo b > b.py && git add -A && git commit -m 'T-003: 나' && git push nowhere")
+        self.assertNotEqual(self.ran, 0)
+        msg = json.loads(out)
+        self.assertEqual(msg["hookSpecificOutput"]["hookEventName"], "PostToolUseFailure")
+        self.assertLess(msg["systemMessage"].index("T-002 커밋"), msg["systemMessage"].index("T-003 커밋"))
+
+    def test_amend_quiet(self):
+        write(self.proj, {"app.py": "x\n"})
+        self.assertEqual(self.commit_hook("git add -A && git commit --amend -m 'T-002: 고침'"), (0, "", ""))
+        self.assertEqual(self.ran, 0)
+
+    def test_first_commit(self):
+        shutil.rmtree(os.path.join(self.proj, ".git"), onerror=lambda f, p, e: (os.chmod(p, 0o700), f(p)))
+        git(self.proj, "init", "-q")
+        write(self.proj, {"app.py": "x\n"})
+        _, out, _ = self.commit_hook("git add app.py && git -c user.name=t -c user.email=t@example.com commit -m 'T-001: 처음'")
+        self.assertIn("T-001 커밋", out)
+
+    def test_marks_removed(self):
+        """적어 둔 커밋은 쓰고 지운다. 도중에 멈춘 명령이 남긴 것은 세 시간이 지나면 지운다."""
+        marks = os.path.join(self.tmp, "data", "commits")
+        os.makedirs(marks)
+        for name, age in (("old", 4 * 3600), ("new", 60)):
+            write(marks, {name: "0"})
+            os.utime(os.path.join(marks, name), (time.time() - age,) * 2)
+        write(self.proj, {"app.py": "x\n"})
+        _, out, _ = self.commit_hook("git add -A && git commit -m 'T-002: 추가'")
+        self.assertIn("T-002 커밋", out)
+        self.assertEqual(os.listdir(marks), ["new"])
+        os.utime(os.path.join(marks, "new"), (time.time() - 4 * 3600,) * 2)
+        data = {"tool_input": {"command": "ls"}, "tool_use_id": "toolu_2"}  # 커밋이 아닌 명령이 끝날 때도 지운다
+        self.assertEqual(self.hook("doc-missing", data, self.proj, CLAUDE_PLUGIN_DATA=os.path.dirname(marks)), (0, "", ""))
+        self.assertEqual(os.listdir(marks), [])
+
+    def test_no_plugin_data(self):
+        """표시를 둘 곳이 없으면 두 훅 모두 조용히 넘어간다."""
+        write(self.proj, {"app.py": "x\n"})
+        self.assertEqual(self.commit_hook("git add -A && git commit -m 'T-002: 추가'", CLAUDE_PLUGIN_DATA=""), (0, "", ""))
+        self.assertEqual(self.ran, 0)
+
+    def test_orphan_branch(self):
+        """커밋이 있는 저장소에서 첫 커밋이 없는 가지를 만들어도 옛 커밋을 두고 경고하지 않는다."""
+        write(self.proj, {"app.py": "x\n"})
+        git(self.proj, "add", "-A")
+        git(self.proj, "commit", "-q", "-m", "T-001: 일지 없음")
+        git(self.proj, "checkout", "-q", "--orphan", "fresh")
+        _, out, _ = self.commit_hook("git commit -m 'T-002: 새 가지'")
+        self.assertIn("T-002 커밋", out)
+        self.assertNotIn("T-001", out)
+
+    def test_head_moves_back(self):
+        """가지에 커밋하고 돌아와도 보고, 되돌려 버린 커밋은 보지 않는다."""
+        _, out, _ = self.commit_hook("git switch -q -c x && echo x > app.py && git add -A && git commit -m 'T-002: 가지' && git switch -q -")
+        self.assertEqual(self.ran, 0)
+        self.assertIn("T-002 커밋", out)
+        again = "echo z > b.py && git add -A && git commit -m 'T-003: 가' && git reset -q --soft HEAD~1 && mkdir -p docs/log && echo x > docs/log/a.md && git add -A && git commit -m 'T-003: 가'"
+        self.assertEqual(self.commit_hook(again), (0, "", ""))
+        self.assertEqual(self.ran, 0)
 
 
 class AdoptedDocMissing(AdoptedBase):
@@ -210,16 +310,14 @@ class AdoptedDocMissing(AdoptedBase):
         with open(os.path.join(self.proj, "docs", "tasks", "phase2.md"), "a", encoding="utf-8") as f:
             f.write("바뀜\n")
         git(self.proj, "add", "-A")
-        data = {"tool_name": "Bash", "tool_input": {"command": "git commit -m 'P2-07a: 열린 일'"}}
-        _, out, _ = self.hook("doc-missing", data, self.proj)
+        _, out, _ = self.commit_hook("git commit -m 'P2-07a: 열린 일'")
         msg = json.loads(out)["systemMessage"]
         self.assertIn("P2-07a", msg)
         self.assertIn("일지(docs/log/)가 없습니다", msg)  # docs/tasks/는 문서로 봄
-        write(self.proj, {"docs/log/2026-12.md": "일지\n"})
-        git(self.proj, "add", "-A")
-        self.assertEqual(self.hook("doc-missing", data, self.proj), (0, "", ""))
-        data["tool_input"]["command"] = "git commit -m 'DOC: P2 정리'"
-        self.assertEqual(self.hook("doc-missing", data, self.proj), (0, "", ""))
+        for name, message in (("docs/log/2026-12.md", "P2-07a: 열린 일"), ("docs/a.md", "DOC: P2-07a 정리")):
+            write(self.proj, {"main.c": f"int {name[-4]};\n", name: "글\n"})
+            self.assertEqual(self.commit_hook(f"git add -A && git commit -m '{message}'"), (0, "", ""))
+            self.assertEqual(self.ran, 0)
 
 
 class Launcher(Base):

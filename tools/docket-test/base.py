@@ -53,6 +53,15 @@ class Base(unittest.TestCase):
     def hook(self, name, data, root, **env):
         return run(["hook", name], data, {"CLAUDE_PROJECT_DIR": root, **env})
 
+    def commit_hook(self, cmd, **env):
+        """Claude Code처럼 훅, 명령, 훅의 차례로 돌리고 뒤의 훅의 결과를 돌려준다. 앞의 훅은 늘 조용해야 한다."""
+        env = {"CLAUDE_PLUGIN_DATA": os.path.join(self.tmp, "data"), **env}
+        data = {"tool_name": "Bash", "tool_input": {"command": cmd}, "tool_use_id": "toolu_1"}
+        self.assertEqual(self.hook("commit-start", data, self.proj, **env), (0, "", ""))
+        self.ran = subprocess.run([SH, "-c", cmd], cwd=self.proj, capture_output=True).returncode
+        data["hook_event_name"] = "PostToolUseFailure" if self.ran else "PostToolUse"
+        return self.hook("doc-missing", data, self.proj, **env)
+
     def read(self, rel):
         with open(os.path.join(self.proj, rel), encoding="utf-8") as f:
             return f.read()

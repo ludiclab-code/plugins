@@ -1,6 +1,6 @@
 #!/bin/sh
 # Docket 실행기: Python 3을 찾아 이 폴더의 스크립트를 돌린다 (표준 라이브러리만 씀).
-#   sh docket.sh hook <session-start|guard-secrets|doc-missing>   훅 (docs/.docket.json이 없는 폴더에서는 아무것도 안 함)
+#   sh docket.sh hook <session-start|guard-secrets|commit-start|doc-missing>   훅 (docs/.docket.json이 없는 폴더에서는 아무것도 안 함)
 #   sh docket.sh precheck [저장소 폴더]                            문서 사전 점검
 #   sh docket.sh card <작업 ID> <상태> [막힘 이유] [--root 폴더]    카드·목록·묶음 줄·STATUS 상태를 함께 바꿈 (대기|진행|검증대기|완료|막힘)
 #   sh docket.sh job <문서개정|구조점검|묶음검증|단계정리> <시작 [대상]|끝> [--root 폴더]  특수 작업이 진행 중임을 STATUS에 적고 지움
@@ -18,6 +18,11 @@ if [ "$mode" = hook ]; then
   root=${CLAUDE_PROJECT_DIR:-$PWD}
   # .ld.json은 옛 이름(ld)의 표시 파일
   [ -f "$root/docs/.docket.json" ] || [ -f "$root/docs/.ld.json" ] || exit 0
+  # doc-missing은 명령이 끝날 때마다 불린다. commit-start가 적어 둔 커밋이 없으면 Python을 띄우지 않고 끝낸다.
+  if [ "$1" = doc-missing ]; then
+    for f in "${CLAUDE_PLUGIN_DATA:-/nonexistent}"/commits/*; do break; done
+    [ -e "$f" ] || exit 0
+  fi
 fi
 
 works() {
