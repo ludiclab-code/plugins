@@ -9,7 +9,9 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
+import board_view
 from base import BATCH_LINES, FIELDS, HERE, LIST_LINES, MARKERS, MOCKUPS, STATE_WORDS, WITH_RECORD, docket_format, git_init, next_cases
 from docket_paths import Layout
 from docket_shot import find_browser
@@ -923,6 +925,32 @@ class BoardView(unittest.TestCase):
         self.assertEqual((code, out), (2, ""))
         self.assertIn('확인하지 못함: 버튼 "카드 고치기"을(를) 눌렀지만 명령이 나가지 않았습니다.', err)
         self.assertFalse(os.path.exists(os.path.join(self.tmp, "none.png")))
+
+    @unittest.skipUnless(find_browser(), "Edge·Chrome·Chromium 없음")
+    def test_answer_keys(self):
+        """Claude Code가 물을 때 나오는 버튼이 터미널에 보내는 글자. HTML을 거치며 바뀌지 않아야 한다."""
+        fake = r"""
+        const ASKS = [["Pick a color", "  red", "  blue", "Esc to cancel"], ["Pick a size", " 1. small", " 2. large", "Esc to cancel"]];
+        pty.spawn = () => ({write: async k => { VIEW.sent.push(k); }, resize: async () => {}, kill: async () => {}, onData() {}, onExit() {}, onError() {}});
+        window.Terminal = class extends window.Terminal { buffer = {active: {baseY: 0, getLine: i => row(ASKS[VIEW.ask || 0][i] ?? "")}}; };
+        """
+        drive = r"""
+        (async () => {
+          const wait = () => new Promise(r => setTimeout(r, 100)), keys = () => [...document.querySelectorAll("#ask [data-key]")], out = {screens: {}, errors: VIEW.errors, sent: VIEW.sent, bad: ""};
+          const until = async f => { for (let i = 0; i < 100 && !f(); i++) { VIEW.ticks.forEach(t => t()); await wait(); } if (!f()) throw new Error("나오지 않음: " + f); };
+          try {
+            await until(() => document.querySelector("[data-run]")); document.querySelector("[data-run]").click();
+            for (const [n, first] of [[0, "↑"], [1, "1. small"]]) { VIEW.ask = n; await until(() => keys()[0]?.textContent === first);
+              for (const name of keys().map(b => b.textContent)) { const was = VIEW.sent.length; keys().find(b => b.textContent === name).click(); await wait(); (out.screens[n] ||= {})[name] = VIEW.sent.slice(was); } }
+          } catch (e) { VIEW.errors.push(String(e.stack || e)); }
+          parent.postMessage(JSON.stringify(out), "*");
+        })();
+        """
+        with mock.patch.multiple(board_view, FAKE=board_view.FAKE + fake, DRIVE=drive):
+            seen = board_view.show(find_browser(), self.BOARD, board_view.read_repo(self.repo), {"kind": "shot"})
+        self.assertEqual(seen["errors"], [])
+        self.assertEqual(seen["screens"], {"0": {"↑": ["\x1b[A"], "↓": ["\x1b[B"], "선택(Enter)": ["\r"], "취소(Esc)": ["\x1b"]},
+                                           "1": {"1. small": ["1"], "2. large": ["2"], "취소(Esc)": ["\x1b"]}})
 
     def test_no_browser(self):
         """브라우저가 없으면 같음이나 다름이 아니라 확인하지 못함(2)이다."""
