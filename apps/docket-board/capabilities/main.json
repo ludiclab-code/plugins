@@ -1,0 +1,11 @@
+{
+  "identifier": "main",
+  "description": "보드 창이 부를 수 있는 명령. Tauri 기본 권한은 하나도 주지 않는다",
+  "windows": ["main"],
+  "permissions": [
+    "allow-fs-exists", "allow-fs-read", "allow-fs-readdir", "allow-fs-realpath", "allow-fs-stat", "allow-fs-mkdir",
+    "allow-scan", "allow-log-tail", "allow-git",
+    "allow-pty-spawn", "allow-pty-write", "allow-pty-resize", "allow-pty-kill", "allow-open-path", "allow-notify",
+    "allow-set-icon"
+  ]
+}

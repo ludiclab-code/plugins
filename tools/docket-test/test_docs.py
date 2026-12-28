@@ -629,6 +629,11 @@ class CheckLinks(Base):
         code, out, _ = self.check("[문서](../../docs/a.md) [없음](../../docs/gone.md)\n")
         self.assertEqual((code, out), (1, f"깨짐: {os.path.join('plugins', 'a', 'README.md')} → ../../docs/gone.md\n링크 3개 검사, 깨진 링크 1개\n"))
 
+    def test_app_readme(self):
+        write(self.proj, {"apps/b/README.md": "[없음](../../docs/gone.md)\n"})
+        code, out, _ = self.check("없음\n")
+        self.assertEqual((code, out), (1, f"깨짐: {os.path.join('apps', 'b', 'README.md')} → ../../docs/gone.md\n링크 2개 검사, 깨진 링크 1개\n"))
+
     def test_percent(self):
         """보드처럼 `%`로 적은 글자를 풀어 찾는다. precheck도 같다 (conventions §16)."""
         write(self.proj, {"docs/a%20b.md": "# 가\n", "docs/c d.md": "# 나\n"})

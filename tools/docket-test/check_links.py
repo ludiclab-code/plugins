@@ -1,4 +1,4 @@
-"""문서 링크 검사: 저장소의 docs/와 CLAUDE.md, README.md, plugins/*/README.md 안 상대 Markdown 링크가 실제 파일을 가리키는지 본다.
+"""문서 링크 검사: 저장소의 docs/와 CLAUDE.md, README.md, plugins/*/README.md, apps/*/README.md 안 상대 Markdown 링크가 실제 파일을 가리키는지 본다.
 
 사용법: python tools/docket-test/check_links.py <저장소 폴더>
 종료 코드 0이면 깨진 링크 없음.
@@ -13,7 +13,8 @@ def files(root):
         p = os.path.join(root, name)
         if os.path.isfile(p):
             yield p
-    yield from sorted(glob.glob(os.path.join(glob.escape(root), "plugins", "*", "README.md")))
+    for top in ("plugins", "apps"):
+        yield from sorted(glob.glob(os.path.join(glob.escape(root), top, "*", "README.md")))
     for dp, dns, fns in os.walk(os.path.join(root, "docs")):
         for f in fns:
             if f.endswith(".md"):

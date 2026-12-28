@@ -1,0 +1,13 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Docket 보드",
+  "mainBinaryName": "docket-board",
+  "version": "0.1.0",
+  "identifier": "local.docket-board",
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [],
+    "security": { "capabilities": ["main"] }
+  },
+  "bundle": { "active": false, "icon": ["icons/icon.ico", "icons/icon.png"] }
+}

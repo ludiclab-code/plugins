@@ -1,6 +1,6 @@
 # Docket 플러그인 아키텍처
 
-- 리비전: 2.18   - 상태: 확정   - 최근 개정: 2026-12-27
+- 리비전: 2.19   - 상태: 확정   - 최근 개정: 2026-12-28
 - 근거: [overview.md](../docket/overview.md), [tech-stack.md](../tech-stack.md), 보관한 [제작 계획](../archive/docket/plan.md) 6~8절·11절, [ADR-0001](../decisions/0001-format-reading-module.md), `plugins/docket/`의 코드(0.9.7)
 - 표기: [가정] 아직 확인 안 됨(확인 방법 적음), [미정] 아직 안 정함
 
@@ -39,6 +39,8 @@ flowchart LR
 | 실행기 | `scripts/docket.sh` | Python 3.8 이상을 찾아 스크립트를 실행 |
 | 스크립트 | `scripts/docket_*.py` | 기계적으로 할 수 있는 점검과 수정 (아래 표) |
 | 보드 | `board/index.html` | 여러 프로젝트의 카드를 보이고 Claude Code에 일을 시키는 데스크톱 앱. 파일 하나 |
+
+플러그인 밖에는 로컬 보드 앱이 있다. `apps/docket-board/`의 Windows 앱(Rust, Tauri 2)이며, 아티팩트의 `full-access` 권한을 쓸 수 없는 환경에서 설치된 플러그인의 보드를 그대로 연다. 플러그인과 따로 받고 버전도 따로다 ([ADR-0002](../decisions/0002-local-board-app.md)).
 
 ### 스킬
 
@@ -103,6 +105,7 @@ flowchart LR
 plugins/                     저장소 루트 = 마켓플레이스 ludiclab
 ├── .claude-plugin/          marketplace.json (플러그인 목록)
 ├── plugins/docket/          배포되는 플러그인 (위의 구성요소)
+├── apps/docket-board/       로컬 보드 앱 (플러그인에 들지 않음, 따로 받음)
 ├── docs/                    개발 문서 (배포되지 않음, 지도는 docs/README.md)
 └── tools/docket-test/       시험 도구 (배포되지 않음)
 ```
@@ -126,6 +129,7 @@ plugins/                     저장소 루트 = 마켓플레이스 ludiclab
 | 종류 | 도구 | 확인하는 것 | 언제 |
 | --- | --- | --- | --- |
 | 자동 시험 | `test_hooks.py` 하나로 모두 돈다. 대상별 파일은 `test_hooks.py`(훅·실행기), `test_docs.py`(점검·옮기기·시안), `test_cards.py`(카드·특수 작업), `test_board.py`(보드), 공용 준비는 `base.py`. `-j N`을 주면 시험마다 프로세스를 하나씩 써서 동시에 돌리므로, 시험은 서로의 파일이나 순서에 기대지 않는다 | 훅, 실행기, 스크립트, 보드의 일부 함수, 보드 화면 도구(실제 보드를 브라우저에 그림. 브라우저가 없으면 건너뜀), 버전이 서로 같은지 | 작업마다 커밋 전 |
+| 앱 시험 | `cargo test` (`apps/docket-board/`) | 앱이 허용하고 거절하는 것, 보드 고르기와 승인, 터미널 | 앱을 바꿨을 때 |
 | 링크 검사 | `check_links.py` | 문서의 상대 링크 | 작업마다 커밋 전 |
 | 스킬 시험 | `run_turns.py`와 `scripts/`의 대본, `make_adopt_fixture.py` | 연습 저장소에서 스킬이 끝까지 도는지 | 그 스킬을 크게 바꿨을 때 |
 | 통합 시험 | `run_e2e.sh` | `kickoff`부터 단계 1 정리까지 | 흐름을 크게 바꿨을 때 |
@@ -140,10 +144,10 @@ plugins/                     저장소 루트 = 마켓플레이스 ludiclab
 
 | 리비전 | 날짜 | 바뀐 내용 | 이유 |
 | --- | --- | --- | --- |
-| 2.14 | 2026-12-27 | 읽기를 공용 표로 함께 시험하는 규칙과 끝난 순서의 기준을 카드에서 옮김, 근거의 버전 | 단계 4 정리 |
 | 2.15 | 2026-12-27 | 검증대기 작업의 순서 기준을 적음 | T-056 |
 | 2.16 | 2026-12-27 | 일지 경고가 커밋한 뒤에 나오는 것을 적음 | T-058 |
 | 2.17 | 2026-12-27 | 테스트 전략에 보드 화면 도구를 더하고 손으로 볼 것을 나눔 | T-059 |
 | 2.18 | 2026-12-27 | 일지 경고의 구조와 나오지 않는 경우, 화면 도구가 보지 못하는 것을 적음, 근거의 버전 | 단계 5 정리, 구조 점검 2026-12-27 5차 |
+| 2.19 | 2026-12-28 | 로컬 보드 앱의 위치와 시험을 적음 | T-067, ADR-0002 |
 
 이전 이력: [spec-architecture.changelog.md](../archive/changelog/spec-architecture.changelog.md)
