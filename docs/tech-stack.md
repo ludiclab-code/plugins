@@ -1,6 +1,6 @@
 # Docket 플러그인 기술 스택
 
-- 리비전: 1.11   - 상태: 확정   - 최근 개정: 2026-12-28
+- 리비전: 1.12   - 상태: 확정   - 최근 개정: 2026-12-28
 - 근거: [제작 계획](archive/docket/plan.md) 6.3절·8.4절, [README.md](../README.md) 개발 중 시험, `plugins/docket/`의 코드
 - 표기: [가정] 아직 확인 안 됨(확인 방법 적음), [미정] 아직 안 정함
 
@@ -14,6 +14,7 @@
 | 보드 | HTML 파일 하나 (`board/index.html`) | 해당 없음 | 설치 의존성이 없다 | [제작 계획](archive/docket/plan.md) 이력 1.7 |
 | 보드의 터미널 | xterm.js와 addon-fit (jsDelivr, 무결성 값으로 확인) | 5.5.0, 0.10.0 | 기록 없음 | 기록 없음 |
 | 로컬 보드 앱 | Rust, Tauri 2, WebView2 (Windows만) | `apps/docket-board/Cargo.lock` | 아티팩트 권한 없이 같은 보드를 열고, 허용 범위를 화면 밖에서 검사한다 | [ADR-0002](decisions/0002-local-board-app.md) |
+| 로컬 보드 앱의 릴리스 | GitHub Actions(`.github/workflows/docket-board.yml`), 라이선스 고지는 `cargo-about` | 워크플로에 적힌 버전 | 소스와 결과를 잇고, 고지를 `Cargo.lock`에서 만들어 빠지지 않게 한다 | [ADR-0002](decisions/0002-local-board-app.md) |
 | 시험 | Python `unittest` | 해당 없음 | 표준 라이브러리만 쓴다 | 기록 없음 |
 
 새 라이브러리나 외부 서비스는 대안 비교를 ADR에 남긴 뒤 이 표에 넣는다.
@@ -37,6 +38,7 @@
 | 링크 검사 | `python tools/docket-test/check_links.py .` (`docs/`, `CLAUDE.md`, 맨 위 README와 플러그인, 앱의 README) |
 | 앱 시험 | `cargo test --manifest-path apps/docket-board/Cargo.toml` (처음에는 6분쯤, 그 뒤에는 바뀐 만큼만) |
 | 앱 빌드 | `cargo build --release --manifest-path apps/docket-board/Cargo.toml` (처음에는 7분쯤. 결과는 `apps/docket-board/target/release/docket-board.exe`) |
+| 앱의 라이선스 고지 | `apps/docket-board/`에서 `cargo about generate --locked --fail about.hbs -o <출력.txt>` (`cargo install cargo-about --version 0.9.3 --features cli --locked`로 받음. `about.toml`에 없는 라이선스가 있으면 실패) |
 | 저장소의 보드를 앱에서 열기 | 디버그 빌드(`cargo build`)에서 환경 변수 `DOCKET_BOARD`에 `plugins/docket/board/index.html`의 전체 경로를 넣고 실행 ([앱의 README](../apps/docket-board/README.md)의 "실제 앱에서 확인하기") |
 | 보드 화면 찍기 | `python tools/docket-test/board_view.py shot <저장소> <출력.png> [--tab 목록] [--card T-001] [--press <버튼 글자>]` (Edge, Chrome, Chromium 중 하나가 필요. 버튼이 보내려던 명령은 적기만 하고 실행하지 않는다) |
 | 보드를 고치기 전후 비교 | `python tools/docket-test/board_view.py compare <저장소> <이전 index.html> <이후 index.html> [--out <폴더>]` (같으면 종료 코드 0, 다르거나 화면에 오류가 나면 1, 확인하지 못하면 2) |
@@ -48,6 +50,7 @@
 ## 외부 서비스와 비용·한도
 
 - 배포: GitHub 저장소 `ludiclab-code/plugins` (마켓플레이스 `ludiclab`). `plugin.json`의 `version`을 올려야 설치된 쪽에 변경이 전달된다. `board/index.html`의 `VERSION`과 플러그인 README의 상태 줄 두 곳(한국어, 영어)도 같은 값으로 맞춘다 (`BoardVersion` 시험이 확인)
+- 로컬 보드 앱의 배포: 같은 저장소의 GitHub 릴리스. `docket-board-v*` 태그를 올리면 초안이 만들어지고 사용자가 공개한다. 버전은 플러그인과 따로이고 `Cargo.toml`과 `tauri.conf.json`을 같은 값으로 맞춘다 ([앱의 README](../apps/docket-board/README.md)의 "릴리스")
 - 보드가 내려받는 것: jsDelivr의 xterm.js와 addon-fit, Google Fonts의 Noto Sans KR
 
 ## 라이선스
@@ -62,10 +65,10 @@
 
 | 리비전 | 날짜 | 바뀐 내용 | 이유 |
 | --- | --- | --- | --- |
-| 1.7 | 2026-12-27 | 전체 테스트의 시간을 일지의 기록에 맞춤 | 단계 4 정리 |
 | 1.8 | 2026-12-27 | 보드 화면을 찍고 비교하는 명령을 적음 | T-059 |
 | 1.9 | 2026-12-27 | 전체 테스트의 시간을 일지의 기록에 맞춤 | 단계 5 정리 |
 | 1.10 | 2026-12-28 | 로컬 보드 앱의 기술, 빌드 도구, 명령을 적음 | T-067, ADR-0002 |
 | 1.11 | 2026-12-28 | 저장소의 보드를 앱에서 여는 방법을 적음 | T-070 |
+| 1.12 | 2026-12-28 | 앱의 릴리스와 라이선스 고지를 적음 | T-071 |
 
 이전 이력: [tech-stack.changelog.md](archive/changelog/tech-stack.changelog.md)

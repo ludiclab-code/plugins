@@ -5,9 +5,21 @@
 
 Opens the board page that ships with the Docket plugin as a standalone Windows app instead of a Claude artifact app. The board's HTML is shown unchanged; this app only provides what the board needs from the computer: reading files, git, a terminal and notifications.
 
+## Download
+
+Download `docket-board.exe` from the newest `docket-board-v…` release on the [releases page](https://github.com/ludiclab-code/plugins/releases). To update, download it again and replace the old file. Your approvals and project list stay.
+
+To check that the file is the one that was released, compare this with the SHA-256 in the release notes (upper or lower case does not matter):
+
+```powershell
+Get-FileHash docket-board.exe
+```
+
+The exe is not signed, so Windows may warn you the first time. If the SHA-256 matches, choose `More info` and then `Run anyway`.
+
 ## Run
 
-Run `target\release\docket-board.exe` after you [build](#build) it. There is no installer, and you can move that one file anywhere.
+Run `docket-board.exe`. There is no installer, and you can move that one file anywhere. If you [build](#build) it yourself, it is `target\release\docket-board.exe`.
 
 You need:
 
@@ -52,6 +64,14 @@ WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9378 target/debug-
 - Read and answer the Windows confirmation: `powershell -ExecutionPolicy Bypass -File tools/dialog.ps1 <pid> read|yes|no`
 - When you start it from inside Claude Code, remove the `CLAUDE*` and `ANTHROPIC*` environment variables.
 - Tests that let Claude Code change something belong in a throwaway sample project.
+
+## Release
+
+1. Set the same new version in `Cargo.toml` and `tauri.conf.json`, run `cargo test` (it updates `Cargo.lock`) and commit.
+2. Push the tag `docket-board-v<version>`. [The workflow](../../.github/workflows/docket-board.yml) tests and builds the app and makes a **draft** release with the exe, its SHA-256 and the license notices. It stops if the tag and the versions differ.
+3. Download the exe from the draft, start it, and publish the release on GitHub.
+
+If the workflow stops while making the license notices, a library came in with a license that is not in [about.toml](about.toml). Read its terms before you add it. If it says that a copyright line is empty, tell `about.toml` which file of that library to read.
 
 ## What it allows
 
@@ -111,7 +131,7 @@ The board file belongs to the Docket plugin and is licensed under CC BY-ND 4.0. 
 
 ## License
 
-The app's source is licensed under [CC BY-ND 4.0](../../LICENSE), like this repository. The libraries built into it keep their own licenses.
+The app's source is licensed under [CC BY-ND 4.0](../../LICENSE), like this repository. The libraries built into it keep their own licenses, listed in `third-party-licenses.txt` and `rust-library-licenses.html` of each release.
 
 </details>
 
@@ -120,9 +140,21 @@ The app's source is licensed under [CC BY-ND 4.0](../../LICENSE), like this repo
 
 Docket 플러그인에 들어 있는 보드 화면을 Claude 아티팩트 앱 대신 독립된 Windows 앱으로 엽니다. 보드 HTML은 고치지 않고 그대로 띄우며, 보드가 쓰는 파일 읽기, git, 터미널, 알림 기능만 이 앱이 대신 제공합니다.
 
+## 받기
+
+[릴리스](https://github.com/ludiclab-code/plugins/releases)에서 가장 새로운 `docket-board-v…`의 `docket-board.exe`를 받습니다. 업데이트할 때는 다시 받아 전의 파일과 바꿉니다. 승인한 것과 프로젝트 목록은 그대로 남습니다.
+
+릴리스에 올린 그 파일인지 확인하려면 아래 결과를 릴리스 설명의 SHA-256과 비교합니다. 대소문자는 달라도 됩니다.
+
+```powershell
+Get-FileHash docket-board.exe
+```
+
+exe에 서명이 없어 처음 켤 때 Windows가 경고할 수 있습니다. SHA-256이 같으면 `추가 정보`를 누르고 `실행`을 누릅니다.
+
 ## 실행
 
-[빌드](#빌드)한 `target\release\docket-board.exe`를 실행합니다. 설치 과정이 없고, 이 파일 하나만 옮겨도 됩니다.
+`docket-board.exe`를 실행합니다. 설치 과정이 없고, 이 파일 하나만 옮겨도 됩니다. 직접 [빌드](#빌드)했으면 `target\release\docket-board.exe`입니다.
 
 필요한 것:
 
@@ -167,6 +199,14 @@ WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9378 target/debug-
 - Windows 확인 창을 읽고 누르기: `powershell -ExecutionPolicy Bypass -File tools/dialog.ps1 <pid> read|yes|no`
 - Claude Code 안에서 켤 때는 `CLAUDE*`, `ANTHROPIC*` 환경 변수를 빼고 실행합니다.
 - Claude Code가 무언가를 고치게 하는 시험은 버려도 되는 샘플 프로젝트에서 합니다.
+
+## 릴리스
+
+1. `Cargo.toml`과 `tauri.conf.json`의 버전을 똑같이 올리고 `cargo test`를 돌린 뒤(`Cargo.lock`도 바뀜) 커밋합니다.
+2. `docket-board-v<버전>` 태그를 올립니다. [워크플로](../../.github/workflows/docket-board.yml)가 시험하고 빌드해 exe, SHA-256, 라이선스 고지가 든 릴리스 **초안**을 만듭니다. 태그와 버전이 다르면 멈춥니다.
+3. 초안에서 exe를 받아 켜 보고 GitHub에서 공개합니다.
+
+라이선스 고지를 만들다 멈추면 [about.toml](about.toml)에 없는 라이선스의 라이브러리가 들어온 것입니다. 조건을 읽고 나서 더합니다. 저작권 표시가 비어 있다고 멈추면 그 라이브러리의 어느 파일을 읽을지 `about.toml`에 적습니다.
 
 ## 허용 범위
 
@@ -226,6 +266,6 @@ exe만 다른 PC로 옮기면 승인한 보드와 프로젝트 목록, Claude Co
 
 ## 라이선스
 
-앱의 소스는 이 저장소와 같은 [CC BY-ND 4.0](../../LICENSE)입니다. 함께 빌드되는 라이브러리는 각자의 라이선스를 따릅니다.
+앱의 소스는 이 저장소와 같은 [CC BY-ND 4.0](../../LICENSE)입니다. 함께 빌드되는 라이브러리는 각자의 라이선스를 따르며, 릴리스마다 `third-party-licenses.txt`와 `rust-library-licenses.html`에 적혀 있습니다.
 
 </details>

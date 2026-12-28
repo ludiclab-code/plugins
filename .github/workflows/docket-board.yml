@@ -1,0 +1,77 @@
+# 로컬 보드 앱(apps/docket-board)의 릴리스 초안을 만든다. docket-board-v0.1.0 같은 태그를 올리면 돈다.
+# 공개는 사람이 GitHub에서 한다. 순서는 apps/docket-board/README.md의 "릴리스"에 있다.
+name: docket-board
+
+on:
+  push:
+    tags: ["docket-board-v*"]
+
+permissions:
+  contents: write # 릴리스 초안 만들기
+
+defaults:
+  run:
+    shell: bash
+    working-directory: apps/docket-board
+
+env:
+  RUSTUP_TOOLCHAIN: 1.101.0
+  CARGO_ABOUT: 0.9.3
+
+jobs:
+  release:
+    runs-on: windows-2025
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: 태그와 버전 맞춰 보기
+        run: |
+          want="${GITHUB_REF_NAME#docket-board-v}"
+          cargo_toml=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml)
+          tauri_conf=$(sed -n 's/^  "version": "\(.*\)",$/\1/p' tauri.conf.json)
+          echo "태그 $want, Cargo.toml $cargo_toml, tauri.conf.json $tauri_conf"
+          [ -n "$want" ] && [ "$want" = "$cargo_toml" ] && [ "$want" = "$tauri_conf" ]
+
+      - name: 도구 받기
+        run: |
+          rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
+          cargo install cargo-about --version "$CARGO_ABOUT" --features cli --locked
+
+      - name: 시험
+        run: cargo test --locked
+
+      - name: 빌드
+        run: cargo build --release --locked
+
+      - name: 릴리스 파일 모으기
+        run: |
+          mkdir -p target/dist
+          cp target/release/docket-board.exe target/dist/
+          cargo about generate --locked --fail about.hbs -o target/dist/third-party-licenses.txt 2>&1 | tee target/about.log
+          if grep "failed to validate" target/about.log || grep -nE '<(year|copyright holders|owner)>' target/dist/third-party-licenses.txt; then
+            echo "저작권 표시를 찾지 못한 라이브러리가 있습니다. about.toml에 읽을 파일과 checksum을 정해 주세요."
+            exit 1
+          fi
+          cp "$(rustc --print sysroot)/share/doc/rust/COPYRIGHT-library.html" target/dist/rust-library-licenses.html
+          cd target/dist
+          sha256sum docket-board.exe > docket-board.exe.sha256
+          sha256sum -c docket-board.exe.sha256
+          ls -l
+
+      # 토큰은 이 단계에만 준다
+      - name: 릴리스 초안 만들기
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          {
+            echo "Docket 보드를 여는 Windows 앱입니다. 받는 법과 처음 켜는 순서는 [README](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/apps/docket-board/README.md)에 있습니다."
+            echo
+            echo "The Windows app for the Docket board. See the [README](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/apps/docket-board/README.md) for how to download and start it."
+            echo
+            echo "SHA-256: \`$(cut -d ' ' -f 1 target/dist/docket-board.exe.sha256)\`"
+          } > target/notes.md
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft --verify-tag \
+            --title "Docket Board (Windows) ${GITHUB_REF_NAME#docket-board-v}" --notes-file target/notes.md target/dist/*

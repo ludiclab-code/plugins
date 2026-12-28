@@ -1,6 +1,6 @@
 # Docket 플러그인 아키텍처
 
-- 리비전: 2.21   - 상태: 확정   - 최근 개정: 2026-12-28
+- 리비전: 2.22   - 상태: 확정   - 최근 개정: 2026-12-28
 - 근거: [overview.md](../docket/overview.md), [tech-stack.md](../tech-stack.md), 보관한 [제작 계획](../archive/docket/plan.md) 6~8절·11절, [ADR-0001](../decisions/0001-format-reading-module.md), `plugins/docket/`의 코드(0.9.7)
 - 표기: [가정] 아직 확인 안 됨(확인 방법 적음), [미정] 아직 안 정함
 
@@ -106,6 +106,7 @@ flowchart LR
 plugins/                     저장소 루트 = 마켓플레이스 ludiclab
 ├── .claude-plugin/          marketplace.json (플러그인 목록)
 ├── plugins/docket/          배포되는 플러그인 (위의 구성요소)
+├── .github/workflows/       로컬 보드 앱의 릴리스 초안을 만드는 GitHub Actions
 ├── apps/docket-board/       로컬 보드 앱 (플러그인에 들지 않음, 따로 받음)
 ├── docs/                    개발 문서 (배포되지 않음, 지도는 docs/README.md)
 └── tools/docket-test/       시험 도구 (배포되지 않음)
@@ -146,10 +147,10 @@ plugins/                     저장소 루트 = 마켓플레이스 ludiclab
 
 | 리비전 | 날짜 | 바뀐 내용 | 이유 |
 | --- | --- | --- | --- |
-| 2.17 | 2026-12-27 | 테스트 전략에 보드 화면 도구를 더하고 손으로 볼 것을 나눔 | T-059 |
 | 2.18 | 2026-12-27 | 일지 경고의 구조와 나오지 않는 경우, 화면 도구가 보지 못하는 것을 적음, 근거의 버전 | 단계 5 정리, 구조 점검 2026-12-27 5차 |
 | 2.19 | 2026-12-28 | 로컬 보드 앱의 위치와 시험을 적음 | T-067, ADR-0002 |
 | 2.20 | 2026-12-28 | 보드가 환경을 연결 층으로만 쓰는 규칙을 적음 | T-069, ADR-0002 |
 | 2.21 | 2026-12-28 | 연결 층의 두 구현, 로컬 보드 앱의 허용 원칙, 두 쪽을 맞춰 보는 시험을 적음 | T-070, ADR-0002 |
+| 2.22 | 2026-12-28 | 디렉터리 구조에 릴리스 워크플로를 더함 | T-071 |
 
 이전 이력: [spec-architecture.changelog.md](../archive/changelog/spec-architecture.changelog.md)

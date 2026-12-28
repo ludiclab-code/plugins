@@ -1,0 +1,51 @@
+# 라이선스 고지를 만드는 cargo-about의 설정. 릴리스 워크플로(.github/workflows/docket-board.yml)가 쓴다.
+# 여기에 없는 라이선스만 가진 라이브러리가 들어오면 고지를 만들다 실패한다. 조건을 읽고 지킬 수 있을 때만 더한다.
+# 여럿 중 고를 수 있는 라이브러리는 앞에 적은 것으로 받는다.
+accepted = [
+    "MIT",
+    "Apache-2.0",
+    "BSD-3-Clause",
+    "Zlib",
+    "Unicode-3.0",
+    "Unicode-DFS-2016",
+    "MPL-2.0", # 고지에 소스를 받는 곳을 적는다 (about.hbs)
+]
+targets = ["x86_64-pc-windows-msvc"]
+ignore-build-dependencies = true
+ignore-dev-dependencies = true
+
+# 이 앱(publish = false)은 고지에 넣지 않는다
+private = { ignore = true }
+
+# 도구가 저작권 표시를 찾지 못하는 라이브러리는 읽을 파일을 정해 준다. 새 버전에서 파일이 바뀌면 checksum(SHA-256)이 달라져
+# 워크플로가 멈춘다. 새 파일을 읽어 보고 checksum을 고친다.
+# windows-rs: 이름이 소문자인 license-mit
+windows = { clarify = { license = "MIT", files = [{ path = "license-mit", checksum = "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383" }] } }
+windows-collections = { clarify = { license = "MIT", files = [{ path = "license-mit", checksum = "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383" }] } }
+windows-core = { clarify = { license = "MIT", files = [{ path = "license-mit", checksum = "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383" }] } }
+windows-future = { clarify = { license = "MIT", files = [{ path = "license-mit", checksum = "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383" }] } }
+windows-implement = { clarify = { license = "MIT", files = [{ path = "license-mit", checksum = "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383" }] } }
+windows-interface = { clarify = { license = "MIT", files = [{ path = "license-mit", checksum = "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383" }] } }
+windows-link = { clarify = { license = "MIT", files = [{ path = "license-mit", checksum = "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383" }] } }
+windows-numerics = { clarify = { license = "MIT", files = [{ path = "license-mit", checksum = "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383" }] } }
+windows-result = { clarify = { license = "MIT", files = [{ path = "license-mit", checksum = "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383" }] } }
+windows-strings = { clarify = { license = "MIT", files = [{ path = "license-mit", checksum = "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383" }] } }
+windows-sys = { clarify = { license = "MIT", files = [{ path = "license-mit", checksum = "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383" }] } }
+windows-threading = { clarify = { license = "MIT", files = [{ path = "license-mit", checksum = "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383" }] } }
+windows-version = { clarify = { license = "MIT", files = [{ path = "license-mit", checksum = "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383" }] } }
+# 이름에 밑줄을 쓴 LICENSE_MIT
+tauri-plugin-single-instance = { clarify = { license = "MIT", files = [{ path = "LICENSE_MIT", checksum = "b7f455413bfe5f9d7da501a4468d4c5f866a432c325947e98cc9535e8b26cd6d" }] } }
+tauri-winrt-notification = { clarify = { license = "MIT", files = [{ path = "LICENSE_MIT", checksum = "9dd42ea92cff2ede5cd477cbfcce051b2d0115c0ac7f368ee88cb545055dff1d" }] } }
+# 패키지에 파일이 없어 그 버전의 저장소에서 받음
+webview2-com = { clarify = { license = "MIT", git = [{ path = "LICENSE", checksum = "0dcf41516e608bbcb6cdc5229feb7b86fe4a643b85e7df251133c93408fdac73" }] } }
+webview2-com-macros = { clarify = { license = "MIT", git = [{ path = "LICENSE", checksum = "0dcf41516e608bbcb6cdc5229feb7b86fe4a643b85e7df251133c93408fdac73" }] } }
+webview2-com-sys = { clarify = { license = "MIT", git = [{ path = "LICENSE", checksum = "0dcf41516e608bbcb6cdc5229feb7b86fe4a643b85e7df251133c93408fdac73" }] } }
+alloc-stdlib = { clarify = { license = "BSD-3-Clause", git = [{ path = "LICENSE", checksum = "c0c56f26d9c051cac4d200c34c84e7ae9aaa853e01a982a1df08b09931e518ae" }] } }
+# 둘 중 하나를 고르는데 들어 있는 파일은 BSD뿐임
+brotli-decompressor = { clarify = { license = "BSD-3-Clause", files = [{ path = "LICENSE", checksum = "c0c56f26d9c051cac4d200c34c84e7ae9aaa853e01a982a1df08b09931e518ae" }] } }
+# 다른 곳에서 가져온 코드의 고지가 따로 있음
+dpi = { clarify = { license = "Apache-2.0 AND MIT", files = [{ path = "LICENSE", license = "Apache-2.0", checksum = "6dc0e068dcf3a5bc8e054205b85b7720e1d49265bbc64bf515d2cf79197df69a" }, { path = "LICENSE-LIBM-MIT", license = "MIT", checksum = "9eff396a99bafd208e7126602420d6864f6066c08b84485a5b032320a9c01997" }] } }
+crossbeam-channel = { clarify = { license = "MIT AND BSD-3-Clause", files = [{ path = "LICENSE-MIT", license = "MIT", checksum = "5734ed989dfca1f625b40281ee9f4530f91b2411ec01cb748223e7eb87e201ab" }, { path = "LICENSE-THIRD-PARTY", license = "BSD-3-Clause", checksum = "b16db96b93b1d7cf7bea533f572091ec6bca3234fbe0a83038be772ff391a44c" }] } }
+regex-syntax = { clarify = { license = "MIT AND Unicode-DFS-2016", files = [{ path = "LICENSE-MIT", license = "MIT", checksum = "6485b8ed310d3f0340bf1ad1f47645069ce4069dcc6bb46c7d5c6faf41de1fdb" }, { path = "src/unicode_tables/LICENSE-UNICODE", license = "Unicode-DFS-2016", checksum = "74db5baf44a41b1000312c673544b3374e4198af5605c7f9080a402cec42cfa3" }] } }
+# 저작권자를 COPYING에 따로 적음
+siphasher = { clarify = { license = "MIT", files = [{ path = "COPYING", checksum = "c962ee4d1d05ddc138b202b2540219ebc57893fcf97b364852094a9a94ce1365" }, { path = "LICENSE-MIT", checksum = "f9c4c77baa3828004ee54b8a4f2db2e88ed44a6237a493965bf551fac0fcb62d" }] } }
