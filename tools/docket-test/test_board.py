@@ -8,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from unittest import mock
 
@@ -255,7 +256,7 @@ class BoardReads(unittest.TestCase):
         cases = [("- 상태: 진행", False, ["진행", ""]), ("- 상태: 검증대기 (B1)", False, ["검증대기", ""]), ("- 상태: 진행", True, ["진행", "모름"]),
                  ("- 상태： 진행", False, ["완료", "모름"]), ("- 상태: 진행, 곧", False, ["완료", "모름"])]
         code += """(async () => { const out = []; for (const [old, odd] of %s) { const c = {file: "p/T-001.md", state: "완료", warn: "모름", odd};
-            await uncommitted({git: async () => "diff --git a/p/T-001.md b/p/T-001.md\\n+++ b/p/T-001.md\\n@@ -3 +3 @@\\n-" + old + "\\n+- 상태: 완료\\n"}, [c]); out.push([c.state, c.warn]); }
+            await uncommitted({diff: async () => "diff --git a/p/T-001.md b/p/T-001.md\\n+++ b/p/T-001.md\\n@@ -3 +3 @@\\n-" + old + "\\n+- 상태: 완료\\n"}, [c]); out.push([c.state, c.warn]); }
             console.log(JSON.stringify(out)); })();""" % json.dumps([c[:2] for c in cases])
         self.assertEqual(run_node(code), [c[2] for c in cases])
 
@@ -512,7 +513,7 @@ class BoardReply(unittest.TestCase):
 
     def run_steps(self, steps, win=True):
         """steps: 기록(lines 식의 목록)과 앱의 상태를 바꾸는 JS. 단계마다 reply를 한 번 부르고 o.ans를 모은다."""
-        code = "let desktop, cur, P;\n" + cut("const korean =", "\n") + cut("const soft =", "\n") + cut("const isWin =", "\n")
+        code = "let host, desktop, cur, P;\n" + cut("const korean =", "\n") + cut("const soft =", "\n") + cut("const API =", "const connect =")
         code += cut("const JOBS =", "const jico =") + cut("const asked1 =", "function form(v)") + cut("function trail(", "setInterval(() => { for (const o of projs")
         code += """let now = "~/.claude/projects/C--x/abc-1.jsonl", during = () => {}, log = "", limit = 1e9, tailFails = "", m = 0, reads = [], shown = 0;
             const F = "~/.claude/projects/C--x/abc-1.jsonl", N = F.replace("abc", "new"), logNames = () => [now], logFile = async () => now, strip = () => {}, ring = () => {}, bar = () => {};
@@ -527,7 +528,7 @@ class BoardReply(unittest.TestCase):
                 let out = b.subarray(Math.max(0, b.length - n)).toString("base64") + "."; if (tailFails === "cut") out = out.slice(0, out.length / 2);
                 setTimeout(() => { if (tailFails === "error") return on.error(new Error("ENOENT: powershell")); for (let i = 0; i < out.length; i += 65521) on.data(out.slice(i, i + 65521)); on.close(0); });
                 return {stdout: {on: (e, f) => on.data = f}, on: (e, f) => on[e] = f, kill: async () => {}}; }}};
-            const o = {d: {live: true}, t: {born: 1e12}}, out = [];
+            host = artifactHost(desktop); const o = {d: {live: true}, t: {born: 1e12}}, out = [];
             (async () => { for (const step of [STEPS]) { step(); m++; o.rest = 0; reads = []; await reply(o); const a = o.ans; out.push(a && {text: a.text, wait: a.wait, cmd: a.cmd, said: a.said && (a.said - 1e12) / 1000, back: a.back?.id || null, act: a.act, fail: !!a.fail, reads, rest: Math.round((o.rest - Date.now()) / 1000), rev: (o.tr?.rev || []).map(x => !!x.done), l: (o.tr?.l || []).map(x => x.t), show: !!o.show}); }
               console.log(JSON.stringify(out)); })();""".replace("WIN ?", ("true" if win else "false") + " ?").replace("STEPS", ",\n".join("() => { %s }" % x for x in steps))
         return run_node(code)
@@ -748,7 +749,7 @@ class BoardPictures(unittest.TestCase):
     CARD = "docs/plan/phase-1"
 
     def setUp(self):
-        self.code = cut("const slash =", "\n") + cut("function join(", "\n") + cut("const soft =", "\n") + "let noTool, desktop;\n"
+        self.code = cut("const slash =", "\n") + cut("function join(", "\n") + cut("const soft =", "\n") + "let host;\n" + cut("const API =", "const connect =")
         self.code += cut("const MAX_PIC =", "/* Docket은 카드를") + cut("const PIC =", "const openBtn =") + cut("async function picture(", "const SHOTS =")
 
     def test_paths(self):
@@ -763,8 +764,8 @@ class BoardPictures(unittest.TestCase):
         """폴더 밖을 가리키는 링크, 10MB를 넘는 파일, 없는 파일은 읽지 않고 이유를 알린다."""
         got = run_node(self.code + """
             const size = {"C:/p/ok.png": 10, "C:/p/max.png": MAX_PIC, "C:/p/big.png": MAX_PIC + 1, "C:/pq/out.png": 10}, read = [];
-            desktop = {fs: {realpath: async f => { f = f.replace("C:/p/link.png", "C:/pq/out.png"); if (f !== "C:/p" && !(f in size)) throw new Error("ENOENT: " + f); return f.replace(/\\//g, "\\\\"); },
-              stat: async f => ({size: size[f], mtimeMs: 1}), readFile: async (f, how) => { read.push(f + " " + how); return "AAAA"; }}};
+            host = artifactHost({fs: {realpath: async f => { f = f.replace("C:/p/link.png", "C:/pq/out.png"); if (f !== "C:/p" && !(f in size)) throw new Error("ENOENT: " + f); return f.replace(/\\//g, "\\\\"); },
+              stat: async f => ({size: size[f], mtimeMs: 1}), readFile: async (f, how) => { read.push(f + " " + how); return "AAAA"; }}});
             (async () => { const d = deskDisk("C:/p"), out = {}; for (const f of ["ok.png", "max.png", "big.png", "link.png", "none.png"]) { const x = await picture(d, f); out[f] = x.src || x.no; }
               console.log(JSON.stringify([out, read])); })();""")
         self.assertEqual(got[0], {"ok.png": "data:image/png;base64,AAAA", "max.png": "data:image/png;base64,AAAA", "big.png": "그림이 10MB보다 커서 보이지 않습니다.",
@@ -809,9 +810,8 @@ class BoardSteps(unittest.TestCase):
             ["읽기", "읽기", "구현", "리뷰+", "마무리+", "커밋+"], ["시험이 통과했습니다.", "Run tests"], ["Run tests"]])
 
 
-class BoardView(unittest.TestCase):
-    """board_view.py: 보드의 실제 화면을 브라우저에 그려 찍고 비교한다. 화면을 그리는 시험은 브라우저가 없으면 건너뛴다."""
-    TOOL = os.path.join(HERE, "board_view.py")
+class BoardFiles(unittest.TestCase):
+    """실제 화면을 띄우는 시험이 함께 쓰는 연습 저장소."""
     BOARD = os.path.join(HERE, "..", "..", "plugins", "docket", "board", "index.html")
 
     def setUp(self):
@@ -844,6 +844,126 @@ class BoardView(unittest.TestCase):
             p.parent.mkdir(parents=True, exist_ok=True)
             p.write_text(text, encoding="utf-8")
         return os.path.join(self.tmp, name)
+
+
+# 보드가 환경에 시킨 일을 모두 적는 가짜 앱 창. board_view.py의 가짜 뒤에 붙인다
+FAKE_CALLS = r"""
+const CALLS = VIEW.calls = [], PLAT = VIEW.job.plat, note = (name, args) => CALLS.push(name + " " + JSON.stringify(args));
+const HOMEDIR = "C:/home", LOG = JSON.stringify({type: "assistant", uuid: "u1", timestamp: new RealDate(NOW + 1000).toISOString(), message: {content: [{type: "text", text: "이대로 할까요?"}]}}) + "\n";
+const wrap = (o, path) => new Proxy(o, {get: (t, k) => { const v = t[k]; if (k === "then" || typeof k === "symbol") return undefined;
+  return typeof v === "function" ? (...a) => { note(path + k, a); return v.apply(t, a); } : v && typeof v === "object" ? wrap(v, path + k + ".") : v; }});
+const isLog = p => p.endsWith(".jsonl"), was = {...fs};
+const calls = {
+  fs: {...fs, exists: async p => isLog(p) || (p === "~/.local/bin/claude.exe" || p === "~/.local/bin/claude" ? !!VIEW.job.has : was.exists(p)), stat: async p => isLog(p) ? {mtimeMs: ++VIEW.tick, size: 3e6} : was.stat(p),
+    readFile: async (p, how) => { if (isLog(p)) throw new Error("EFBIG: too large"); return was.readFile(p, how); },
+    realpath: async p => p === "~" ? HOMEDIR : p, readdir: async p => p === HOMEDIR ? [{name: "sub", isDirectory: true, isFile: false}, {name: "a.txt", isDirectory: false, isFile: true}] : was.readdir(p), mkdir: async () => {}},
+  childProcess: {exec: async (c, o) => ({stdout: VIEW.job.has ? "has:claude\nhas:git\nhas:end" : "has:end", stderr: "", code: 0}),
+    spawn: (c, a, o) => c === "git" ? childProcess.spawn(c, a) : child(btoa(unescape(encodeURIComponent(LOG))) + ".", 0)},
+  pty: {spawn: () => wrap({write: async () => {}, resize: async () => {}, kill: async () => {}, onData() {}, onExit() {}, onError() {}}, "터미널.")},
+  os: {platform: async () => PLAT}, shell: {openPath: async () => {}}, notification: {show: async () => {}}, app: {dock: {setIcon: async () => {}}},
+  permissions: {state: async () => VIEW.job.deny ? "denied" : "granted", request: async () => ({"full-access": VIEW.job.deny ? "denied" : "granted"}), manage: async () => {}},
+  install: {state: async () => "available", request: async () => "installed", open: async () => "opened"}};
+VIEW.tick = 1; if (VIEW.job.web) for (const k of ["fs", "pty", "childProcess"]) delete calls[k];
+const SID = "00000000-0000-4000-8000-000000000001"; kept["docket.sids"] = JSON.stringify({[ROOTS[0]]: SID}); document.hasFocus = () => false;
+window.claude = {use: async () => wrap(calls, "")};
+"""
+DRIVE_CALLS = r"""
+(async () => {
+  const out = {screens: {}, errors: VIEW.errors, sent: [], bad: ""}, $ = s => document.querySelector(s), wait = ms => new Promise(r => setTimeout(r, ms));
+  const turn = async (n = 4) => { for (let i = 0; i < n; i++) { VIEW.ticks.forEach(f => f()); await wait(150); } }, until = async s => { for (let i = 0; i < 60 && !$(s); i++) await turn(1); if (!$(s)) throw new Error("나오지 않음: " + s + " / " + document.body.innerText.slice(0, 200)); return $(s); };
+  const press = async s => { (await until(s)).click(); await turn(); }, submit = async (form, box, v) => { $(box).value = v; $(form).requestSubmit(); await turn(); };
+  try {
+    if (VIEW.job.web) { await press("#inst:not([hidden])"); }
+    else if (VIEW.job.deny) { await press("#perm"); await press("#pick"); if (!document.body.innerText.includes("파일 읽기를 허용하지 않아")) throw new Error("거절했다는 글이 없음"); }
+    else {
+      await until("#tabs [data-tab]"); await turn();
+      await press('#rail [data-ph="*"]'); await press('#view [data-card="T-020"]'); await press("#sheet [data-open]"); await press("#shut");
+      await press("[data-run]"); await turn(10); if ($("#need [data-need=anyway]")) await press("#need [data-need=anyway]"); await turn(10); await press("#tab-term"); await press("#stop"); await press("#stop"); await press("#tab-board"); await press("#lackb, #pick");
+      if (!$("#mk")) await press("#pick"); await submit("#mk", "#mkn", "새것"); await turn();
+    }
+  } catch (e) { VIEW.errors.push(String(e.stack || e)); }
+  out.sent = VIEW.calls; parent.postMessage(JSON.stringify(out), "*");
+})();
+"""
+GIT = ["--no-optional-locks", "--literal-pathspecs", "-c", "core.quotepath=false"]
+SCAN = """command -v claude >/dev/null 2>&1 && echo has:claude
+for c in git python3; do p=$(command -v $c) || continue
+case $p in /usr/bin/*) [ "$(uname)" != Darwin ] || xcode-select -p >/dev/null 2>&1 || continue;; esac
+echo has:$c; done
+echo has:end
+"""
+SCAN_WIN = ('where claude >nul 2>nul && echo has:claude& where git >nul 2>nul && echo has:git& '
+            '(python3 -c "" || python -c "" || py -3 -c "") >nul 2>nul && echo has:python3& echo has:end')
+TAIL_WIN = ("$s=[IO.File]::Open((Join-Path $env:USERPROFILE '%s'),'Open','Read','ReadWrite,Delete');$n=[Math]::Min($s.Length,%d);[void]$s.Seek(-$n,'End');"
+            "$b=New-Object byte[] $n;$r=0;while($r -lt $n){$k=$s.Read($b,$r,$n-$r);if(!$k){break};$r+=$k};[Console]::Out.Write([Convert]::ToBase64String($b,0,$r)+'.')")
+
+
+class BoardHost(BoardFiles):
+    """연결 층 (ADR-0002). 보드가 환경을 쓰는 곳은 이 절 하나이고, 아티팩트에서 실행하는 명령은 여기 적은 것뿐이다."""
+    START, END = "/* ---------- 연결 층", "/* ---------- 파일 읽기"
+
+    def test_only_here(self):
+        """절 밖에서는 desktop을 쓰지 않고 실행할 명령의 글도 만들지 않는다. 복사하라고 보이는 안내 글은 아니다."""
+        page, layer = board_page(), cut(self.START, self.END).rstrip("\n")
+        rest = page.replace(layer, "")
+        self.assertEqual(len(rest), len(page) - len(layer))
+        words = r"\bdesktop\b|childProcess|\bpty\b|powershell|cmd\.exe|/bin/sh|--no-optional-locks|\brev-parse\b|\bls-files\b|--numstat|--session-id|--resume|-lic\b|xcode-select -p|command -v|where claude|tail -c|window\.claude\b"
+        self.assertEqual(re.findall(words, rest), [])
+        self.assertGreater(len(set(re.findall(words, layer))), 10)
+
+    @unittest.skipUnless(shutil.which("node"), "node가 없음")
+    def test_listed(self):
+        """절의 주석에 적은 이름과 실제로 주는 이름이 같다."""
+        layer = cut(self.START, self.END)
+        names = [n.split("(")[0] for l in re.findall(r"^     (\w.*?)  ", layer[layer.index("   이 절 밖"):].split("*/")[0], re.M) for n in l.split(", ") if re.match(r"[a-z]+($|\()", n)]
+        got = run_node("const soft = (p, d) => p.catch(() => d);" + layer + "console.log(JSON.stringify(Object.keys(artifactHost({install: {}}))));")
+        self.assertEqual(sorted(names), sorted(got))
+
+    @unittest.skipUnless(find_browser(), "Edge·Chrome·Chromium 없음")
+    def test_commands(self):
+        """카드와 문서 열기, 기록 끝 읽기, Claude Code 열고 멈추기, 프로그램 확인, 새 폴더에서 부른 명령과 인자."""
+        card = Path(self.repo, "docs/plan/phase-2/T-019.md")
+        card.write_text(card.read_text(encoding="utf-8").replace("상태: 진행", "상태: 완료"), encoding="utf-8")  # 커밋하지 않은 완료
+        repo, root, sid = board_view.read_repo(self.repo), "C:/board-view/a", "00000000-0000-4000-8000-000000000001"
+        jobs = [{"kind": "shot", "plat": plat, "has": has} for plat in ("win32", "darwin") for has in (True, False)]
+        with mock.patch.multiple(board_view, FAKE=board_view.FAKE + FAKE_CALLS, DRIVE=DRIVE_CALLS), ThreadPoolExecutor(4) as pool:
+            got = list(pool.map(lambda job: board_view.show(find_browser(), self.BOARD, repo, job), jobs))
+        log, plain = f".claude/projects/C--board-view-a/{sid}.jsonl", ["--no-ext-diff", "--no-textconv", "--no-renames", "--relative"]
+        want = [("git", [*GIT, "diff", "HEAD", "--no-color", *plain, "--src-prefix=a/", "--dst-prefix=b/", "-U0", "--", "docs/plan/phase-2"], {"cwd": root}),
+                ("git", [*GIT, "diff", "HEAD", "--numstat", *plain], {"cwd": root}), ("git", [*GIT, "ls-files", "--others", "--exclude-standard"], {"cwd": root}), ("git", [*GIT, "rev-parse", "HEAD"], {"cwd": root})]
+        for job, seen in zip(jobs, got):
+            with self.subTest(job):
+                win, has, calls = job["plat"] == "win32", job["has"], {}
+                self.assertEqual(seen["errors"], [])
+                for name, args in (x.split(" ", 1) for x in seen["sent"]):
+                    calls.setdefault(name, []).append(args)
+                said = lambda *l: sorted({json.dumps(x, ensure_ascii=False, separators=(",", ":")) for x in l})
+                self.assertEqual(sorted(set(calls["childProcess.spawn"])), said(*want, *(
+                    ("powershell", ["-NoProfile", "-NonInteractive", "-Command", TAIL_WIN % (log, n)]) if win else ("/bin/sh", ["-c", f"tail -c {n} \"$HOME/{log}\" | base64 | tr -d '\\n'; printf ."]) for n in (2000000, 16000000))))
+                self.assertEqual(sorted(set(calls["childProcess.exec"])), said((SCAN_WIN, {"timeout": 15000})) if win else said(('"${SHELL:-/bin/sh}" -lic "/bin/sh -s"', {"input": SCAN, "timeout": 15000}), ("xcode-select -p", {"timeout": 5000})))
+                file, args = (("~/.local/bin/claude.exe", []) if has else ("cmd.exe", ["/d", "/c", "claude"])) if win else (None, ["-lic", ("exec '~/.local/bin/claude'" if has else "claude") + f" --resume {sid}"])
+                self.assertEqual(calls["pty.spawn"], said((file, args + ["--resume", sid] if win else args, {"cwd": root, "cols": 100, "rows": 4})))
+                self.assertEqual((calls["shell.openPath"], calls["fs.mkdir"], calls["permissions.request"]), ([f'["{root}/docs/plan/phase-2/T-020.md"]'], ['["C:/home/새것"]'], ['[["full-access","notifications"]]']))
+                self.assertTrue(calls["터미널.kill"])
+                self.assertEqual((len(calls["app.dock.setIcon"]), calls["permissions.state"]), (1, ['["full-access"]']))
+                self.assertIn(json.dumps([{"body": "현황: 답이 필요합니다. 이대로 할까요?"}], ensure_ascii=False, separators=(",", ":")), calls["notification.show"])
+
+    @unittest.skipUnless(find_browser(), "Edge·Chrome·Chromium 없음")
+    def test_no_permission(self):
+        """권한을 거절했을 때와 앱이 아닌 웹 페이지일 때 부르는 것."""
+        repo = board_view.read_repo(self.repo)
+        with mock.patch.multiple(board_view, FAKE=board_view.FAKE + FAKE_CALLS, DRIVE=DRIVE_CALLS):
+            for job, want in (({"deny": True}, {"permissions.state": ["full-access"], "permissions.manage": [], "permissions.request": [["full-access", "notifications"]]}),
+                              ({"web": True}, {"install.state": [], "install.request": []})):
+                with self.subTest(job):
+                    seen = board_view.show(find_browser(), self.BOARD, repo, {"kind": "shot", "plat": "win32", **job})
+                    self.assertEqual(seen["errors"], [])
+                    self.assertEqual({n: json.loads(a) for n, a in (x.split(" ", 1) for x in seen["sent"]) if n != "app.dock.setIcon"}, want)
+
+
+class BoardView(BoardFiles):
+    """board_view.py: 보드의 실제 화면을 브라우저에 그려 찍고 비교한다. 화면을 그리는 시험은 브라우저가 없으면 건너뛴다."""
+    TOOL = os.path.join(HERE, "board_view.py")
 
     def board(self, name, old, new):
         """글자를 바꾼 보드 사본. 바꿀 글자는 보드에 한 번만 있어야 한다."""
