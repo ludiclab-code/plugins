@@ -6,20 +6,27 @@
 <style>
 :root{color-scheme:light dark}
 body{margin:0;padding:48px max(4vw,24px);font:15px/1.6 "Noto Sans KR","Segoe UI","Malgun Gothic",sans-serif;background:light-dark(#fff,#151517);color:light-dark(#1b1b1f,#ececef);word-break:keep-all}
-main{max-width:720px}h1{font-size:26px}
+main{max-width:720px}body:not(.none) #none{display:none}body:not(.old) #old{display:none}h1{font-size:26px}
 pre{font:14px/1.6 Consolas,"Malgun Gothic",monospace;background:light-dark(#f4f4f5,#26262a);border-radius:8px;padding:12px 16px;overflow-x:auto}
 button{font:inherit;font-weight:600;min-height:44px;padding:0 18px;border:0;border-radius:8px;background:light-dark(#1461d2,#73aeff);color:light-dark(#fff,#151517);cursor:pointer}
 </style>
 </head>
-<body>
-<main>
+<body class="{{안내}}">
+<main id="none">
 <h1>보여 줄 보드가 없습니다</h1>
 <p>이 앱은 Docket 플러그인에 들어 있는 보드 화면을 보여 줍니다. 플러그인이 설치되어 있지 않거나, 새 보드 화면을 쓰지 않기로 했습니다.</p>
-<p>플러그인이 없다면 터미널에서 설치하세요. 보드는 0.6.0부터 들어 있습니다.</p>
-<pre>claude plugin marketplace update ludiclab
+<p>플러그인이 없다면 터미널에서 설치하세요. 이미 있다면 다시 확인을 누르고 새 보드 화면을 승인하세요.</p>
+<pre>claude plugin marketplace add ludiclab-code/plugins
 claude plugin install docket@ludiclab</pre>
-<p><button id="again">다시 확인</button></p>
+<p><button>다시 확인</button></p>
 </main>
-<script>document.getElementById("again").onclick = () => location.reload();</script>
+<main id="old">
+<h1>Docket 플러그인을 업데이트해 주세요</h1>
+<p>설치된 플러그인의 보드가 이 앱보다 오래되어 열 수 없습니다. 터미널에서 업데이트한 뒤 다시 확인을 누르세요.</p>
+<pre>claude plugin marketplace update ludiclab
+claude plugin update docket@ludiclab</pre>
+<p><button>다시 확인</button></p>
+</main>
+<script>for (const b of document.querySelectorAll("button")) b.onclick = () => location.reload();</script>
 </body>
 </html>

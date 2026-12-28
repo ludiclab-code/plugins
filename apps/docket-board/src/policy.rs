@@ -13,7 +13,7 @@ pub fn io_err(e: std::io::Error) -> String {
     use std::io::ErrorKind::*;
     let code = match e.kind() {
         NotFound => "ENOENT",
-        PermissionDenied => "EPERM",
+        PermissionDenied => "EACCES", // EPERM은 이 앱이 거절한 것에만 쓴다
         NotADirectory => "ENOTDIR",
         IsADirectory => "EISDIR",
         _ => "EIO",
@@ -114,12 +114,10 @@ impl Policy {
         real_path(&self.home.join(".local\\bin\\claude.exe"))
     }
 
-    /// Claude Code 설정 파일. 토큰이 들어 있을 수 있어 `docket_enabled`로 거른 것만 화면으로 보낸다.
-    pub fn is_settings(&self, real: &Path) -> bool {
-        same(real, &real_path(&self.home.join(".claude\\settings.json")))
-            || self.project_of(real).is_some_and(|(_, rest)| {
-                matches!(rest.as_slice(), [dir, file] if dir == ".claude" && matches!(file.as_str(), "settings.json" | "settings.local.json"))
-            })
+    /// Docket 플러그인을 켰는지 볼 Claude Code 설정 파일들. 토큰이 들어 있을 수 있어 화면에서는 읽을 수 없다.
+    pub fn settings(&self, root: &str) -> Res<[PathBuf; 3]> {
+        let dir = self.workdir(root)?.join(".claude");
+        Ok([self.home.join(".claude\\settings.json"), dir.join("settings.json"), dir.join("settings.local.json")])
     }
 
     /// Claude Code가 확인을 기다리며 적어 두는 계획: `plans/<이름>.md`, `plans/<대화>-drafts/plan-for-review.md`
@@ -132,17 +130,13 @@ impl Policy {
         }
     }
 
-    /// 보드가 PowerShell로 하려는 "대화 기록의 끝부분 읽기"를 알아본다. PowerShell은 실행하지 않고 앱이 직접 읽는다.
-    pub fn log_tail(&self, args: &[String]) -> Res<(PathBuf, u64)> {
-        let refuse = || fail("EPERM", "정해진 명령만 실행합니다");
-        let Some([script]) = strip(args, &["-NoProfile", "-NonInteractive", "-Command"]) else { return refuse() };
-        let found = script.strip_prefix(TAIL[0]).and_then(|s| s.split_once(TAIL[1])).and_then(|(file, s)| Some((file, s.strip_suffix(TAIL[2])?)));
-        let Some((file, Ok(size))) = found.map(|(f, n)| (f, n.parse::<u64>())) else { return refuse() };
-        let real = self.real(&format!("~/{file}"))?;
+    /// 끝부분을 읽을 대화 기록. 연 프로젝트의 것만, 정해진 크기까지만 된다.
+    pub fn log_tail(&self, path: &str, size: u64) -> Res<PathBuf> {
+        let real = self.real(path)?;
         if size > MOST_TAIL || !self.is_session_log(&real) {
-            return refuse();
+            return fail("EPERM", "연 프로젝트의 대화 기록만 읽습니다");
         }
-        Ok((real, size))
+        Ok(real)
     }
 
     fn is_session_log(&self, real: &Path) -> bool {
@@ -153,6 +147,19 @@ impl Policy {
             && self.projects.iter().any(|p| {
                 [p.path.to_string_lossy().as_ref(), &p.spelled].iter().any(|s| slug(s).eq_ignore_ascii_case(dir))
             })
+    }
+
+    /// 폴더를 프로젝트로 열 때 할 일. 새로 만드는 폴더는 전에 연 적이 있어도 다시 묻는다.
+    pub fn opening(&self, root: &Path, spelled: &str, new: bool) -> Opening {
+        if new {
+            Opening::Ask
+        } else if self.projects.iter().any(|p| same(&p.path, root) && p.spelled.eq_ignore_ascii_case(spelled)) {
+            Opening::Known
+        } else if self.is_project(root) {
+            Opening::Remember
+        } else {
+            Opening::Ask
+        }
     }
 
     /// 프로젝트로 열 수 있는 폴더인가. 드라이브 전체나 홈 폴더 전체가 범위에 들어가는 것을 막는다.
@@ -180,25 +187,23 @@ impl Policy {
         fail("EPERM", "프로젝트의 문서와 그림만 엽니다")
     }
 
-    /// 터미널에서 실행할 것. Claude Code를 정해진 두 가지 방법으로 여는 것만 된다.
-    pub fn claude_call(&self, file: &str, args: &[String]) -> Res<ClaudeCall> {
-        let (how, tail) = if file.eq_ignore_ascii_case("cmd.exe") {
-            match args {
-                [a, b, c, tail @ ..] if a == "/d" && b == "/c" && c == "claude" => (ClaudeBin::OnPath, tail),
-                _ => return fail("EPERM", "Claude Code만 실행합니다"),
-            }
-        } else if same(&self.real(file)?, &self.claude()) {
-            (ClaudeBin::Home(self.claude()), args)
-        } else {
-            return fail("EPERM", "Claude Code만 실행합니다");
-        };
-        match tail {
-            [flag, id] if (flag == "--resume" || flag == "--session-id") && is_uuid(id) => {
-                Ok(ClaudeCall { bin: how, args: tail.to_vec() })
-            }
-            _ => fail("EPERM", "Claude Code에 줄 수 없는 옵션입니다"),
+    /// 터미널에서 실행할 것. Claude Code를 대화 번호로 열거나 이어서 여는 것만 된다. 어떤 파일을 실행할지는 앱이 정한다.
+    pub fn claude_call(&self, id: &str, again: bool) -> Res<ClaudeCall> {
+        if !is_uuid(id) {
+            return fail("EINVAL", "대화 번호가 아닙니다");
         }
+        let exe = self.claude();
+        let bin = if exe.is_file() { ClaudeBin::Home(exe) } else { ClaudeBin::OnPath };
+        Ok(ClaudeCall { bin, args: vec![if again { "--resume" } else { "--session-id" }.into(), id.into()] })
     }
+}
+
+/// `Known`: 이미 연 폴더. `Remember`: 연 폴더를 다른 표기로 부른 것이라 묻지 않고 표기만 기억한다.
+#[derive(Debug, PartialEq)]
+pub enum Opening {
+    Known,
+    Remember,
+    Ask,
 }
 
 #[derive(Debug, PartialEq)]
@@ -213,24 +218,17 @@ pub struct ClaudeCall {
     pub args: Vec<String>,
 }
 
-const GIT_HEAD: [&str; 4] = ["--no-optional-locks", "--literal-pathspecs", "-c", "core.quotepath=false"];
 const GIT_DIFF: [&str; 11] = [
     "diff", "HEAD", "--no-color", "--no-ext-diff", "--no-textconv", "--no-renames", "--relative", "--src-prefix=a/",
     "--dst-prefix=b/", "-U0", "--",
 ];
-
 /// 파일 이름과 줄 수만 나온다
-const GIT_COUNT: [&str; 7] = ["diff", "HEAD", "--numstat", "--no-ext-diff", "--no-textconv", "--no-renames", "--relative"];
-const GIT_NEW: [&str; 3] = ["ls-files", "--others", "--exclude-standard"];
+pub const GIT_COUNT: [&str; 7] = ["diff", "HEAD", "--numstat", "--no-ext-diff", "--no-textconv", "--no-renames", "--relative"];
+pub const GIT_NEW: [&str; 3] = ["ls-files", "--others", "--exclude-standard"];
+pub const GIT_LAST: [&str; 2] = ["rev-parse", "HEAD"];
 
-/// 보드가 쓰는 읽기 전용 git 명령 네 가지만 받는다.
-pub fn git_args(args: &[String]) -> Res<()> {
-    let refuse = || fail("EPERM", "정해진 읽기 전용 git 명령만 실행합니다");
-    let Some(rest) = strip(args, &GIT_HEAD) else { return refuse() };
-    if rest == ["rev-parse", "HEAD"] || rest == GIT_COUNT || rest == GIT_NEW {
-        return Ok(());
-    }
-    let Some(dirs) = strip(rest, &GIT_DIFF) else { return refuse() };
+/// 문서 폴더의 커밋하지 않은 변경을 보는 git 인자. 폴더는 프로젝트 안의 상대 경로만 된다.
+pub fn diff_args(dirs: &[String]) -> Res<Vec<&str>> {
     let plain = |d: &String| {
         !d.contains([':', '\\'])
             && !d.chars().any(|c| c.is_control())
@@ -238,13 +236,9 @@ pub fn git_args(args: &[String]) -> Res<()> {
             && d.split('/').all(|p| !matches!(p, "" | "." | ".."))
     };
     if dirs.is_empty() || !dirs.iter().all(plain) {
-        return refuse();
+        return fail("EPERM", "프로젝트 안의 폴더만 봅니다");
     }
-    Ok(())
-}
-
-fn strip<'a>(args: &'a [String], head: &[&str]) -> Option<&'a [String]> {
-    (args.len() >= head.len() && args.iter().zip(head).all(|(a, h)| a == h)).then(|| &args[head.len()..])
+    Ok(GIT_DIFF.into_iter().chain(dirs.iter().map(String::as_str)).collect())
 }
 
 /// diff 결과에서 `.md` 파일 부분만 남긴다. 소스나 설정 파일의 내용은 화면으로 보내지 않는다.
@@ -261,26 +255,19 @@ pub fn only_documents(diff: &str) -> String {
     out
 }
 
-/// 보드 0.9.7이 대화 기록의 끝을 읽는 명령. 파일 경로와 바이트 수가 사이에 들어간다.
-const TAIL: [&str; 3] = [
-    "$s=[IO.File]::Open((Join-Path $env:USERPROFILE '",
-    "'),'Open','Read','ReadWrite,Delete');$n=[Math]::Min($s.Length,",
-    ");[void]$s.Seek(-$n,'End');$b=New-Object byte[] $n;$r=0;while($r -lt $n){$k=$s.Read($b,$r,$n-$r);if(!$k){break};$r+=$k};[Console]::Out.Write([Convert]::ToBase64String($b,0,$r)+'.')",
-];
 const MOST_TAIL: u64 = 16_000_000;
 
-/// 보드 0.9.7이 필요한 프로그램이 있는지 묻는 명령. 이 글과 똑같을 때만 앱이 대신 찾아 답한다.
-pub const SCAN: &str = "where claude >nul 2>nul && echo has:claude& where git >nul 2>nul && echo has:git& (python3 -c \"\" || python -c \"\" || py -3 -c \"\") >nul 2>nul && echo has:python3& echo has:end";
-
-/// Claude Code 설정에서 Docket 플러그인을 켰는지만 남긴다. 읽을 수 없는 형식이면 보드도 그렇게 알도록 빈 글을 준다.
-pub fn docket_enabled(settings: &[u8]) -> String {
-    let text = String::from_utf8_lossy(settings);
-    let Ok(all) = serde_json::from_str::<serde_json::Value>(text.trim_start_matches('\u{feff}')) else { return String::new() };
-    let on: serde_json::Map<_, _> = all["enabledPlugins"].as_object().into_iter().flatten()
-        .filter(|(k, _)| k.starts_with("docket@"))
-        .map(|(k, v)| (k.clone(), (*v != false).into()))
-        .collect();
-    serde_json::json!({ "enabledPlugins": on }).to_string()
+/// 설정 파일들에서 Docket 플러그인을 켰는가. 껐으면 `Some(false)`, 적혀 있지 않으면 `None`. 형식을 알 수 없는 파일이 있으면 켠 것으로 본다.
+pub fn docket_enabled(files: impl Iterator<Item = Option<Vec<u8>>>) -> Option<bool> {
+    let mut on = std::collections::HashMap::new();
+    for text in files.flatten() {
+        let text = String::from_utf8_lossy(&text).into_owned();
+        let Ok(all) = serde_json::from_str::<serde_json::Value>(text.trim_start_matches('\u{feff}')) else { return Some(true) };
+        for (k, v) in all["enabledPlugins"].as_object().into_iter().flatten().filter(|(k, _)| k.starts_with("docket@")) {
+            on.insert(k.clone(), *v != false);
+        }
+    }
+    (!on.is_empty()).then(|| on.values().any(|v| *v))
 }
 
 /// `…/docs/.docket.json`이면 프로젝트의 맨 위 폴더.
@@ -479,35 +466,44 @@ mod tests {
     #[test]
     fn settings_show_the_docket_switch_only() {
         let b = setup();
-        let is = |p: &str| b.p.is_settings(&b.p.real(p).unwrap());
-        assert!(is("~/.claude/settings.json") && is(&inside(&b, ".claude/settings.json")) && is(&inside(&b, ".claude/settings.local.json")));
-        assert!(!is("~/.claude/.credentials.json") && !is(&inside(&b, "settings.json")) && !is(&format!("{}/work/other/.claude/settings.json", b.base.display())));
-        let out = docket_enabled("\u{feff}{\"env\":{\"TOKEN\":\"s3cret\"},\"enabledPlugins\":{\"docket@ludiclab\":true,\"other@x\":true}}".as_bytes());
-        assert_eq!(out, r#"{"enabledPlugins":{"docket@ludiclab":true}}"#);
-        assert_eq!(docket_enabled(b"{}"), r#"{"enabledPlugins":{}}"#);
-        assert_eq!(docket_enabled(b"{ TOKEN"), "");
+        for no in ["~/.claude/settings.json".into(), inside(&b, ".claude/settings.json"), inside(&b, ".claude/settings.local.json")] {
+            assert!(read(&b, &no).is_err(), "{no}");
+        }
+        assert!(b.p.settings(&inside(&b, "")).unwrap().iter().all(|f| f.parent().unwrap().ends_with(".claude")));
+        assert!(b.p.settings(&format!("{}/work/other", b.base.display())).is_err());
+        let on = |l: &[&str]| docket_enabled(l.iter().map(|s| (*s != "없음").then(|| s.as_bytes().to_vec())));
+        assert_eq!(on(&["\u{feff}{\"env\":{\"TOKEN\":\"s3cret\"},\"enabledPlugins\":{\"docket@ludiclab\":true}}", "없음", "{}"]), Some(true));
+        assert_eq!(on(&["{\"enabledPlugins\":{\"docket@ludiclab\":true}}", "{\"enabledPlugins\":{\"docket@ludiclab\":false}}"]), Some(false));
+        assert_eq!(on(&["{\"enabledPlugins\":{\"other@x\":true}}", "없음"]), None);
+        assert_eq!(on(&["{ TOKEN"]), Some(true));
+    }
+
+    #[test]
+    fn a_new_folder_is_always_asked() {
+        let b = setup();
+        let s = b.p.projects[0].spelled.clone();
+        assert_eq!(b.p.opening(&b.root, &s, false), Opening::Known);
+        assert_eq!(b.p.opening(&b.root, "D:/다른 표기", false), Opening::Remember);
+        assert_eq!(b.p.opening(&b.base.join("work/other"), "x", false), Opening::Ask);
+        assert_eq!(b.p.opening(&b.root, &s, true), Opening::Ask);
     }
 
     #[test]
     fn log_tail_of_open_projects_only() {
         let b = setup();
         let s = slug(&b.p.projects[0].spelled);
-        let ask = |file: &str, n: &str| b.p.log_tail(&v(&["-NoProfile", "-NonInteractive", "-Command", &[TAIL[0], file, TAIL[1], n, TAIL[2]].concat()]));
-        let good = format!(".claude/projects/{s}/{ID}.jsonl");
-        assert_eq!(ask(&good, "2000000").unwrap().1, 2_000_000);
+        let good = format!("~/.claude/projects/{s}/{ID}.jsonl");
+        assert!(b.p.log_tail(&good, 2_000_000).is_ok());
         for (f, n) in [
-            (good.as_str(), "99000000"),
-            (&good, "1);calc;("),
-            (&good, "-1"),
-            (&format!(".claude/projects/other/{ID}.jsonl"), "10"),
-            (".ssh/id_rsa", "10"),
-            (".claude/.credentials.json", "10"),
-            ("x');calc;('", "10"),
+            (good.as_str(), 99_000_000),
+            (&format!("~/.claude/projects/other/{ID}.jsonl"), 10),
+            (&format!("~/.claude/projects/{s}/../other/{ID}.jsonl"), 10),
+            ("~/.ssh/id_rsa", 10),
+            ("~/.claude/.credentials.json", 10),
+            ("//server/share/a.jsonl", 10),
         ] {
-            assert!(ask(f, n).is_err(), "{f} {n}");
+            assert!(b.p.log_tail(f, n).is_err(), "{f} {n}");
         }
-        assert!(b.p.log_tail(&v(&["-NoProfile", "-NonInteractive", "-Command", "calc"])).is_err());
-        assert!(b.p.log_tail(&v(&["-Command", "calc"])).is_err());
     }
 
     #[test]
@@ -580,52 +576,21 @@ mod tests {
     #[test]
     fn only_claude_with_a_session_id() {
         let b = setup();
-        let exe = b.p.claude().display().to_string();
-        assert!(b.p.claude_call(&exe, &v(&["--resume", ID])).is_ok());
-        assert!(b.p.claude_call("~/.local/bin/claude.exe", &v(&["--session-id", ID])).is_ok());
-        assert_eq!(b.p.claude_call("cmd.exe", &v(&["/d", "/c", "claude", "--resume", ID])).unwrap().bin, ClaudeBin::OnPath);
-        for (f, a) in [
-            (exe.as_str(), v(&[])),
-            (&exe, v(&["--resume", "x"])),
-            (&exe, v(&["--resume", ID, "--dangerously-skip-permissions"])),
-            (&exe, v(&["-p", ID])),
-            ("~/.local/bin/evil.exe", v(&["--resume", ID])),
-            ("powershell.exe", v(&["--resume", ID])),
-            ("cmd.exe", v(&["/d", "/c", "calc"])),
-            ("cmd.exe", v(&["/d", "/c", "claude", "--resume", "x&calc"])),
-            ("cmd.exe", v(&["/d", "/c", "claude", "--resume", ID, "&calc"])),
-            ("cmd.exe", v(&["/c", "claude", "--resume", ID])),
-        ] {
-            assert!(b.p.claude_call(f, &a).is_err(), "{f} {a:?}");
+        let with = |id: &str, again| b.p.claude_call(id, again);
+        assert_eq!(with(ID, true).unwrap(), ClaudeCall { bin: ClaudeBin::Home(b.p.claude()), args: v(&["--resume", ID]) });
+        assert_eq!(with(ID, false).unwrap().args, v(&["--session-id", ID]));
+        for no in ["", "x", "--dangerously-skip-permissions", &format!("{ID} -p"), &format!("{ID}&calc"), &ID.to_uppercase()] {
+            assert!(with(no, true).is_err(), "{no}");
         }
+        fs::remove_file(b.p.claude()).unwrap();
+        assert_eq!(with(ID, true).unwrap().bin, ClaudeBin::OnPath);
     }
 
     #[test]
-    fn only_the_known_read_only_git_commands() {
-        let with = |rest: &[&str]| [v(&GIT_HEAD), v(rest)].concat();
-        let diff = |dirs: &[&str]| [v(&GIT_HEAD), v(&GIT_DIFF), v(dirs)].concat();
-        assert_eq!(git_args(&with(&["rev-parse", "HEAD"])), Ok(()));
-        assert_eq!(git_args(&diff(&["docs/plan/phase-1", "docs/계획"])), Ok(()));
-        assert_eq!(git_args(&with(&GIT_COUNT)), Ok(()));
-        assert_eq!(git_args(&with(&GIT_NEW)), Ok(()));
-        for no in [
-            v(&["rev-parse", "HEAD"]),
-            with(&["push"]),
-            with(&["rev-parse", "HEAD", "--git-dir"]),
-            with(&["diff", "HEAD", "--output=x"]),
-            with(&["diff", "HEAD"]),
-            [with(&GIT_COUNT), v(&["-p"])].concat(),
-            [with(&GIT_NEW), v(&["../other"])].concat(),
-            with(&["-c", "core.pager=calc", "rev-parse", "HEAD"]),
-            with(&["commit", "-am", "x"]),
-            diff(&[]),
-            diff(&["../other"]),
-            diff(&["."]),
-            diff(&["C:/x"]),
-            diff(&["/x"]),
-            diff(&["--output=x"]),
-        ] {
-            assert!(git_args(&no).is_err(), "{no:?}");
+    fn diff_looks_inside_the_project_only() {
+        assert_eq!(diff_args(&v(&["docs/plan/phase-1", "docs/계획"])).unwrap()[9..], ["-U0", "--", "docs/plan/phase-1", "docs/계획"]);
+        for no in [&[][..], &["../other"], &["docs/../../x"], &["."], &["C:/x"], &["/x"], &["--output=x"], &["docs", "a\\b"]] {
+            assert!(diff_args(&v(no)).is_err(), "{no:?}");
         }
     }
 

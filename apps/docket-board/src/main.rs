@@ -1,12 +1,12 @@
 #![windows_subsystem = "windows"]
-//! Docket 보드를 여는 창. 보드 HTML은 그대로 두고, 보드가 찾는 `window.claude`만 bridge.js로 만들어 준다.
+//! Docket 보드를 여는 창. 보드 HTML은 그대로 두고, 보드의 연결 층이 찾는 `window.docketHost`만 bridge.js로 만들어 준다.
 
 mod board;
 mod policy;
 mod run;
 
-use board::{Question, Store};
-use policy::{fail, io_err, mark_root, Policy, Project, Res};
+use board::{Choice, Question, Store};
+use policy::{fail, io_err, mark_root, Opening, Policy, Project, Res};
 use serde::Serialize;
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
@@ -23,7 +23,6 @@ use windows::Win32::UI::Shell::{SetCurrentProcessExplicitAppUserModelID, ShellEx
 use windows::Win32::UI::WindowsAndMessaging::*;
 
 const NAME: &str = "Docket 보드";
-const GUIDE: &str = include_str!("guide.html");
 /// 원래 앱의 readFile과 같은 한도. 이보다 큰 대화 기록은 보드가 끝부분만 읽는다.
 const BIGGEST: u64 = 10 << 20;
 
@@ -60,29 +59,36 @@ fn ask_board(q: Question) -> bool {
 }
 
 impl App {
-    fn page(&self) -> Option<Arc<Vec<u8>>> {
+    /// 띄울 화면. 쓸 수 있는 보드가 없으면 안내를 준다.
+    fn page(&self) -> Arc<Vec<u8>> {
         let mut page = self.page.lock().unwrap();
-        if page.is_none() {
-            let home = self.policy.read().unwrap().home.clone();
-            *page = board::choose(&mut self.store.lock().unwrap(), &home, ask_board).map(Arc::new);
+        if let Some(p) = &*page {
+            return p.clone();
         }
-        page.clone()
+        let home = self.policy.read().unwrap().home.clone();
+        match board::choose(&mut self.store.lock().unwrap(), &home, board::picked(), ask_board) {
+            Choice::Board(html) => page.insert(Arc::new(html)).clone(),
+            Choice::None => Arc::new(board::guide(false).into()),
+            Choice::Old => Arc::new(board::guide(true).into()),
+        }
     }
 
     /// 폴더를 프로젝트로 처음 열 때 한 번 묻는다. `spelled`는 보드가 부른 폴더 경로, `new`는 아직 없어서 만들 폴더인지.
     fn open_project(&self, window: &WebviewWindow, spelled: &Path, root: PathBuf, new: bool) -> Res<()> {
         let _one = self.asking.lock().unwrap();
-        let known = {
+        let spelled = spelled.to_string_lossy().replace('\\', "/");
+        let opening = {
             let policy = self.policy.read().unwrap();
-            let spelled = spelled.to_string_lossy().replace('\\', "/");
-            if policy.projects.iter().any(|p| policy::same(&p.path, &root) && p.spelled.eq_ignore_ascii_case(&spelled)) {
-                return Ok(());
+            let opening = policy.opening(&root, &spelled, new);
+            if opening != Opening::Known {
+                policy.may_be_project(&root)?;
             }
-            policy.may_be_project(&root)?;
-            (policy.is_project(&root), spelled)
+            opening
         };
-        let (open, spelled) = known;
-        if !open {
+        if opening == Opening::Known {
+            return Ok(());
+        }
+        if opening == Opening::Ask {
             if self.refused.lock().unwrap().contains(&root) {
                 return fail("EPERM", "열지 않기로 한 폴더입니다");
             }
@@ -105,6 +111,9 @@ impl App {
                 std::fs::create_dir(&root).map_err(io_err)?;
             }
         }
+        if self.policy.read().unwrap().opening(&root, &spelled, false) == Opening::Known {
+            return Ok(()); // 지웠던 프로젝트를 같은 이름으로 다시 만들었다
+        }
         let project = Project { path: root, spelled };
         self.policy.write().unwrap().projects.push(project.clone());
         let mut store = self.store.lock().unwrap();
@@ -122,26 +131,17 @@ impl App {
 
 /* ---------- 파일: 읽기만 ---------- */
 
+/// 화면에 주는 답의 모양은 보드의 연결 층 주석과 같아야 한다 (test_board.py의 BoardApp이 맞춰 본다)
 #[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
 struct Entry {
     name: String,
-    is_file: bool,
-    is_directory: bool,
-    is_symbolic_link: bool,
+    dir: bool,
 }
 
 #[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
 struct Stats {
+    time: f64,
     size: u64,
-    mode: u32,
-    mtime_ms: f64,
-    ctime_ms: f64,
-    birthtime_ms: f64,
-    is_file: bool,
-    is_directory: bool,
-    is_symbolic_link: bool,
 }
 
 #[tauri::command(async)]
@@ -154,15 +154,10 @@ fn fs_exists(app: Shared, path: String) -> Res<bool> {
 
 #[tauri::command(async)]
 fn fs_read(app: Shared, window: WebviewWindow, path: String) -> Res<tauri::ipc::Response> {
-    let (shown, real, settings) = {
+    let (shown, real) = {
         let policy = app.policy.read().unwrap();
-        let real = policy.real(&path)?;
-        (policy.absolute(&path)?, real.clone(), policy.is_settings(&real))
+        (policy.absolute(&path)?, policy.real(&path)?)
     };
-    if settings {
-        let all = std::fs::read(&real).map_err(io_err)?;
-        return Ok(tauri::ipc::Response::new(policy::docket_enabled(&all).into_bytes()));
-    }
     if let Some(root) = mark_root(&real) {
         if !real.is_file() {
             return fail("ENOENT", "Docket 프로젝트가 아닙니다");
@@ -179,19 +174,8 @@ fn fs_read(app: Shared, window: WebviewWindow, path: String) -> Res<tauri::ipc::
 #[tauri::command(async)]
 fn fs_stat(app: Shared, path: String) -> Res<Stats> {
     let m = std::fs::metadata(app.readable(&path)?).map_err(io_err)?;
-    let ms = |t: std::io::Result<SystemTime>| {
-        t.ok().and_then(|t| t.duration_since(SystemTime::UNIX_EPOCH).ok()).map_or(0.0, |d| d.as_secs_f64() * 1000.0)
-    };
-    Ok(Stats {
-        size: m.len(),
-        mode: if m.is_dir() { 0o40555 } else { 0o100444 },
-        mtime_ms: ms(m.modified()),
-        ctime_ms: ms(m.modified()),
-        birthtime_ms: ms(m.created()),
-        is_file: m.is_file(),
-        is_directory: m.is_dir(),
-        is_symbolic_link: false,
-    })
+    let time = m.modified().ok().and_then(|t| t.duration_since(SystemTime::UNIX_EPOCH).ok()).map_or(0.0, |d| d.as_secs_f64() * 1000.0);
+    Ok(Stats { time, size: m.len() })
 }
 
 #[tauri::command(async)]
@@ -216,12 +200,7 @@ fn fs_readdir(app: Shared, window: WebviewWindow, path: String) -> Res<Vec<Entry
     for e in std::fs::read_dir(real).map_err(io_err)?.flatten() {
         let Ok(t) = e.file_type() else { continue };
         if files || t.is_dir() {
-            out.push(Entry {
-                name: e.file_name().to_string_lossy().into_owned(),
-                is_file: t.is_file(),
-                is_directory: t.is_dir(),
-                is_symbolic_link: t.is_symlink(),
-            });
+            out.push(Entry { name: e.file_name().to_string_lossy().into_owned(), dir: t.is_dir() });
         }
     }
     Ok(out)
@@ -262,36 +241,53 @@ fn fs_mkdir(app: Shared, window: WebviewWindow, path: String) -> Res<()> {
 
 /* ---------- 실행 ---------- */
 
-/// 필요한 프로그램이 있는지 보드가 묻는 명령. 명령을 실행하지 않고 앱이 찾아 답한다.
+/// 필요한 프로그램이 있는가. 셸을 거치지 않고 앱이 찾는다.
 #[tauri::command(async)]
-fn scan(command: String) -> Res<String> {
-    if command != policy::SCAN {
-        return fail("EPERM", "정해진 명령만 실행합니다");
-    }
-    Ok(run::scan())
+fn kit(app: Shared) -> run::Kit {
+    let claude = app.policy.read().unwrap().claude();
+    run::kit(&claude)
 }
 
-/// 큰 대화 기록의 끝부분. 보드가 기다리는 모양(base64와 끝 표시 `.`)으로 준다.
+/// Docket 플러그인이 켜져 있는가. 설정에는 토큰이 들어 있을 수 있어 이 답만 화면으로 보낸다. 껐으면 거짓, 없으면 빈 값.
 #[tauri::command(async)]
-fn log_tail(app: Shared, args: Vec<String>) -> Res<String> {
-    use base64::{engine::general_purpose::STANDARD, Engine};
-    let (file, size) = app.policy.read().unwrap().log_tail(&args)?;
-    Ok(STANDARD.encode(run::tail(&file, size).map_err(io_err)?) + ".")
+fn plugin(app: Shared, root: String) -> Res<Option<bool>> {
+    let files = app.policy.read().unwrap().settings(&root)?;
+    Ok(policy::docket_enabled(files.iter().map(|f| std::fs::read(f).ok())))
+}
+
+/// 큰 대화 기록의 끝부분.
+#[tauri::command(async)]
+fn log_tail(app: Shared, path: String, size: u64) -> Res<tauri::ipc::Response> {
+    let file = app.policy.read().unwrap().log_tail(&path, size)?;
+    run::tail(&file, size).map(tauri::ipc::Response::new).map_err(io_err)
+}
+
+/// git은 정해진 네 가지로만, 연 프로젝트에서 읽기만 한다. git이 없거나 저장소가 아니면 빈 값.
+fn git(app: &App, root: &str, args: &[&str]) -> Res<Option<String>> {
+    let dir = app.policy.read().unwrap().workdir(root)?;
+    Ok(run::git(args, &dir).ok().filter(|(code, _)| *code == 0).map(|(_, out)| out))
 }
 
 #[tauri::command(async)]
-fn git(app: Shared, args: Vec<String>, cwd: String) -> Res<(i32, String)> {
-    policy::git_args(&args)?;
-    let dir = app.policy.read().unwrap().workdir(&cwd)?;
-    let (code, out) = run::git(&args, &dir)?;
-    Ok((code, if args.iter().any(|a| a == "-U0") { policy::only_documents(&out) } else { out }))
+fn git_diff(app: Shared, root: String, dirs: Vec<String>) -> Res<Option<String>> {
+    Ok(git(&app, &root, &policy::diff_args(&dirs)?)?.map(|out| policy::only_documents(&out)))
 }
 
 #[tauri::command(async)]
-fn pty_spawn(app: Shared, file: String, args: Vec<String>, cwd: String, cols: u16, rows: u16, out: Channel<InvokeResponseBody>) -> Res<u32> {
+fn git_changes(app: Shared, root: String) -> Res<(Option<String>, Option<String>)> {
+    Ok((git(&app, &root, &policy::GIT_COUNT)?, git(&app, &root, &policy::GIT_NEW)?))
+}
+
+#[tauri::command(async)]
+fn git_head(app: Shared, root: String) -> Res<Option<String>> {
+    git(&app, &root, &policy::GIT_LAST)
+}
+
+#[tauri::command(async)]
+fn claude_open(app: Shared, root: String, id: String, again: bool, cols: u16, rows: u16, out: Channel<InvokeResponseBody>) -> Res<u32> {
     let (call, dir) = {
         let policy = app.policy.read().unwrap();
-        (policy.claude_call(&file, &args)?, policy.workdir(&cwd)?)
+        (policy.claude_call(&id, again)?, policy.workdir(&root)?)
     };
     app.sessions.spawn(call, &dir, cols, rows, out)
 }
@@ -391,7 +387,7 @@ fn respond(app: &App, path: &str) -> Response<Vec<u8>> {
     if path != "/" {
         return Response::builder().status(StatusCode::NOT_FOUND).body(Vec::new()).unwrap();
     }
-    let html = app.page().map_or_else(|| GUIDE.as_bytes().to_vec(), |p| p.to_vec());
+    let html = app.page().to_vec();
     Response::builder()
         .header("Content-Type", "text/html; charset=utf-8")
         .header("Content-Security-Policy", board::csp(&html))
@@ -457,7 +453,7 @@ fn main() {
             std::thread::spawn(move || reply.respond(respond(&app, request.uri().path())));
         })
         .invoke_handler(tauri::generate_handler![
-            fs_exists, fs_read, fs_stat, fs_readdir, fs_realpath, fs_mkdir, scan, log_tail, git, pty_spawn, pty_write, pty_resize, pty_kill, open_path, notify,
+            fs_exists, fs_read, fs_stat, fs_readdir, fs_realpath, fs_mkdir, kit, plugin, log_tail, git_diff, git_changes, git_head, claude_open, pty_write, pty_resize, pty_kill, open_path, notify,
             set_icon
         ])
         .setup(|tauri| {

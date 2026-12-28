@@ -22,9 +22,10 @@ fn find_in(path: &std::ffi::OsStr, names: &[&str]) -> Option<PathBuf> {
     std::env::split_paths(path).filter(|d| d.is_absolute()).flat_map(|d| names.iter().map(move |n| d.join(n))).find(|f| f.is_file())
 }
 
-pub fn git(args: &[String], cwd: &Path) -> Res<(i32, String)> {
+pub fn git(args: &[&str], cwd: &Path) -> Res<(i32, String)> {
     let Some(exe) = on_path(&["git.exe"]) else { return fail("ENOENT", "git을 찾지 못했습니다") };
     let out = std::process::Command::new(exe)
+        .args(["--no-optional-locks", "--literal-pathspecs", "-c", "core.quotepath=false"])
         .args(["-c", "core.fsmonitor=false"]) // 저장소 설정에 적힌 프로그램이 실행되지 않게 한다
         .args(args)
         .current_dir(cwd)
@@ -35,42 +36,54 @@ pub fn git(args: &[String], cwd: &Path) -> Res<(i32, String)> {
     Ok((out.status.code().unwrap_or(-1), String::from_utf8_lossy(&out.stdout).into_owned()))
 }
 
-/// Docket 훅에 필요한 Python 3이 실제로 실행되는가. Microsoft Store로 보내는 빈 python.exe는 실행하면 실패한다.
-fn python() -> bool {
-    [("python3.exe", ""), ("python.exe", ""), ("py.exe", "-3")].iter().any(|(name, version)| {
-        let Some(exe) = on_path(&[name]) else { return false };
-        let mut cmd = std::process::Command::new(exe);
-        cmd.args([*version].iter().filter(|v| !v.is_empty())).args(["-I", "-c", "import sys; sys.exit(sys.version_info[0] != 3)"]);
-        succeeds(&mut cmd, Duration::from_secs(4))
-    })
+/// Docket 훅에 필요한 Python 3이 있는가. 확실히 없을 때만 거짓이다.
+/// Microsoft Store로 보내는 빈 python.exe는 실행하면 실패하므로 exe는 실행해 보고, 배치 파일(pyenv 등)은 있으면 된 것으로 본다.
+fn python(find: impl Fn(&[&str]) -> Option<PathBuf>, most: Duration) -> bool {
+    find(&["python3.bat", "python3.cmd", "python.bat", "python.cmd"]).is_some()
+        || [("python3.exe", ""), ("python.exe", ""), ("py.exe", "-3")].iter().any(|(name, version)| {
+            let Some(exe) = find(&[name]) else { return false };
+            let mut cmd = std::process::Command::new(exe);
+            cmd.args([*version].iter().filter(|v| !v.is_empty())).args(["-I", "-c", "import sys; sys.exit(sys.version_info[0] != 3)"]);
+            succeeds(&mut cmd, most) != Some(false)
+        })
 }
 
-fn succeeds(cmd: &mut std::process::Command, most: Duration) -> bool {
+/// 성공했는가. 시간 안에 끝나지 않으면 끝내고 None(알 수 없음)을 준다.
+fn succeeds(cmd: &mut std::process::Command, most: Duration) -> Option<bool> {
     let null = std::process::Stdio::null;
-    let Ok(mut child) = cmd.stdin(null()).stdout(null()).stderr(null()).creation_flags(CREATE_NO_WINDOW).spawn() else { return false };
+    let Ok(mut child) = cmd.stdin(null()).stdout(null()).stderr(null()).creation_flags(CREATE_NO_WINDOW).spawn() else { return Some(false) };
     let from = Instant::now();
     loop {
         match child.try_wait() {
-            Ok(Some(s)) => return s.success(),
+            Ok(Some(s)) => return Some(s.success()),
             Ok(None) if from.elapsed() < most => std::thread::sleep(Duration::from_millis(20)),
             _ => {
                 let _ = child.kill();
                 let _ = child.wait();
-                return false;
+                return None;
             }
         }
     }
 }
 
-/// 보드가 필요한 프로그램을 묻는 명령(policy::SCAN)의 답. 셸을 거치지 않고 찾는다.
-pub fn scan() -> String {
-    let mut out = String::new();
-    for (name, has) in [("claude", on_path(&["claude.exe", "claude.cmd"]).is_some()), ("git", on_path(&["git.exe"]).is_some()), ("python3", python())] {
-        if has {
-            out += &format!("has:{name}\r\n");
-        }
+/// 어느 OS인지와 필요한 프로그램이 있는지
+#[derive(serde::Serialize)]
+pub struct Kit {
+    pub win: bool,
+    pub mac: bool,
+    pub claude: bool,
+    pub git: bool,
+    pub python: bool,
+}
+
+pub fn kit(claude: &Path) -> Kit {
+    Kit {
+        win: true,
+        mac: false,
+        claude: claude.is_file() || on_path(&["claude.exe", "claude.cmd"]).is_some(),
+        git: on_path(&["git.exe"]).is_some(),
+        python: python(on_path, Duration::from_secs(4)),
     }
-    out + "has:end\r\n"
 }
 
 /// 파일의 끝 `most`바이트. 다른 프로그램이 쓰는 중이어도 읽는다.
@@ -296,19 +309,47 @@ mod tests {
     fn a_check_that_hangs_is_cut_off() {
         let from = Instant::now();
         let run = |line: &str| succeeds(std::process::Command::new("cmd").args(["/d", "/c", line]), Duration::from_millis(1500));
-        assert!(run("exit 0") && !run("exit 1") && !run("ping -n 20 127.0.0.1"));
+        assert_eq!((run("exit 0"), run("exit 1"), run("ping -n 20 127.0.0.1")), (Some(true), Some(false), None));
         assert!(from.elapsed() < Duration::from_secs(10));
-        assert!(scan().ends_with("has:end\r\n"));
+        let own = std::env::current_exe().unwrap();
+        assert!(kit(&own).claude && kit(&own).win);
+    }
+
+    #[test]
+    fn python_is_missing_only_when_that_is_certain() {
+        let system = |name: &str| PathBuf::from("C:\\Windows\\System32").join(name);
+        let has = |only: &'static str, file: PathBuf, most| python(move |names| names.contains(&only).then(|| file.clone()), Duration::from_millis(most));
+        assert!(!python(|_| None, Duration::from_secs(1)));
+        assert!(!has("python.exe", system("where.exe"), 4000)); // 실행하면 실패한다 (Microsoft Store로 보내는 빈 파일처럼)
+        assert!(has("python.exe", system("where.exe"), 0)); // 끝나기를 기다리지 못했다
+        assert!(has("python.bat", PathBuf::from("python.bat"), 0));
     }
 
     #[test]
     fn git_reads_a_repository() {
         let t = tempfile::tempdir().unwrap();
-        let g = |a: &[&str]| git(&a.iter().map(|s| s.to_string()).collect::<Vec<_>>(), t.path()).unwrap();
+        let g = |a: &[&str]| git(a, t.path()).unwrap();
         g(&["init", "-q"]);
         assert_ne!(g(&["rev-parse", "HEAD"]).0, 0);
         assert_eq!(g(&["-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "--allow-empty", "-m", "x"]).0, 0);
         let (code, out) = g(&["rev-parse", "HEAD"]);
         assert!(code == 0 && out.trim().len() == 40);
+    }
+
+    #[test]
+    fn git_does_not_run_programs_named_in_the_repository() {
+        let t = tempfile::tempdir().unwrap();
+        let plain = |a: &[&str]| assert!(std::process::Command::new("git").args(a).current_dir(t.path()).output().unwrap().status.success());
+        std::fs::write(t.path().join("a.md"), "x").unwrap();
+        plain(&["init", "-q"]);
+        plain(&["add", "a.md"]);
+        plain(&["-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "-m", "x"]);
+        plain(&["config", "core.fsmonitor", "echo ran > ran.txt; false"]);
+        for a in [&crate::policy::GIT_COUNT[..], &crate::policy::GIT_NEW, &crate::policy::GIT_LAST, &crate::policy::diff_args(&["docs".into()]).unwrap()] {
+            assert_eq!(git(a, t.path()).unwrap().0, 0);
+        }
+        assert!(!t.path().join("ran.txt").exists());
+        plain(&["status"]); // 막지 않으면 실제로 실행되는 설정이다
+        assert!(t.path().join("ran.txt").exists());
     }
 }

@@ -65,22 +65,59 @@ pub struct Question {
     pub hash: String,
 }
 
-/// 띄울 보드를 고른다. 처음 보는 내용이면 `ask`로 묻는다. 쓸 수 있는 것이 없으면 None.
-pub fn choose(store: &mut Store, home: &Path, ask: impl FnOnce(Question) -> bool) -> Option<Vec<u8>> {
-    if let Some((version, file)) = installed(home) {
-        if let Ok(html) = std::fs::read(&file) {
+/// `Old`: 플러그인은 있지만 보드에 연결 층이 없다(0.9.7 이하). 이 앱에서 돌지 않으므로 플러그인을 업데이트하라고 알린다.
+#[derive(Debug, PartialEq)]
+pub enum Choice {
+    Board(Vec<u8>),
+    Old,
+    None,
+}
+
+/// 보드의 연결 층이 이 앱을 찾는가 (index.html의 `connect`)
+fn connects(html: &[u8]) -> bool {
+    const LOOKS_FOR: &[u8] = b"window.docketHost";
+    html.windows(LOOKS_FOR.len()).any(|w| w == LOOKS_FOR)
+}
+
+/// 개발용 빌드에서만, 환경 변수로 지정한 보드. 배포용 빌드에는 이 경로가 없다. 승인은 똑같이 받는다.
+#[cfg(debug_assertions)]
+pub fn picked() -> Option<(String, PathBuf)> {
+    std::env::var_os("DOCKET_BOARD").map(|f| ("개발용".into(), f.into()))
+}
+#[cfg(not(debug_assertions))]
+pub fn picked() -> Option<(String, PathBuf)> {
+    None
+}
+
+/// 보드 대신 보일 안내. `old`면 플러그인을 업데이트하라고, 아니면 설치하라고 알린다.
+pub fn guide(old: bool) -> String {
+    include_str!("guide.html").replace("{{안내}}", if old { "old" } else { "none" })
+}
+
+/// 띄울 보드를 고른다. `picked`가 있으면 설치된 것 대신 쓴다. 처음 보는 내용이면 `ask`로 묻는다.
+pub fn choose(store: &mut Store, home: &Path, picked: Option<(String, PathBuf)>, ask: impl FnOnce(Question) -> bool) -> Choice {
+    let last = store.last_approved().filter(|h| connects(h));
+    let mut old = false;
+    if let Some((version, file)) = picked.or_else(|| installed(home)) {
+        let html = std::fs::read(&file).ok();
+        old = html.as_ref().is_some_and(|h| !connects(h));
+        if let Some(html) = html.filter(|_| !old) {
             let hash = sha256(&html);
             let known = store.config.boards.contains_key(&hash);
-            let before = store.config.boards.get(&store.config.current).cloned();
+            let before = last.as_ref().and_then(|_| store.config.boards.get(&store.config.current).cloned());
             if known || ask(Question { version: version.clone(), before, hash: hash.clone() }) {
                 if !known || store.config.current != hash {
                     let _ = store.approve(&hash, &version, &html);
                 }
-                return Some(html);
+                return Choice::Board(html);
             }
         }
     }
-    store.last_approved()
+    match last {
+        Some(html) => Choice::Board(html),
+        None if old => Choice::Old,
+        None => Choice::None,
+    }
 }
 
 /// 설치된 플러그인의 보드. 설치 목록에 적힌 폴더를 먼저 보고, 없으면 가장 높은 버전을 쓴다.
@@ -127,9 +164,16 @@ pub fn csp(html: &[u8]) -> String {
         }
         rest = &body[end..];
     }
+    // 받아 오는 스크립트는 보드에 적힌 해시(`"….js", "<sha384>"`)와 같을 때만 실행된다. 주소로는 허용하지 않는다
+    for found in text.split(".js\", \"").skip(1) {
+        let hash = found.split('"').next().unwrap_or("");
+        if hash.len() == 64 && STANDARD.decode(hash).is_ok() {
+            hashes += &format!(" 'sha384-{hash}'");
+        }
+    }
     const XTERM: &str = "https://cdn.jsdelivr.net/npm/@xterm/";
     format!(
-        "default-src 'none'; script-src{hashes} {XTERM}; style-src 'unsafe-inline' {XTERM} https://fonts.googleapis.com; \
+        "default-src 'none'; script-src{hashes}; style-src 'unsafe-inline' {XTERM} https://fonts.googleapis.com; \
          font-src https://fonts.gstatic.com; img-src data: blob:; connect-src ipc: http://ipc.localhost; \
          base-uri 'none'; form-action 'none'; frame-src 'none'; frame-ancestors 'none'; object-src 'none'"
     )
@@ -149,33 +193,86 @@ mod tests {
         std::fs::write(home.join(".claude/plugins/installed_plugins.json"), j.to_string()).unwrap();
     }
 
+    fn page(text: &str) -> String {
+        format!("{text} window.docketHost")
+    }
+    fn board(text: &str) -> Choice {
+        Choice::Board(page(text).into())
+    }
+
+    #[test]
+    fn a_board_without_the_layer_is_not_opened() {
+        let t = tempfile::tempdir().unwrap();
+        let (home, data) = (t.path().join("home"), t.path().join("data"));
+        plugin(&home, "0.9.7", "window.claude");
+        assert_eq!(choose(&mut Store::open(data.clone()), &home, None, |_| panic!("묻지 않아야 한다")), Choice::Old);
+        plugin(&home, "0.10.0", &page("new"));
+        let mut store = Store::open(data.clone());
+        store.approve(&sha256(b"window.claude"), "0.9.7", b"window.claude").unwrap(); // 전에 승인했지만 이제 열 수 없는 보드
+        assert_eq!(choose(&mut store, &home, None, |q| { assert_eq!(q.before, None); false }), Choice::None);
+        assert_eq!(choose(&mut store, &home, None, |_| true), board("new"));
+        std::fs::remove_dir_all(home.join(".claude/plugins/cache/ludiclab/docket/0.10.0")).unwrap();
+        assert_eq!(choose(&mut Store::open(data), &home, None, |_| panic!("묻지 않아야 한다")), board("new"));
+    }
+
+    #[test]
+    fn a_picked_board_is_approved_like_any_other() {
+        let t = tempfile::tempdir().unwrap();
+        let (home, file) = (t.path().join("home"), t.path().join("index.html"));
+        plugin(&home, "0.10.0", &page("installed"));
+        std::fs::write(&file, page("mine")).unwrap();
+        let mut store = Store::open(t.path().join("data"));
+        let mine = || Some(("개발용".to_string(), file.clone()));
+        assert_eq!(choose(&mut store, &home, mine(), |q| { assert_eq!(q.version, "개발용"); false }), Choice::None);
+        assert_eq!(choose(&mut store, &home, mine(), |_| true), board("mine"));
+    }
+
+    #[test]
+    fn the_guide_shows_one_of_its_two_parts() {
+        for (old, id) in [(false, "none"), (true, "old")] {
+            let g = guide(old);
+            assert!(g.contains(&format!("<body class=\"{id}\">")) && !g.contains("{{"));
+            assert!(g.contains(&format!("body:not(.{id}) #{id}{{display:none}}")) && g.contains(&format!("<main id=\"{id}\">")));
+        }
+    }
+
+    /// 이 저장소의 보드로 본다. 앱과 보드가 함께 바뀌는지 확인한다.
+    #[test]
+    fn the_board_in_this_repository_works_with_this_app() {
+        let html = include_bytes!("../../../plugins/docket/board/index.html");
+        assert!(connects(html));
+        let c = csp(html);
+        let scripts = c.split(';').find(|p| p.contains("script-src")).unwrap();
+        assert_eq!((scripts.matches("'sha384-").count(), scripts.matches("http").count()), (2, 0), "{scripts}");
+    }
+
     #[test]
     fn new_content_is_asked_once_and_a_refusal_keeps_the_old_one() {
         let t = tempfile::tempdir().unwrap();
         let (home, data) = (t.path().join("home"), t.path().join("data"));
         let no_ask = |_: Question| -> bool { panic!("묻지 않아야 한다") };
-        assert!(choose(&mut Store::open(data.clone()), &home, no_ask).is_none());
+        assert_eq!(choose(&mut Store::open(data.clone()), &home, None, no_ask), Choice::None);
 
-        plugin(&home, "0.6.0", "one");
-        assert!(choose(&mut Store::open(data.clone()), &home, |_| false).is_none());
-        assert_eq!(choose(&mut Store::open(data.clone()), &home, |_| true).unwrap(), b"one");
-        assert_eq!(choose(&mut Store::open(data.clone()), &home, no_ask).unwrap(), b"one");
+        plugin(&home, "0.6.0", &page("one"));
+        assert_eq!(choose(&mut Store::open(data.clone()), &home, None, |_| false), Choice::None);
+        assert_eq!(choose(&mut Store::open(data.clone()), &home, None, |_| true), board("one"));
+        assert_eq!(choose(&mut Store::open(data.clone()), &home, None, no_ask), board("one"));
 
-        plugin(&home, "0.10.0", "two");
+        plugin(&home, "0.10.0", &page("two"));
         let q = |q: Question| { assert_eq!((q.version.as_str(), q.before.as_deref()), ("0.10.0", Some("0.6.0"))); false };
-        assert_eq!(choose(&mut Store::open(data.clone()), &home, q).unwrap(), b"one");
-        assert_eq!(choose(&mut Store::open(data.clone()), &home, |_| true).unwrap(), b"two");
+        assert_eq!(choose(&mut Store::open(data.clone()), &home, None, q), board("one"));
+        assert_eq!(choose(&mut Store::open(data.clone()), &home, None, |_| true), board("two"));
 
         // 같은 버전이라도 내용이 바뀌면 다시 묻는다
-        plugin(&home, "0.10.0", "changed");
-        assert_eq!(choose(&mut Store::open(data.clone()), &home, |_| false).unwrap(), b"two");
+        plugin(&home, "0.10.0", &page("changed"));
+        assert_eq!(choose(&mut Store::open(data.clone()), &home, None, |_| false), board("two"));
 
         std::fs::remove_dir_all(home.join(".claude")).unwrap();
-        assert_eq!(choose(&mut Store::open(data.clone()), &home, no_ask).unwrap(), b"two");
+        assert_eq!(choose(&mut Store::open(data.clone()), &home, None, no_ask), board("two"));
         for f in std::fs::read_dir(data.join("boards")).unwrap() {
             std::fs::write(f.unwrap().path(), "tampered").unwrap();
         }
-        assert!(choose(&mut Store::open(data), &home, no_ask).is_none());
+        assert_eq!(choose(&mut Store::open(data), &home, None, no_ask), Choice::None);
     }
 
     #[test]

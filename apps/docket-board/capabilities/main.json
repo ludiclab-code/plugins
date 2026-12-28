@@ -4,8 +4,8 @@
   "windows": ["main"],
   "permissions": [
     "allow-fs-exists", "allow-fs-read", "allow-fs-readdir", "allow-fs-realpath", "allow-fs-stat", "allow-fs-mkdir",
-    "allow-scan", "allow-log-tail", "allow-git",
-    "allow-pty-spawn", "allow-pty-write", "allow-pty-resize", "allow-pty-kill", "allow-open-path", "allow-notify",
+    "allow-kit", "allow-plugin", "allow-log-tail", "allow-git-diff", "allow-git-changes", "allow-git-head",
+    "allow-claude-open", "allow-pty-write", "allow-pty-resize", "allow-pty-kill", "allow-open-path", "allow-notify",
     "allow-set-icon"
   ]
 }

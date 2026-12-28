@@ -961,6 +961,148 @@ class BoardHost(BoardFiles):
                     self.assertEqual({n: json.loads(a) for n, a in (x.split(" ", 1) for x in seen["sent"]) if n != "app.dock.setIcon"}, want)
 
 
+APP = Path(HERE, "..", "..", "apps", "docket-board")
+
+
+def app_file(name):
+    return (APP / name).read_text(encoding="utf-8")
+
+
+@unittest.skipUnless(shutil.which("node"), "node가 없음")
+class BoardApp(unittest.TestCase):
+    """로컬 보드 앱(apps/docket-board)의 연결 층이 보드의 것과 같은가. 앱의 답은 Rust의 반환 타입대로 만들어 bridge.js에 준다."""
+    P = "C:/p"
+    CALLS = {"read": [P + "/docs/a.md"], "image": [P + "/a.png"], "list": [P + "/docs"], "has": [P + "/a.md"], "stat": [P + "/a.md"], "real": ["~"], "mkdir": [P + "/새것"],
+             "diff": [P, ["docs/plan"]], "changes": [P], "head": [P], "tail": ["~/.claude/projects/a/b.jsonl", 3], "kit": [], "plugin": [P], "claude": [],
+             "open": [P + "/a.md"], "notify": ["글"], "icon": ["data:image/png;base64,AA=="], "allowed": [], "allow": [], "manage": []}
+    SILENT = {"mkdir", "open", "notify", "icon", "manage"}  # 답을 쓰지 않는 기능
+    FIELDS = {"api", "asks", "files", "runs", "install"}
+
+    def rust(self):
+        """앱의 명령: {이름: ({인자: 타입}, 답의 타입)}, 답에 쓰는 구조체: {이름: {필드: 타입}}"""
+        code = app_file("src/main.rs")
+        cmds = {}
+        for name, args, back in re.findall(r"#\[tauri::command\(async\)\]\nfn (\w+)\((.*?)\) -> (.+?) \{\n", code, re.S):
+            args = dict(a.split(": ", 1) for a in re.split(r", (?=\w+: )", args))
+            cmds[name] = ({k: v for k, v in args.items() if v not in ("Shared", "WebviewWindow")}, back)
+        self.assertEqual(len(cmds), code.count("#[tauri::command"), "명령을 다 읽지 못함")
+        structs = {}
+        for rename, name, body in re.findall(r"#\[derive\((?:serde::)?Serialize\)\]\n(#\[serde.*?\]\n)?(?:pub )?struct (\w+) \{\n(.*?)\n\}", code + app_file("src/run.rs"), re.S):
+            self.assertEqual(rename, "", "필드 이름을 바꾸는 설정은 이 시험이 읽지 못함")
+            structs[name] = dict(re.findall(r"^    (?:pub )?(\w+): (.+),$", body, re.M))
+        return cmds, structs
+
+    def sample(self, kind, structs, some):
+        """Rust 타입의 값 하나. some이 거짓이면 Option은 빈 값이다."""
+        kind = kind.strip()
+        m = re.fullmatch(r"(\w+)<(.+)>", kind)
+        if m:
+            of = lambda: self.sample(m[2], structs, some)
+            return {"Res": of, "Vec": lambda: [of()], "Option": lambda: of() if some else None}[m[1]]()
+        if kind == "()":
+            return None
+        if kind.startswith("("):
+            return [self.sample(k, structs, some) for k in re.split(r", (?![^<]*>)", kind[1:-1])]
+        plain = {"bool": True, "String": "글", "u32": 1, "u64": 1, "f64": 1.5, "tauri::ipc::Response": {"바이트": "글"}}
+        return plain[kind] if kind in plain else {k: self.sample(v, structs, some) for k, v in structs[kind.split("::")[-1]].items()}
+
+    def test_commands_registered(self):
+        """앱의 명령은 코드, 등록, 빌드 설정, 권한 네 곳에 같은 이름으로 있다."""
+        names = sorted(self.rust()[0])
+        self.assertEqual(sorted(re.findall(r"\w+", re.search(r"generate_handler!\[(.*?)\]", app_file("src/main.rs"), re.S)[1])), names)
+        self.assertEqual(sorted(re.findall(r'"(\w+)"', app_file("build.rs"))), names)
+        self.assertEqual(sorted(p[6:].replace("-", "_") for p in json.loads(app_file("capabilities/main.json"))["permissions"]), names)
+
+    def hosts(self, some):
+        """두 구현을 같은 값으로 부른 답의 모양과, 앱의 구현이 Rust에 보낸 것."""
+        cmds, structs = self.rust()
+        answers = {name: self.sample(back, structs, some) for name, (_, back) in cmds.items()}
+        exits = re.search(r'format!\("(\{\{.*?\}\})"\)\)\);', app_file("src/run.rs"))[1].replace("{{", "{").replace("}}", "}").replace('\\"', '"').replace("{code}", "3")
+        bridge, guard = app_file("src/bridge.js"), 'if (location.origin !== "http://docket.localhost" || window.top !== window) return;'
+        self.assertEqual(bridge.count(guard), 1)
+        code = "const soft = (p, d) => p.catch(() => d), answers = %s, calls = %s, exits = %s, some = %s;" % tuple(json.dumps(x) for x in (answers, self.CALLS, exits, some)) + r"""
+            globalThis.window = globalThis; globalThis.addEventListener = () => {};
+            globalThis.FileReader = class { readAsDataURL(b) { b.arrayBuffer().then(x => { this.result = "data:x;base64," + Buffer.from(x).toString("base64"); this.onload(); }); } };
+            const sent = [], gits = [], bytes = s => new TextEncoder().encode(s).buffer; let channel;
+            window.__TAURI__ = {core: {Channel: class { constructor() { channel = this; } },
+              invoke: async (name, args = {}) => { sent.push([name, Object.fromEntries(Object.entries(args).map(([k, v]) => [k, v === channel ? "Channel" : v]))]); if (!(name in answers)) throw new Error("없는 명령: " + name); const v = answers[name]; return v?.바이트 ? bytes(v.바이트) : v; }}};
+            const shape = v => v === null ? "null" : v instanceof Uint8Array ? "Uint8Array" : Array.isArray(v) ? v.map(shape) : v instanceof Error ? "오류" : typeof v === "object" ? Object.fromEntries(Object.entries(v).sort().map(([k, x]) => [k, shape(x)])) : typeof v;
+            const child = (text, code) => ({stdout: {on: (n, f) => setTimeout(() => f(text), 1)}, on: (n, f) => { if (n === "close") setTimeout(() => f(code), 5); }, kill: async () => {}}), ears = {};
+            const desktop = {os: {platform: async () => "win32"}, shell: {openPath: async () => {}}, notification: {show: async () => {}}, app: {dock: {setIcon: async () => {}}}, permissions: {state: async () => "granted", request: async () => ({"full-access": "granted"}), manage: async () => {}},
+              fs: {readFile: async f => /settings/.test(f) ? some ? '{"enabledPlugins": {"docket@x": true}}' : "{}" : "글", readdir: async () => [{name: "글", isDirectory: true, isFile: false}], exists: async () => true, stat: async () => ({mtimeMs: 1.5, size: 1}), realpath: async p => p, mkdir: async () => {}},
+              childProcess: {exec: async () => ({stdout: "has:end", code: 0}), spawn: (c, a) => c === "git" ? (gits.push(a), 0) || child("글", some ? 0 : 128) : child("QQ==.", 0)},
+              pty: {spawn: () => ({write: async () => {}, resize: async () => {}, kill: async () => {}, onData: f => { ears.data = f; }, onExit: f => { ears.exit = f; }, onError: f => { ears.error = f; }})}};
+        """ + cut("const API =", "const connect =") + bridge.replace(guard, "") + r"""
+            const see = async (host, end) => { const out = {이름: Object.keys(host).sort(), 답: {}, api: host.api, files: host.files, runs: host.runs}, heard = {};
+              for (const [n, a] of Object.entries(calls)) out.답[n] = await Promise.resolve(host[n](...a)).then(shape, e => "실패: " + e.message);
+              out.plugin = await host.plugin("C:/p"); out.allowed = [await host.allowed(), await host.allow()];
+              const t = (await host.claude())("C:/p", "id", true, 80, 24); out.터미널 = shape(t);
+              t.onData(x => heard.data = shape(x)); t.onExit(x => heard.exit = shape(x)); t.onError(x => heard.error = shape(x));
+              const said = [t.write("글"), t.resize(80, 24), t.kill()]; out.약속 = said.map(p => p instanceof Promise); await Promise.all(said); await end(); out.들은것 = heard; return out; };
+            (async () => { const a = await see(artifactHost(desktop), () => { ears.data("글"); ears.exit({exitCode: 3}); ears.error(new Error("x")); });
+              const b = await see(window.docketHost, async () => { channel.onmessage(bytes("글")); channel.onmessage(exits); });
+              window.__TAURI__.core.invoke = async () => { throw "EPERM: x"; }; b.들은것.error = await new Promise(async ok => (await window.docketHost.claude())("C:/p", "id", false, 80, 24).onError(e => ok(shape(e))));
+              console.log(JSON.stringify([a, b, sent, gits])); })();"""
+        return cmds, run_node(code)
+
+    def test_same_answers(self):
+        """기능의 이름, 답의 필드 이름과 종류, 터미널이 알리는 것이 두 구현에서 같다. git이나 플러그인이 없을 때도 같다."""
+        for some in (True, False):
+            with self.subTest(있음=some):
+                _, (page, app, *_) = self.hosts(some)
+                for host in (page, app):
+                    for name in self.SILENT:
+                        self.assertNotIn("실패", str(host["답"].pop(name)), name)
+                self.assertEqual(app, page)
+                self.assertEqual(set(page["이름"]), set(self.CALLS) | self.FIELDS)
+                self.assertNotIn("실패", str(page["답"]))
+                self.assertEqual((page["plugin"], page["답"]["head"], page["들은것"]), (some, "string" if some else "null", {"data": "string", "exit": {"exitCode": "number"}, "error": "오류"}))
+
+    def test_same_arguments(self):
+        """앱의 구현이 Rust에 보내는 인자의 이름, 종류, 값이 맞고, 쓰지 않는 명령이 없다."""
+        kinds = {"String": str, "bool": bool, "u16": int, "u32": int, "u64": int, "Vec<String>": list, "Channel<InvokeResponseBody>": str}
+        cmds, (_, _, sent, _) = self.hosts(True)
+        self.assertEqual({name for name, _ in sent}, set(cmds))
+        for name, args in sent:
+            self.assertEqual({k: type(v) for k, v in args.items()}, {k: kinds[v] for k, v in cmds[name][0].items()}, name)
+        got = dict(sent)
+        self.assertEqual(got["claude_open"], {"root": self.P, "id": "id", "again": True, "cols": 80, "rows": 24, "out": "Channel"})
+        self.assertEqual(got["log_tail"], dict(zip(("path", "size"), self.CALLS["tail"])))
+        self.assertEqual(got["git_diff"], dict(zip(("root", "dirs"), self.CALLS["diff"])))
+        self.assertEqual([got[c]["root"] for c in ("git_changes", "git_head", "plugin")], [self.P] * 3)
+
+    def test_same_values(self):
+        """종류가 같아 위에서 보이지 않는 것: git 인자와 순서, 끝부분을 읽는 상한, 보드가 이름으로 가르는 오류."""
+        main, policy, run, page = app_file("src/main.rs"), app_file("src/policy.rs"), app_file("src/run.rs"), board_page()
+        words = lambda text: re.findall(r'"([^"]*)"', text)
+        git = {name: words(body) for name, body in re.findall(r"const GIT_(\w+): \[&str; \d+\] = \[(.*?)\];", policy, re.S)}
+        head = words(re.search(r"new\(exe\)\n\s+\.args\(\[(.*?)\]\)", run)[1])
+        order = re.findall(r"policy::GIT_(\w+)", re.search(r"fn git_changes\(.*?\n}", main, re.S)[0])
+        self.assertIn("policy::GIT_LAST", re.search(r"fn git_head\(.*?\n}", main, re.S)[0])
+        _, (_, _, _, gits) = self.hosts(True)
+        self.assertEqual(gits, [head + a for a in (git["DIFF"] + self.CALLS["diff"][1], *(git[n] for n in order), git["LAST"])])
+        steps = re.search(r"\[2e6, 16e6\]", page)
+        self.assertTrue(steps, "보드가 끝부분을 읽는 크기를 바꾸면 이 시험과 앱의 상한도 고친다")
+        self.assertEqual(int(re.search(r"MOST_TAIL: u64 = ([\d_]+)", policy)[1]), 16_000_000)
+        rust = main + policy
+        for code in ("EFBIG", "EPERM", "ENOENT", "EACCES"):
+            self.assertRegex(page, r"/\^?%s/" % code)
+            self.assertIn(f'"{code}"', rust)
+
+    @unittest.skipUnless(find_browser(), "Edge·Chrome·Chromium 없음")
+    def test_notices(self):
+        """앱이 보드보다 오래되면 업데이트하라고만 알린다. 앱에서는 전체 접근 권한을 말하지 않는다."""
+        for api, want, no in (("API - 1", "앱을 업데이트해 주세요", "폴더 고르기"), ("API", "이 앱이 Windows 창으로 한 번 묻습니다", "전체 접근")):
+            with self.subTest(api):
+                fake = "\nwindow.docketHost = {api: %s, asks: false, files: true, runs: true, icon: async () => {}, allowed: async () => 'granted'}; kept['docket.projects'] = '[]';\n" % api.replace("API", re.search(r"^const API = (\d+);", board_page(), re.M)[1])
+                drive = "setTimeout(() => parent.postMessage(JSON.stringify({screens: {}, errors: VIEW.errors, sent: [document.body.innerText], bad: ''}), '*'), 800);"
+                with mock.patch.multiple(board_view, FAKE=board_view.FAKE + fake, DRIVE=drive):
+                    seen = board_view.show(find_browser(), BoardFiles.BOARD, {"files": {}, "git": {}, "now": 1.7e12, "name": "a"}, {"kind": "shot"})
+                self.assertEqual(seen["errors"], [])
+                self.assertIn(want, seen["sent"][0])
+                self.assertNotIn(no, seen["sent"][0])
+
+
 class BoardView(BoardFiles):
     """board_view.py: 보드의 실제 화면을 브라우저에 그려 찍고 비교한다. 화면을 그리는 시험은 브라우저가 없으면 건너뛴다."""
     TOOL = os.path.join(HERE, "board_view.py")

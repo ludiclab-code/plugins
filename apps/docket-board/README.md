@@ -12,7 +12,7 @@ Run `target\release\docket-board.exe` after you [build](#build) it. There is no 
 You need:
 
 - Windows 11 and WebView2 (included in Windows 11)
-- Claude Code and the Docket plugin (checked against board 0.9.7; 0.6.0 or later opens)
+- Claude Code and the Docket plugin, newer than 0.9.7. Boards up to 0.9.7 do not open, and the app asks you to update the plugin
 - Git (shows uncommitted work and the number of changed files) and Python 3 (used by Docket's hooks). The board tells you when one is missing
 - Internet (fonts come from Google Fonts, the terminal from jsdelivr. Offline, default fonts are used, and the terminal and running commands do not work)
 
@@ -47,6 +47,7 @@ TAURI_CONFIG='{"identifier":"local.docket-board-test"}' cargo build --target-dir
 WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9378 target/debug-test/debug/docket-board.exe
 ```
 
+- Open this repository's board instead of the installed plugin's: set `DOCKET_BOARD` to the full path of `plugins/docket/board/index.html`. Only debug builds look at it; you still approve the page.
 - Run code in the page or take a picture (needs Node.js 22; with 20.10 or later add `--experimental-websocket` after `node`): `node tools/cdp.mjs 9378 --shot out.png 'return document.title'`
 - Read and answer the Windows confirmation: `powershell -ExecutionPolicy Bypass -File tools/dialog.ps1 <pid> read|yes|no`
 - When you start it from inside Claude Code, remove the `CLAUDE*` and `ANTHROPIC*` environment variables.
@@ -59,25 +60,24 @@ Everything is checked in Rust ([src/policy.rs](src/policy.rs)).
 | Feature | Allowed |
 | --- | --- |
 | Reading files | `.md`, pictures (png, jpg, webp, gif) and `docs/.docket.json` (`.ld.json`) of open projects, those projects' Claude Code transcripts, and plan documents in `~/.claude/plans`. Up to 10 MB per file; only the end of a larger transcript is read. Links are judged by their real location |
-| Claude Code settings | Only whether the Docket plugin is enabled, from `settings.json` in `~/.claude` and `settings.json` or `settings.local.json` in open projects. Nothing else in them reaches the page |
+| Claude Code settings | The page cannot read them. The app looks in `settings.json` in `~/.claude` and `settings.json` or `settings.local.json` in open projects, and answers only whether the Docket plugin is enabled |
 | Browsing folders | Outside open projects, only the names of subfolders. Network paths (`\\server`) are refused |
-| git | The board's `diff HEAD`, `diff HEAD --numstat`, `ls-files --others` and `rev-parse HEAD`. Only the `.md` parts of a diff reach the page |
-| Running programs | Only opening Claude Code with `--resume` or `--session-id`. Two things the board would do through a shell and PowerShell (checking installed programs, reading the end of a large transcript) are done by the app itself, without a shell |
+| git | Only `diff HEAD`, `diff HEAD --numstat`, `ls-files --others` and `rev-parse HEAD`, with arguments the app sets. Only the `.md` parts of a diff reach the page |
+| Running programs | Only opening Claude Code with `--resume` or `--session-id`. The page sends a conversation ID, never a program or command text. To see whether Python 3 is installed, the app runs a fixed check with the Python on PATH |
 | Opening files | `.md`, pictures and `.html` (`.htm`) of open projects |
 | Opening links | `https` addresses the board opens in a new window. They open in the default browser |
 | Writing or deleting files | Only creating one empty folder through `새 폴더에서 시작하기` (start in a new folder), confirmed in a Windows dialog |
 
 - It opens no network port.
-- Only the scripts that were in the board and the `@xterm` packages on jsdelivr can run. The hashes written in the board check that the terminal files have not changed.
+- Only the scripts that were in the board and the terminal files whose hashes are written in the board can run.
 - **Claude Code itself, once started, is not restricted by this app.** What it does follows Claude Code's own permission checks.
 - If a repository's settings define git filters (LFS and others), `git diff` may run them.
 
 ## Differences from the artifact app
 
-- Instead of a permission prompt, you get the board approval and project confirmations. "Claude가 전체 접근 권한을 묻습니다" (Claude asks for full access) on the first screen is the board's own text, so it still appears.
-- If you answer No to a project confirmation, the board says it has no permission to read the files ("파일을 읽을 권한이 없습니다"). To open it again, press `이동` (go) and choose the folder.
+- Instead of a permission prompt, you get the board approval and project confirmations.
+- If you answer No to a project confirmation, the board says that you chose not to open it ("이 앱에서 열기로 하지 않은 폴더"). To open it again, press `이동` (go) and choose the folder.
 - F5 and Ctrl+R are blocked, because reloading the page would end a running Claude Code.
-- The board's `선택(Enter)` (select) button has a bug: it sends a line break instead of Enter. `bridge.js` corrects it.
 
 ## What it stores
 
@@ -99,13 +99,13 @@ To withdraw all project approvals, close the app and delete `%APPDATA%\local.doc
 | `src/board.rs` | Finding and approving the board, content security policy (CSP) |
 | `src/run.rs` | Running git, checking installed programs, reading the end of transcripts, the Claude Code terminal |
 | `src/main.rs` | Window, commands, confirmations, notifications |
-| `src/bridge.js` | The `window.claude.use("desktop")` the board looks for |
-| `src/guide.html` | Shown when there is no board |
+| `src/bridge.js` | The `window.docketHost` the board looks for: the app's side of the connection layer (연결 층) in the board |
+| `src/guide.html` | Shown when there is no board, or the board is too old |
 | `tools/` | Scripts for checking the running app |
 
 [ADR-0002](../../docs/decisions/0002-local-board-app.md) (Korean) explains why this app exists and what was decided.
 
-If a new board version starts using an API or internet address that is not listed here, that feature does not work until this app is updated.
+The names, arguments and answers of the connection layer are described in a comment in `plugins/docket/board/index.html`. Change the board and this app together; `python tools/docket-test/test_hooks.py` checks that they match. When a newer board needs more than this app has, the board asks you to update the app. A new internet address in the board does not work until this app allows it.
 
 The board file belongs to the Docket plugin and is licensed under CC BY-ND 4.0. The app opens the board of the installed plugin; neither the app folder nor the exe contains it.
 
@@ -127,7 +127,7 @@ Docket 플러그인에 들어 있는 보드 화면을 Claude 아티팩트 앱 �
 필요한 것:
 
 - Windows 11과 WebView2 (Windows 11에는 들어 있음)
-- Claude Code와 Docket 플러그인 (보드 0.9.7에 맞춰 확인함. 0.6.0 이상이면 열림)
+- Claude Code와 0.9.7보다 새로운 Docket 플러그인. 0.9.7까지의 보드는 열지 않고 플러그인을 업데이트하라고 알려 줌
 - Git (커밋 여부와 바뀐 파일 수 표시에 씀), Python 3 (Docket 훅에 씀). 없으면 보드가 알려 줌
 - 인터넷 (글꼴은 Google Fonts, 터미널은 jsdelivr에서 받음. 오프라인에서는 기본 글꼴로 나오고 터미널과 명령 실행이 안 됨)
 
@@ -162,6 +162,7 @@ TAURI_CONFIG='{"identifier":"local.docket-board-test"}' cargo build --target-dir
 WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9378 target/debug-test/debug/docket-board.exe
 ```
 
+- 설치한 플러그인 대신 이 저장소의 보드를 열기: 환경 변수 `DOCKET_BOARD`에 `plugins/docket/board/index.html`의 전체 경로를 넣습니다. 디버그 빌드에서만 되고, 보드 승인은 똑같이 받습니다.
 - 화면에서 코드를 실행하거나 찍기 (Node.js 22 필요. 20.10부터는 `node` 뒤에 `--experimental-websocket`을 붙임): `node tools/cdp.mjs 9378 --shot out.png 'return document.title'`
 - Windows 확인 창을 읽고 누르기: `powershell -ExecutionPolicy Bypass -File tools/dialog.ps1 <pid> read|yes|no`
 - Claude Code 안에서 켤 때는 `CLAUDE*`, `ANTHROPIC*` 환경 변수를 빼고 실행합니다.
@@ -174,25 +175,24 @@ WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9378 target/debug-
 | 기능 | 허용하는 것 |
 | --- | --- |
 | 파일 읽기 | 연 프로젝트의 `.md`, 그림(png, jpg, webp, gif), `docs/.docket.json`(`.ld.json`), 그 프로젝트의 Claude Code 대화 기록, `~/.claude/plans`의 계획 문서. 한 파일에 10MB까지이고, 더 큰 대화 기록은 끝부분만 읽음. 링크는 실제 위치로 판단함 |
-| Claude Code 설정 | `~/.claude`와 연 프로젝트의 `settings.json`, `settings.local.json`에서 Docket 플러그인을 켰는지만. 나머지 내용은 화면으로 보내지 않음 |
+| Claude Code 설정 | 화면에서는 읽을 수 없음. 앱이 `~/.claude`의 `settings.json`과 연 프로젝트의 `settings.json`, `settings.local.json`을 보고 Docket 플러그인을 켰는지만 답함 |
 | 폴더 보기 | 연 프로젝트 밖에서는 하위 폴더 이름만. 네트워크 경로(`\\서버`)는 거절 |
-| git | 보드가 쓰는 `diff HEAD`, `diff HEAD --numstat`, `ls-files --others`, `rev-parse HEAD`. diff 내용은 `.md` 부분만 화면으로 보냄 |
-| 실행 | Claude Code를 `--resume`이나 `--session-id`로 여는 것만. 보드가 셸과 PowerShell로 하려는 두 가지(설치 확인, 큰 기록의 끝 읽기)는 셸 없이 앱이 직접 함 |
+| git | `diff HEAD`, `diff HEAD --numstat`, `ls-files --others`, `rev-parse HEAD`만. 인자는 앱이 정함. diff 내용은 `.md` 부분만 화면으로 보냄 |
+| 실행 | Claude Code를 `--resume`이나 `--session-id`로 여는 것만. 화면은 대화 번호만 보내고, 실행할 프로그램이나 명령의 글은 보내지 않음. Python 3이 있는지는 PATH의 Python으로 정해진 확인만 실행해 봄 |
 | 파일 열기 | 연 프로젝트의 `.md`, 그림, `.html`(`.htm`) |
 | 링크 열기 | 보드가 새 창으로 여는 `https` 주소. 기본 브라우저로 염 |
 | 파일 쓰기·지우기 | `새 폴더에서 시작하기`로 빈 폴더 하나를 만드는 것만. Windows 창으로 확인받음 |
 
 - 네트워크 포트를 열지 않습니다.
-- 보드에 원래 들어 있던 스크립트와 jsdelivr의 `@xterm` 패키지만 실행됩니다. 터미널 파일이 바뀌지 않았는지는 보드에 적힌 해시로 확인합니다.
+- 보드에 원래 들어 있던 스크립트와, 보드에 적힌 해시와 내용이 같은 터미널 파일만 실행됩니다.
 - **앱이 띄운 Claude Code 자체는 제한하지 않습니다.** Claude Code가 하는 일은 Claude Code의 권한 확인을 따릅니다.
 - 저장소 설정에 git 필터(LFS 등)가 있으면 `git diff`가 그 필터를 실행할 수 있습니다.
 
 ## 원래 아티팩트 앱과 다른 점
 
-- 권한 창 대신 보드 승인 창과 프로젝트 확인 창이 나옵니다. 첫 화면의 "Claude가 전체 접근 권한을 묻습니다"는 보드에 적힌 글이라 그대로 보입니다.
-- 프로젝트 확인 창에서 `아니요`를 누르면 보드에는 "파일을 읽을 권한이 없습니다"라고 나옵니다. 다시 열려면 `이동`을 누른 뒤 폴더를 고르세요.
+- 권한 창 대신 보드 승인 창과 프로젝트 확인 창이 나옵니다.
+- 프로젝트 확인 창에서 `아니요`를 누르면 보드에는 "이 앱에서 열기로 하지 않은 폴더"라고 나옵니다. 다시 열려면 `이동`을 누른 뒤 폴더를 고르세요.
 - F5와 Ctrl+R은 막았습니다. 화면을 새로 고치면 돌던 Claude Code가 끝나기 때문입니다.
-- 보드의 `선택(Enter)` 버튼은 Enter 대신 줄바꿈을 보내는 버그가 있어, `bridge.js`에서 바로잡습니다.
 
 ## 저장하는 것
 
@@ -214,13 +214,13 @@ exe만 다른 PC로 옮기면 승인한 보드와 프로젝트 목록, Claude Co
 | `src/board.rs` | 보드 찾기, 승인, 콘텐츠 보안 정책(CSP) |
 | `src/run.rs` | git 실행, 설치 확인, 기록 끝 읽기, Claude Code 터미널 |
 | `src/main.rs` | 창, 명령 연결, 확인 창, 알림 |
-| `src/bridge.js` | 보드가 찾는 `window.claude.use("desktop")` |
-| `src/guide.html` | 보드가 없을 때의 안내 |
+| `src/bridge.js` | 보드가 찾는 `window.docketHost`. 보드의 연결 층을 앱에서 구현한 것 |
+| `src/guide.html` | 보드가 없거나 오래되었을 때의 안내 |
 | `tools/` | 실행 중인 앱을 확인할 때 쓰는 스크립트 |
 
 이 앱을 따로 만든 이유와 정한 것은 [ADR-0002](../../docs/decisions/0002-local-board-app.md)에 있습니다.
 
-보드가 새 버전에서 여기에 없는 API나 다른 인터넷 주소를 쓰기 시작하면 그 기능은 이 앱을 고칠 때까지 동작하지 않습니다.
+연결 층의 이름, 받는 값, 답은 `plugins/docket/board/index.html`의 주석에 적혀 있습니다. 보드와 이 앱은 함께 고치고, 서로 맞는지는 `python tools/docket-test/test_hooks.py`가 확인합니다. 새 보드가 이 앱에 없는 기능을 쓰면 보드가 앱을 업데이트하라고 알려 줍니다. 보드가 다른 인터넷 주소를 쓰기 시작하면 이 앱에서 허용할 때까지 동작하지 않습니다.
 
 보드 파일은 Docket 플러그인의 것이며 CC BY-ND 4.0입니다. 앱은 설치된 플러그인의 보드를 열며, 앱 폴더와 실행 파일에는 보드를 넣지 않습니다.
 

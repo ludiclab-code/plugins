@@ -1,6 +1,6 @@
 # Docket 플러그인 기술 스택
 
-- 리비전: 1.10   - 상태: 확정   - 최근 개정: 2026-12-28
+- 리비전: 1.11   - 상태: 확정   - 최근 개정: 2026-12-28
 - 근거: [제작 계획](archive/docket/plan.md) 6.3절·8.4절, [README.md](../README.md) 개발 중 시험, `plugins/docket/`의 코드
 - 표기: [가정] 아직 확인 안 됨(확인 방법 적음), [미정] 아직 안 정함
 
@@ -37,6 +37,7 @@
 | 링크 검사 | `python tools/docket-test/check_links.py .` (`docs/`, `CLAUDE.md`, 맨 위 README와 플러그인, 앱의 README) |
 | 앱 시험 | `cargo test --manifest-path apps/docket-board/Cargo.toml` (처음에는 6분쯤, 그 뒤에는 바뀐 만큼만) |
 | 앱 빌드 | `cargo build --release --manifest-path apps/docket-board/Cargo.toml` (처음에는 7분쯤. 결과는 `apps/docket-board/target/release/docket-board.exe`) |
+| 저장소의 보드를 앱에서 열기 | 디버그 빌드(`cargo build`)에서 환경 변수 `DOCKET_BOARD`에 `plugins/docket/board/index.html`의 전체 경로를 넣고 실행 ([앱의 README](../apps/docket-board/README.md)의 "실제 앱에서 확인하기") |
 | 보드 화면 찍기 | `python tools/docket-test/board_view.py shot <저장소> <출력.png> [--tab 목록] [--card T-001] [--press <버튼 글자>]` (Edge, Chrome, Chromium 중 하나가 필요. 버튼이 보내려던 명령은 적기만 하고 실행하지 않는다) |
 | 보드를 고치기 전후 비교 | `python tools/docket-test/board_view.py compare <저장소> <이전 index.html> <이후 index.html> [--out <폴더>]` (같으면 종료 코드 0, 다르거나 화면에 오류가 나면 1, 확인하지 못하면 2) |
 | 문서 사전 점검 | `sh plugins/docket/scripts/docket.sh precheck` |
@@ -61,10 +62,10 @@
 
 | 리비전 | 날짜 | 바뀐 내용 | 이유 |
 | --- | --- | --- | --- |
-| 1.6 | 2026-12-26 | 링크 검사가 보는 파일을 적음 | T-045 |
 | 1.7 | 2026-12-27 | 전체 테스트의 시간을 일지의 기록에 맞춤 | 단계 4 정리 |
 | 1.8 | 2026-12-27 | 보드 화면을 찍고 비교하는 명령을 적음 | T-059 |
 | 1.9 | 2026-12-27 | 전체 테스트의 시간을 일지의 기록에 맞춤 | 단계 5 정리 |
 | 1.10 | 2026-12-28 | 로컬 보드 앱의 기술, 빌드 도구, 명령을 적음 | T-067, ADR-0002 |
+| 1.11 | 2026-12-28 | 저장소의 보드를 앱에서 여는 방법을 적음 | T-070 |
 
 이전 이력: [tech-stack.changelog.md](archive/changelog/tech-stack.changelog.md)
