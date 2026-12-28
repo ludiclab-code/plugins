@@ -11,7 +11,7 @@ A collection of [Claude Code](https://code.claude.com/docs/en/overview) plugins 
 
 | Name | What it does |
 | --- | --- |
-| **Docket** (`docket`) | Document-driven development. It interviews you to write the product, tech stack, design and plan documents, then implements, verifies, reviews and commits one task card at a time. Decisions and history stay in the repository's `docs/`. It includes **Docket Board**, a desktop app that shows the cards of several projects on one screen and lets you hand work to Claude ([details](plugins/docket/README.md)) |
+| **Docket** (`docket`) | Document-driven development. It interviews you to write the product, tech stack, design and plan documents, then implements, verifies, reviews and commits one task card at a time. Decisions and history stay in the repository's `docs/`. It includes **Docket Board**, a desktop app that shows the cards of several projects on one screen and lets you hand work to Claude. On Windows there is also a separate [local app](apps/docket-board/README.md) for it ([details](plugins/docket/README.md)) |
 
 Docket's documents and screens are in Korean.
 
@@ -105,7 +105,7 @@ LudicLab-code가 만드는 [Claude Code](https://code.claude.com/docs/en/overvie
 
 | 이름 | 하는 일 |
 | --- | --- |
-| **Docket** (`docket`) | 문서 주도 개발. 인터뷰로 기획·기술 스택·설계·계획 문서를 만들고, 작업 카드 하나씩 구현·검증·리뷰·커밋한다. 결정과 경과는 저장소의 `docs/`에 남는다. 여러 프로젝트의 카드를 한 화면에서 보고 일을 시키는 데스크톱 앱 **Docket 보드**가 들어 있다 ([설명](plugins/docket/README.md)) |
+| **Docket** (`docket`) | 문서 주도 개발. 인터뷰로 기획·기술 스택·설계·계획 문서를 만들고, 작업 카드 하나씩 구현·검증·리뷰·커밋한다. 결정과 경과는 저장소의 `docs/`에 남는다. 여러 프로젝트의 카드를 한 화면에서 보고 일을 시키는 데스크톱 앱 **Docket 보드**가 들어 있다. Windows에서는 따로 받는 [로컬 앱](apps/docket-board/README.md)으로도 쓴다 ([설명](plugins/docket/README.md)) |
 
 Docket의 문서와 화면은 한국어다.
 

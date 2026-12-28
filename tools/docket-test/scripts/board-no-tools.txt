@@ -1,0 +1,2 @@
+# board: 아티팩트 도구가 없는 Windows 세션. run_turns.py --artifacts none
+/docket:board

@@ -19,7 +19,7 @@ Docket is a Claude Code plugin. Say "I want to start a new project" and it inter
 | Git | Commits, and showing cards that still need a commit. On Windows, hooks run with the `sh` in Git for Windows | No commits, and on Windows no hooks |
 | Python 3 | Hooks, document checks and changing card states (standard library only) | Hooks are skipped silently, and skills do the scripts' work themselves |
 | Edge, Chrome or Chromium | Mockup images and comparing the built screen with its mockup | Mockups stay HTML files, and a card with an approved mockup is finished without the comparison only if you accept that |
-| Claude desktop app | Creating and installing Docket Board | Use Docket in Claude Code without the board |
+| Claude desktop app | Creating and installing Docket Board | On Windows, use the [local app](#the-local-app-windows). Otherwise use Docket in Claude Code without the board |
 
 ## Install
 
@@ -76,7 +76,7 @@ If you have a clone of this repository, you can install from it with `claude plu
 | `/docket:status` | Where the project stands and what to do next |
 | `/docket:find` | Find an earlier decision and its reason |
 | `/docket:ui` | UI mockups: make, change, approve |
-| `/docket:board` | Create or update Docket Board |
+| `/docket:board` | Create or update Docket Board, or get the Windows app |
 
 ## Options
 
@@ -164,11 +164,11 @@ When a phase has cards that make or change a screen, `/docket:plan` asks once wh
 
 Docket Board (`Docket 보드`) shows task cards and status like an issue tracker. You can see several projects in one place and hand work to Claude Code with the buttons on a card. Docket works fine without it.
 
-The board is a Claude artifact that you install on your computer as an app from the Claude desktop app. Its file ([`board/index.html`](board/index.html)) has shipped with the plugin since 0.6.0, and the artifact is created in your own account, private to you.
+The board is a Claude artifact that you install on your computer as an app from the Claude desktop app. Its file ([`board/index.html`](board/index.html)) has shipped with the plugin since 0.6.0, and the artifact is created in your own account, private to you. On Windows you can use the [local app](#the-local-app-windows) instead, for example where full access is not allowed.
 
 ### First use
 
-1. Run `/docket:board` in Claude Code in the Claude desktop app, from any folder. Claude creates the board artifact and gives you a link.
+1. Run `/docket:board` in Claude Code in the Claude desktop app, from any folder. On Windows it first asks which way you want; choose the artifact. Claude creates the board artifact and gives you a link.
 2. Open the artifact in the Claude desktop app and press `앱으로 설치` (install as app). If there is no button, choose "Install as app" in the page's menu.
 3. Open the installed app, press `폴더 고르기` (choose folder) and allow full access. The board needs it to read documents and open Claude Code. Allow notifications too if you want to be told when an answer is needed.
 4. Choose the folder of a project that uses Docket. To open more, press `프로젝트 추가` (add project) on the left. The board remembers the folders.
@@ -180,6 +180,24 @@ To hand over work from a card, Claude Code and this plugin must be on that compu
 - Without Git or Python 3 it does not stop you. It says so in one line above the input box, and `자세히` (details) shows how to install them.
 
 You can also choose a `docs` folder on the web without installing the app and read it once, but there is no automatic refresh and you cannot run commands.
+
+### The local app (Windows)
+
+It opens the same board, taken from the installed plugin, without an artifact. The screens and the way you hand over work are the same.
+
+| | Artifact | Local app |
+| --- | --- | --- |
+| Where it comes from | Claude creates it in your account | You download one exe from GitHub |
+| Permission | Full access, asked by Claude | A Windows dialog for each project. It mainly reads that project's documents, pictures and Claude Code conversations ([what it allows](https://github.com/ludiclab-code/plugins/blob/main/apps/docket-board/README.md)). Claude Code opened from it follows its own permission settings |
+| Updating the board | Run `/docket:board` again | [Update the plugin](#install) and restart the app. It asks whether to use the new board |
+| Runs on | Windows, macOS | Windows 11 |
+
+1. Download `docket-board.exe` from the newest release named `docket-board-v…` on the [releases page](https://github.com/ludiclab-code/plugins/releases). There is no installer.
+2. Open PowerShell in the download folder and compare `Get-FileHash docket-board.exe` with the SHA-256 in the release notes. Upper or lower case does not matter.
+3. Start it. The exe is not signed, so Windows may warn you. Only if the SHA-256 matches, choose `More info` and then `Run anyway`.
+4. Answer whether to use the installed plugin's board, press `폴더 고르기` (choose folder), and confirm the project folder.
+
+Claude Code and this plugin, newer than 0.9.7, must be on that computer. With an older plugin, update it first. If a new board needs a newer app, the board tells you. To remove the app, delete the exe, the two folders and the one registry key listed in the [app's README](https://github.com/ludiclab-code/plugins/blob/main/apps/docket-board/README.md), which also says what the app is allowed to do.
 
 ### Starting a new project from the board
 
@@ -197,7 +215,7 @@ Update the plugin as described under [Install](#install), then follow the steps 
 
 ### Updating the board
 
-Updating the plugin does not change a board you already made. After updating the plugin, run `/docket:board` again and it replaces the same artifact with the new version. You do not need to reinstall the app, but it asks for permission again and any work running in the board is cut off. Update when nothing is running.
+This is for the artifact; the [local app](#the-local-app-windows) follows the plugin. Updating the plugin does not change an artifact board you already made. After updating the plugin, run `/docket:board` again and it replaces the same artifact with the new version. You do not need to reinstall the app, but it asks for permission again and any work running in the board is cut off. Update when nothing is running.
 
 ### Screens
 
@@ -291,7 +309,7 @@ The exact terms are in [LICENSE](LICENSE).
 | Git | 커밋, 커밋이 남은 카드 표시. Windows에서는 Git for Windows의 `sh`로 훅을 돌린다 | 커밋을 할 수 없고, Windows에서는 훅도 동작하지 않는다 |
 | Python 3 | 훅과 문서 점검, 카드 상태 바꾸기 (표준 라이브러리만 쓴다) | 훅은 조용히 건너뛰고, 스킬은 스크립트가 하던 일을 직접 한다 |
 | Edge, Chrome, Chromium 중 하나 | 시안 이미지 만들기, 구현 화면을 시안과 비교하기 | 시안은 HTML로만 남고, 시안을 확정한 카드는 비교 없이 끝내도 된다고 해야 완료된다 |
-| Claude 데스크톱 앱 | Docket 보드를 만들고 설치할 때 | 보드 없이 Claude Code에서 쓴다 |
+| Claude 데스크톱 앱 | Docket 보드를 만들고 설치할 때 | Windows에서는 [로컬 앱](#로컬-앱-windows)을 쓴다. 그 밖에는 보드 없이 Claude Code에서 쓴다 |
 
 ## 설치
 
@@ -348,7 +366,7 @@ claude plugin update docket@ludiclab
 | `/docket:status` | 현황과 다음 할 일 |
 | `/docket:find` | 지난 결정과 이유 찾기 |
 | `/docket:ui` | UI 시안 만들기, 고치기, 확정 |
-| `/docket:board` | Docket 보드 만들기와 업데이트 |
+| `/docket:board` | Docket 보드 만들기와 업데이트, Windows 앱 안내 |
 
 ## 옵션
 
@@ -425,11 +443,11 @@ claude plugin update docket@ludiclab
 
 작업 카드와 현황을 이슈 트래커처럼 보여 주는 화면이다. 여러 프로젝트를 한곳에서 보고, 카드의 버튼으로 Claude Code에 일을 시킨다. 없어도 Docket을 쓰는 데 지장은 없다.
 
-보드는 Claude 아티팩트이며 Claude 데스크톱 앱에서 이 컴퓨터에 앱으로 설치해 쓴다. 파일([`board/index.html`](board/index.html))은 0.6.0부터 플러그인에 들어 있고, 아티팩트는 사용자 자신의 계정에 비공개로 만들어진다.
+보드는 Claude 아티팩트이며 Claude 데스크톱 앱에서 이 컴퓨터에 앱으로 설치해 쓴다. 파일([`board/index.html`](board/index.html))은 0.6.0부터 플러그인에 들어 있고, 아티팩트는 사용자 자신의 계정에 비공개로 만들어진다. Windows에서는 대신 [로컬 앱](#로컬-앱-windows)을 쓸 수 있다. 전체 접근 권한을 쓸 수 없는 PC가 그런 경우다.
 
 ### 처음 쓰기
 
-1. Claude 데스크톱 앱의 Claude Code에서 `/docket:board`를 실행한다. 어느 폴더에서든 된다. Claude가 보드 아티팩트를 만들고 링크를 준다.
+1. Claude 데스크톱 앱의 Claude Code에서 `/docket:board`를 실행한다. 어느 폴더에서든 된다. Windows에서는 어느 쪽으로 할지 먼저 묻는데, 아티팩트를 고른다. Claude가 보드 아티팩트를 만들고 링크를 준다.
 2. Claude 데스크톱 앱에서 그 아티팩트를 열고 `앱으로 설치`를 누른다. 버튼이 없으면 페이지 메뉴의 "앱으로 설치"(Install as app)를 고른다.
 3. 설치한 앱을 열고 `폴더 고르기`를 누른 뒤 전체 접근 권한을 허용한다. 문서를 읽고 Claude Code를 여는 데 필요하다. 알림도 허용하면 답이 필요할 때 알려 준다.
 4. Docket을 쓰는 프로젝트 폴더를 고른다. 더 열려면 왼쪽의 `프로젝트 추가`를 누른다. 고른 폴더는 기억한다. 새 프로젝트는 아래처럼 보드에서 시작한다.
@@ -441,6 +459,24 @@ claude plugin update docket@ludiclab
 - Git이나 Python 3이 없으면 막지 않고 입력창 위에 한 줄로 알린다. `자세히`에 설치 방법이 나온다.
 
 앱으로 설치하지 않아도 웹에서 `docs` 폴더를 골라 한 번 읽어 볼 수는 있지만, 자동 갱신과 명령 실행은 되지 않는다.
+
+### 로컬 앱 (Windows)
+
+아티팩트 없이, 설치된 플러그인의 같은 보드를 연다. 화면과 일을 시키는 방법은 같다.
+
+| | 아티팩트 | 로컬 앱 |
+| --- | --- | --- |
+| 받는 곳 | Claude가 내 계정에 만든다 | GitHub에서 exe 하나를 받는다 |
+| 권한 | Claude가 전체 접근 권한을 묻는다 | 프로젝트마다 Windows 창으로 묻는다. 주로 그 프로젝트의 문서, 그림, Claude Code 대화를 읽는다 ([허용 범위](https://github.com/ludiclab-code/plugins/blob/main/apps/docket-board/README.md)). 앱이 연 Claude Code는 자기 권한 설정을 따른다 |
+| 보드 업데이트 | `/docket:board`를 다시 실행한다 | [플러그인을 업데이트](#설치)하고 앱을 다시 켠다. 새 보드를 쓸지 앱이 묻는다 |
+| 쓸 수 있는 곳 | Windows, 맥 | Windows 11 |
+
+1. [릴리스](https://github.com/ludiclab-code/plugins/releases)에서 이름이 `docket-board-v…`인 가장 새로운 것의 `docket-board.exe`를 받는다. 설치 과정은 없다.
+2. PowerShell을 받은 폴더에서 열고 `Get-FileHash docket-board.exe`의 값을 릴리스 설명의 SHA-256과 비교한다. 대소문자는 달라도 된다.
+3. 실행한다. 서명이 없어 Windows가 경고할 수 있다. SHA-256이 같을 때만 `추가 정보`를 누르고 `실행`을 누른다.
+4. 설치된 플러그인의 보드를 쓸지 답하고, `폴더 고르기`를 누른 뒤 그 프로젝트 폴더를 열지 답한다.
+
+Claude Code와 0.9.7보다 새로운 이 플러그인이 그 컴퓨터에 있어야 한다. 그보다 오래된 플러그인이면 먼저 업데이트한다. 새 보드에 더 새로운 앱이 필요하면 보드가 알려 준다. 앱을 지우려면 exe와 [앱의 README](https://github.com/ludiclab-code/plugins/blob/main/apps/docket-board/README.md)에 적힌 폴더 두 개, 레지스트리 키 하나를 지운다. 앱이 할 수 있는 일도 거기에 있다.
 
 ### 새 프로젝트를 보드에서 시작하기
 
@@ -465,7 +501,7 @@ Claude Code를 다시 시작하거나 `/reload-plugins`를 실행하면 `/docket
 
 ### 보드 업데이트
 
-플러그인을 업데이트해도 이미 만든 보드는 저절로 바뀌지 않는다. 플러그인을 업데이트한 뒤 `/docket:board`를 다시 실행하면 같은 아티팩트를 새 버전으로 바꾼다. 앱을 다시 설치할 필요는 없지만 권한을 다시 묻고, 보드에서 돌던 작업은 끊긴다. 작업이 없을 때 업데이트한다.
+아티팩트로 만든 보드의 경우다. [로컬 앱](#로컬-앱-windows)은 플러그인을 따라간다. 플러그인을 업데이트해도 이미 만든 아티팩트 보드는 저절로 바뀌지 않는다. 플러그인을 업데이트한 뒤 `/docket:board`를 다시 실행하면 같은 아티팩트를 새 버전으로 바꾼다. 앱을 다시 설치할 필요는 없지만 권한을 다시 묻고, 보드에서 돌던 작업은 끊긴다. 작업이 없을 때 업데이트한다.
 
 ### 화면
 

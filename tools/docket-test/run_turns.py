@@ -1,7 +1,10 @@
 """Docket 스킬 무인 시험: 대본의 사용자 메시지를 한 턴씩 `claude -p --resume`으로 보낸다.
 
 사용법:
-  python tools/docket-test/run_turns.py <대본.txt> <연습 저장소> <결과.txt> [--claude <claude 경로>] [--resume <세션 ID>]
+  python tools/docket-test/run_turns.py <대본.txt> <연습 저장소> <결과.txt> [--claude <claude 경로>] [--resume <세션 ID>] [--artifacts none|empty|board]
+
+  --artifacts: 계정의 진짜 아티팩트 대신 가짜를 쓴다(fake_artifacts.py). none은 아티팩트 도구가 없는 세션, empty는 만든 것이 없는 계정, board는 옛 Docket 보드가 있는 계정이다.
+  받은 요청은 결과 파일 옆의 <결과.txt>.calls에 적힌다.
 
 대본 형식: 사용자 메시지 하나가 한 줄. 빈 줄과 '#'로 시작하는 줄은 건너뛴다.
   `@until <문구> @send <메시지>`: 직전 답에 <문구>가 나올 때까지 <메시지>를 되풀이해 보낸다 (최대 15턴).
@@ -20,16 +23,26 @@ def main():
     ap.add_argument("--claude", default=shutil.which("claude") or os.path.expanduser("~/.local/bin/claude.exe"))
     ap.add_argument("--resume", default=None)
     ap.add_argument("--tools", default=TOOLS, help="허용 도구 목록 (기본: 문서 작업용)")
+    ap.add_argument("--artifacts", choices=["none", "empty", "board"])
     a = ap.parse_args()
     with open(a.script, encoding="utf-8") as f:
         msgs = [l.rstrip("\n") for l in f if l.strip() and not l.startswith("#")]
+    extra, tools = [], a.tools
+    if a.artifacts:
+        calls = os.path.abspath(a.out) + ".calls"
+        if not a.resume and os.path.exists(calls):
+            os.remove(calls)
+        fake = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fake_artifacts.py")
+        servers = {} if a.artifacts == "none" else {"claude-artifacts": {"command": sys.executable, "args": [fake, a.artifacts, calls]}}
+        extra = ["--strict-mcp-config", "--mcp-config", json.dumps({"mcpServers": servers})]
+        tools += ",mcp__claude-artifacts"
     sid = a.resume
     last = ""
     i = 0
     def send(m, log):
         nonlocal sid, last, i
         cmd = [a.claude, "-p", m, "--plugin-dir", PLUGIN_DIR, "--output-format", "json",
-               "--permission-mode", "acceptEdits", "--allowedTools", a.tools]
+               "--permission-mode", "acceptEdits", "--allowedTools", tools] + extra
         if sid:
             cmd += ["--resume", sid]
         r = subprocess.run(cmd, cwd=a.sandbox, capture_output=True, text=True, encoding="utf-8")
