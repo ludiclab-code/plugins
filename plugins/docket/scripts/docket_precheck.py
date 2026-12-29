@@ -10,7 +10,6 @@
 묶음 검증 줄 `- 묶음 B1 (T-012, T-013): <느린 검증> — 대기`의 형식·카드·위치·상태).
 종료 코드 0 = 문제 없음, 1 = 문제 있음(.docket.json의 잘못된 값 포함), 2 = Docket 저장소가 아님. 표준 라이브러리만 쓴다.
 """
-import fnmatch
 import os
 import re
 import sys
@@ -175,7 +174,7 @@ class Check:
             for line in lines:
                 cell = re.match(r"^\|\s*((?:REQ|NFR)-\d+)\s*\|", line)
                 # 보관한 단계 파일의 준비 점검 표(요구와 작업을 이음)는 열린 단계 파일의 표처럼 정의가 아니다.
-                if cell and kind in ("doc", "archive") and not self.archived_phase(path):
+                if cell and kind in ("doc", "archive") and not self.lay.is_archived_phase(path):
                     target[cell.group(1)].append(path)
                 # 카드 파일의 제목 줄 `# T-001 이름`. 단계 파일 안 옛 카드 본문(`### T-001`)도 정의로 세고
                 # cards()가 옮기라고 알린다. 보관된 옛 단계 파일의 카드도 정의로 센다.
@@ -235,22 +234,11 @@ class Check:
             self.add("작업 카드", where, "; ".join(probs))
         return st
 
-    def archived_phase(self, path):
-        """보관한 단계 파일. 단계 파일의 이름으로 알아보고, `*.md`처럼 이름으로 가릴 수 없으면 든 폴더의 이름(plan이나 원래 폴더)도 본다."""
-        if not path.startswith(self.lay.dir_of("archive")) or self.lay.is_record(path):
-            return False
-        folder, name = os.path.split(path)
-        for g in self.lay.phases:
-            home, n = os.path.split(g)
-            if fnmatch.fnmatchcase(name, n) and (n != "*.md" or os.path.basename(folder) in ("plan", os.path.basename(home))):
-                return True
-        return False
-
     def phase_list(self):
         """단계 목록 (conventions §6): 계획 폴더의 roadmap.md 표 하나에 모든 단계를 적는다."""
         plan = self.lay.dir_of("plan")
         road = plan + "roadmap.md"
-        phases = [p for p in self.docs if self.kind_of(p) == "phase" or self.archived_phase(p)]
+        phases = [p for p in self.docs if self.kind_of(p) == "phase" or self.lay.is_archived_phase(p)]
         if road not in self.docs:
             if phases and self.missing(road):
                 self.add("단계 목록", road, "단계 목록이 없음 (/docket:adopt로 만들 것)")

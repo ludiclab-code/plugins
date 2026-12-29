@@ -61,6 +61,7 @@ def strip_code(text):
 # 링크
 
 LINK = re.compile(r"\[[^\]]*\]\(([^)\s]+)\)")
+REWRITE = re.compile(r"(\]\()([^)\s]+)(\))")  # 링크의 주소만 고쳐 쓸 때 (relocate). LINK와 달리 글은 보지 않는다. 글에 `]`가 들었거나 앞이 코드라 잘렸어도 고친다
 
 
 def link_path(target):
@@ -80,7 +81,7 @@ def link_path(target):
 def link_text(path, was):
     """링크 was를 고쳐 쓸 때 새 경로 path를 적을 글. 링크를 끊거나 다르게 읽히는 글자를 `%`로 적는다.
 
-    was에 그대로 적혀 있던 글자는 두어야 한다: `a_(1).md`는 정상 링크이고, LINK는 첫 `)` 앞까지만 준다."""
+    was에 그대로 적혀 있던 글자는 두어야 한다: `a_(1).md`는 정상 링크이고, REWRITE는 첫 `)` 앞까지만 준다."""
     old = was.split("#")[0]
     keep = {c for c in "()<>?" if c in old} | ({"%"} if link_path(was) == old and link_path(path) == path else set())  # 풀 것이 없는 `%`는 글자 그대로다
     return re.sub(r"[%#?()<>:\s\x00-\x1f]", lambda m: m.group() if m.group() in keep else "".join(f"%{b:02X}" for b in m.group().encode("utf-8")), path)

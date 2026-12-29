@@ -17,13 +17,12 @@ import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from docket_format import card_field, code_spans, link_path, link_text  # noqa: E402
+from docket_format import card_field, code_spans, link_path, link_text, REWRITE  # noqa: E402
 from docket_paths import (  # noqa: E402
     CannotWrite, DEFAULTS, default_root, load_marker, Layout, marker_path, NotUtf8, open_repo, put_back, read_text, stop_not_utf8, write_files)
 
 NEW_PLAN = DEFAULTS["plan"]
 PLAN_FILES = {"roadmap.md", "debt.md", "backlog.md"}
-LINK = re.compile(r"(\]\()([^)\s]+)(\))")
 UNDO = "시작할 때 커밋하지 않은 변경이 없었으므로 git stash -u를 하면 옮기기 전으로 돌아갑니다 (git이 무시하는 파일은 직접 되돌리세요)."
 HISTORY = re.compile(r"^\|\s*\d+\.\d+\s*\|")
 
@@ -141,9 +140,9 @@ class Move:
 
         out, at = [], 0
         for a, b in code_spans(text):  # 코드 안의 [x](y)는 링크가 아니다
-            out += [LINK.sub(link, text[at:a]), text[a:b]]
+            out += [REWRITE.sub(link, text[at:a]), text[a:b]]
             at = b
-        text = "".join(out) + LINK.sub(link, text[at:])
+        text = "".join(out) + REWRITE.sub(link, text[at:])
 
         frozen = f.startswith((self.arc, self.lay.dir_of("log"), self.lay.dir_of("decisions"))) or self.lay.is_record(f)
         if not frozen:

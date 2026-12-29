@@ -326,6 +326,17 @@ class Layout:
                 return True
         return False
 
+    def is_archived_phase(self, path):
+        """보관한 단계 파일. 단계 파일의 이름으로 알아보고, `*.md`처럼 이름으로 가릴 수 없으면 든 폴더의 이름(plan이나 원래 폴더)도 본다."""
+        if not path.startswith(self.dir_of("archive")) or self.is_record(path):
+            return False
+        folder, name = os.path.split(path)
+        for g in self.phases:
+            home, n = os.path.split(g)
+            if fnmatch.fnmatchcase(name, n) and (n != "*.md" or os.path.basename(folder) in ("plan", os.path.basename(home))):
+                return True
+        return False
+
     def doc_dirs(self):
         """문서로 보는 폴더·파일 접두어 (코드와 문서를 가를 때 씀)."""
         out = {"docs/"}
