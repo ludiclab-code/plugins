@@ -320,6 +320,32 @@ class AdoptedDocMissing(AdoptedBase):
             self.assertEqual(self.ran, 0)
 
 
+class OutsideDocs(Base):
+    """문서를 docs/ 밖에 두고 폴더 끝의 /를 적지 않은 저장소의 작업 커밋."""
+
+    def setUp(self):
+        super().setUp()
+        write(self.proj, {"docs/.docket.json": json.dumps({"paths": {"spec": "design", "prd": "product.md", "records": ["old-notes"]}})})
+        git_init(self.proj)
+
+    def warned(self, *names):
+        write(self.proj, {n: "글\n" for n in names})
+        git(self.proj, "add", "-A")
+        code, out, err = self.commit_hook("git commit -m 'T-002 고침'")
+        self.assertEqual((code, err), (0, ""))
+        return "Docket 경고" in out
+
+    def test_documents_only(self):
+        self.assertFalse(self.warned("design/architecture.md", "old-notes/a.md"))
+        self.assertFalse(self.warned("product.md"))
+
+    def test_code_still_warns(self):
+        """이름의 앞부분만 같은 파일과, 파일 하나를 가리키는 값의 옆 파일은 문서가 아니다."""
+        for name in ("designer.py", "design.py", "old-notes.py", "product.md.py", "product/a.py"):
+            with self.subTest(name):
+                self.assertTrue(self.warned(name, "design/architecture.md"))
+
+
 class Launcher(Base):
     def test_no_python(self):
         empty = os.path.join(self.tmp, "bin")

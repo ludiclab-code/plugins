@@ -350,7 +350,7 @@ class Layout:
         """문서로 보는 폴더·파일 접두어 (코드와 문서를 가를 때 씀)."""
         out = {"docs/"}
         for v in list(self.paths.values()) + self.records:
-            out.add(v if v.endswith("/") else v)
+            out.add(v)
         for g in self.phases:
             out.add(g.split("*")[0].rsplit("/", 1)[0] + "/")
         return {d for d in out if d and d != "/"}
@@ -359,6 +359,6 @@ class Layout:
         if path == "CLAUDE.md":
             return True
         for d in self.doc_dirs():
-            if path == d or (d.endswith("/") and path.startswith(d)):
+            if path == d or path.startswith(d.rstrip("/") + "/"):  # 폴더 값은 끝의 `/`가 없어도 폴더다 (`design`). 파일을 가리키는 값에는 아래가 없다
                 return True
         return False
