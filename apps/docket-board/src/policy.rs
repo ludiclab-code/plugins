@@ -347,6 +347,7 @@ fn plain_path(p: &Path) -> PathBuf {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::os::windows::process::CommandExt;
     use std::fs;
 
     const ID: &str = "0a1b2c3d-1111-4222-8333-444455556666";
@@ -432,13 +433,13 @@ mod tests {
         let b = setup();
         // 정션은 관리자 권한 없이 만들 수 있다
         let link = b.root.join("docs\\link");
-        let ok = std::process::Command::new("cmd").args(["/d", "/c", "mklink", "/J"]).arg(&link).arg(b.base.join("work\\other\\docs")).output().unwrap();
+        let ok = std::process::Command::new("cmd").creation_flags(crate::run::CREATE_NO_WINDOW).args(["/d", "/c", "mklink", "/J"]).arg(&link).arg(b.base.join("work\\other\\docs")).output().unwrap();
         assert!(ok.status.success());
         assert!(read(&b, &inside(&b, "docs/link/STATUS.md")).is_err());
         assert!(b.p.openable(&b.p.real(&inside(&b, "docs/link/STATUS.md")).unwrap()).is_err());
         // 정션으로 연 폴더는 실제 폴더가 프로젝트면 된다
         let alias = b.base.join("alias");
-        std::process::Command::new("cmd").args(["/d", "/c", "mklink", "/J"]).arg(&alias).arg(&b.root).output().unwrap();
+        std::process::Command::new("cmd").creation_flags(crate::run::CREATE_NO_WINDOW).args(["/d", "/c", "mklink", "/J"]).arg(&alias).arg(&b.root).output().unwrap();
         assert_eq!(read(&b, &format!("{}/docs/STATUS.md", alias.display())), Ok(()));
     }
 

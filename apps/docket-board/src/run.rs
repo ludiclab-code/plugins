@@ -11,7 +11,7 @@ use std::time::{Duration, Instant};
 use tauri::ipc::{Channel, InvokeResponseBody};
 use windows::Win32::{Foundation::HANDLE, System::{JobObjects::*, Threading::*}};
 
-const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+pub(crate) const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
 /// PATH의 절대 경로 폴더에서만 찾는다. 프로젝트 폴더에 놓인 같은 이름의 파일은 실행하지 않는다.
 pub fn on_path(names: &[&str]) -> Option<PathBuf> {
@@ -339,7 +339,7 @@ mod tests {
     #[test]
     fn git_does_not_run_programs_named_in_the_repository() {
         let t = tempfile::tempdir().unwrap();
-        let plain = |a: &[&str]| assert!(std::process::Command::new("git").args(a).current_dir(t.path()).output().unwrap().status.success());
+        let plain = |a: &[&str]| assert!(std::process::Command::new("git").args(a).current_dir(t.path()).creation_flags(CREATE_NO_WINDOW).output().unwrap().status.success());
         std::fs::write(t.path().join("a.md"), "x").unwrap();
         plain(&["init", "-q"]);
         plain(&["add", "a.md"]);
