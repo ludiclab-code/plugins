@@ -60,12 +60,12 @@ Extra cards, before the cleanup card when needed:
 - If the reviewer said "동작 고정 테스트 먼저", add a card that adds tests pinning current behavior (`종류: 정리`, done criterion: the new tests pass on the current code) and make it the cleanup card's `선행 작업`.
 - If the fix changes the structure the architecture describes (module boundaries, dependency rules), the cleanup card's `선행 작업` includes an ADR via `/docket:decide` and an architecture revision via `/docket:revise`; say so in the card.
 
-Where the cards go:
+Where the cards go: the phase that was reviewed is the open phase STATUS `단계` names, or the track the user or `phase-end` named (ask when several are open and it is not clear).
 
 Each card is a card file with a list line (conventions §6).
 
-- A phase is in progress: write the card files into `plan/phase-N/`, add their list lines to `plan/phase-N.md` and ask where in the order (by default before the next feature task that touches the same files). Update `선행 작업` in the card files of later cards that must wait for the cleanup.
-- Between phases (the last phase was closed): write the card files into `plan/phase-(N+1)/` and their list lines into `plan/phase-(N+1).md` under `## 구조 점검 작업 (YYYY-MM-DD)` (cleanup and 기능 보완 cards alike); create that file from the phase template as `상태: 초안` if missing (`/docket:plan` completes it).
+- That phase is not closed yet (its phase file is not under `archive/`), also when all its cards are `완료`: the cards always go into this phase (conventions §13), never into a later one, even if a draft of the next phase file exists. Write the card files into `plan/phase-N/` and add their list lines to the end of `## 작업` in `plan/phase-N.md`; when other cards are still `대기`, ask where in the order (by default before the next feature task that touches the same files). Where the phase's 완료 기준 or its row in `plan/roadmap.md` names the number of cards, correct it. Update `선행 작업` in the card files of later cards that must wait for the cleanup.
+- Between phases (the last phase was already closed, and the next has no phase file or only a `상태: 초안` one): a closed phase is not opened again. Tell the user, in the message that lists the findings, that the cards go into the next phase for this reason. Write the card files into `plan/phase-(N+1)/` and their list lines into `plan/phase-(N+1).md` under `## 구조 점검 작업 (YYYY-MM-DD)` (cleanup and 기능 보완 cards alike); create that file from the phase template as `상태: 초안` if missing (`/docket:plan` completes it).
 
 Number cards per conventions §3 (search all of `docs/` including `archive/`). Bump the phase file's revision with a history row (이유 `구조 점검 YYYY-MM-DD`).
 
@@ -79,7 +79,7 @@ Number cards per conventions §3 (search all of `docs/` including `archive/`). B
 ## 5. Records and commit
 
 1. Run `sh "${CLAUDE_PLUGIN_ROOT}/scripts/docket.sh" precheck` and fix what it reports in the files you changed (card fields, links, IDs). If it cannot run, check the cards by hand.
-2. Append to `log/YYYY-MM.md` an entry `## 구조 점검 — YYYY-MM-DD` with: 범위 (whole or changed areas, base commit, current `HEAD`), 결과 (R-n with severity and tag), 정리 작업 (R-n → T-NNN), 기능 보완 (R-n → T-NNN), 부채 (R-n → debt.md), 문서 개정 (R-n → `/docket:revise`), 지적 아님 (R-n with the user's reason), 갚은 부채. `/docket:next` counts tasks since this entry.
-3. Update `docs/STATUS.md`: `고칠 문서` (the 문서 개정 findings), 최근 결정 (one line), 다음 작업 if a cleanup card now comes first (only if the user agreed to the order), 위험 if a `차단` or `높음` finding became debt. Then mark the end: `sh "${CLAUDE_PLUGIN_ROOT}/scripts/docket.sh" job 구조점검 끝`.
+2. Append to `log/YYYY-MM.md` an entry `## 구조 점검 — YYYY-MM-DD` with: 범위 (whole or changed areas, base commit, current `HEAD`), 결과 (R-n with severity and tag), 정리 작업 (R-n → T-NNN, every new card ID, the added test cards too; `/docket:phase-end` reads them), 기능 보완 (R-n → T-NNN), 부채 (R-n → debt.md), 문서 개정 (R-n → `/docket:revise`), 지적 아님 (R-n with the user's reason), 갚은 부채. `/docket:next` counts tasks since this entry.
+3. Update `docs/STATUS.md`: `고칠 문서` (the 문서 개정 findings), 최근 결정 (one line), 다음 작업 (the first new card when no other card of the phase is `대기`; otherwise a new card only if the user agreed that it comes first; `phase-N 작업 끝 → /docket:phase-end` when all cards were `완료` and the review made none; between phases it stays `/docket:plan` (단계 N+1), since a draft phase is not started), 위험 if a `차단` or `높음` finding became debt. Then mark the end: `sh "${CLAUDE_PLUGIN_ROOT}/scripts/docket.sh" job 구조점검 끝`.
 4. Show the files and propose the commit `DOC: 구조 점검 (정리 T-NNN…, 부채 n건)` with exactly those files. Commit only after the user says yes. Do not push.
-5. Tell the user the next step: `/docket:next` (the next card, which may be a cleanup card), `/docket:revise 고칠 문서` for 문서 개정 findings, or `/docket:decide` if a cleanup needs an ADR first.
+5. Tell the user the next step: `/docket:next` (the next card, which may be a cleanup card; when these are the last cards of the phase, add that `/docket:phase-end` closes it after them), `/docket:phase-end` when the phase has no card left, `/docket:plan` between phases, `/docket:revise 고칠 문서` for 문서 개정 findings, or `/docket:decide` if a cleanup needs an ADR first. In a `단계 이어서` phase, say that `/docket:next` also does and commits the new cards without asking (`하나만` for one at a time).

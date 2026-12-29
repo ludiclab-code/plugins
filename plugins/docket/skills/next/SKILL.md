@@ -130,7 +130,7 @@ A `막힘` card being resumed goes the same way; its uncommitted work stays out 
 3. `단계 이어서`: go to "Going on through the phase". Otherwise stop. Do not start the next task. Then, in one or two lines:
    - if suggest-clearing is `true`: give the clear hint (conventions §14) for `/docket:next`, which reads STATUS and the next card only;
    - if new-session-per-task is `true`: instead suggest opening a new session named `<next ID> <이름>` for the next task;
-   - structure check: count the tasks completed since the last structure review (the newest log heading `## 구조 점검 — YYYY-MM-DD`; other mentions of 구조 점검 do not count); if it reaches `limits.structureReviewEvery` (default 8), or the reviewer reported a second `[구조]` finding in the same area, recommend `/docket:restructure`;
+   - structure check: count the tasks completed since the last structure review (the newest log heading `## 구조 점검 — YYYY-MM-DD`; other mentions of 구조 점검 do not count); if it reaches `limits.structureReviewEvery` (default 8), or the reviewer reported a second `[구조]` finding in the same area, recommend `/docket:restructure`. When every card of the phase is `완료`, recommend only `/docket:phase-end`: it asks about the review itself;
    - verification batch: if the card command said this was the last card of a batch, or that `검증대기` tasks reached the limit, recommend `/docket:verify <B1>` before the next card;
    - if every card of the phase is `완료`, recommend `/docket:phase-end`; if some are still `검증대기`, recommend `/docket:verify` first.
 

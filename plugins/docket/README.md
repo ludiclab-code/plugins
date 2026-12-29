@@ -71,7 +71,7 @@ If you have a clone of this repository, you can install from it with `claude plu
 | `/docket:revise` | Revise an approved document |
 | `/docket:decide` | Record a big decision as an ADR |
 | `/docket:restructure` | Structure review: find duplication and rule violations and turn them into cleanup cards |
-| `/docket:phase-end` | Close and archive a phase |
+| `/docket:phase-end` | Close and archive a phase. Asks about a structure review first; its cards are finished in the same phase |
 | `/docket:feedback` | Record and handle feedback |
 | `/docket:status` | Where the project stands and what to do next |
 | `/docket:find` | Find an earlier decision and its reason |
@@ -361,7 +361,7 @@ claude plugin update docket@ludiclab
 | `/docket:revise` | 확정된 문서 개정 |
 | `/docket:decide` | 큰 결정을 ADR로 기록 |
 | `/docket:restructure` | 구조 점검. 중복과 규칙 위반을 찾아 정리 카드로 만든다 |
-| `/docket:phase-end` | 단계 정리와 보관 |
+| `/docket:phase-end` | 단계 정리와 보관. 닫기 전에 구조 점검을 할지 묻고, 점검에서 나온 카드는 같은 단계에서 끝낸다 |
 | `/docket:feedback` | 피드백 기록과 처리 |
 | `/docket:status` | 현황과 다음 할 일 |
 | `/docket:find` | 지난 결정과 이유 찾기 |

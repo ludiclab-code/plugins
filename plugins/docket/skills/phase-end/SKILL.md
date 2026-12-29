@@ -1,6 +1,6 @@
 ---
 name: phase-end
-description: Close a development phase of a Docket project - full document review, structure review, a short retrospective, moving lasting constraints into specs or the checklist, archiving the phase file with its card files, replaced ADRs, old history rows and processed feedback without breaking links, raising document status, and a DOC commit. Use when every card of the phase is done, when /docket:next or /docket:status suggests it, or when the user says "단계 정리", "단계 끝", "/docket:phase-end".
+description: Close a development phase of a Docket project - asks about a structure review first, then full document review, a short retrospective, moving lasting constraints into specs or the checklist, archiving the phase file with its card files, replaced ADRs, old history rows and processed feedback without breaking links, raising document status, and a DOC commit. Use when every card of the phase is done, when /docket:next or /docket:status suggests it, or when the user says "단계 정리", "단계 끝", "/docket:phase-end".
 argument-hint: "[단계 번호 (선택)]"
 ---
 
@@ -15,13 +15,18 @@ Before starting, read `../../reference/conventions.md` (relative to this skill's
 1. If neither `docs/.docket.json` nor the older `docs/.ld.json` (conventions §2) exists, say only: "이 저장소는 Docket을 쓰지 않습니다. `/docket:kickoff` 또는 `/docket:adopt`로 시작하세요." and stop.
 2. Read `docs/STATUS.md`, `docs/.docket.json` (paths, conventions §2), `plan/roadmap.md` if it exists, and the phase file (from the argument or STATUS, among `paths.phases`) with the states of its card files (`plan/phase-N/*.md`, conventions §6; the card file is the source, the list line must agree). A named track (`phase-track.md`) closes the same way when the user asks. In an adopted project, checklist lines count too: `- [x]` is 완료, `- [ ]` is 대기.
 3. If STATUS `진행 중` names a special job (conventions §6):
-   - `단계 정리 (단계 N)` (or a track's name): this skill was interrupted. The phase or track to close is the one in the parentheses; it wins over the `단계` line and over item 2, since that line may already name the next phase. Its phase file and cards may already be under `archive/plan/`. Resume it: `git status`, `git diff HEAD` and the log show what is already done (carried cards, document fixes, moved constraints, files under `archive/`, the log entry). Say in one line what is done and where you go on, do not repeat finished steps or ask settled questions again, and re-check items 4-6 only for what is still open. These uncommitted changes are expected.
+   - `단계 정리 (단계 N)` (or a track's name): this skill was interrupted. The phase or track to close is the one in the parentheses; it wins over the `단계` line and over item 2, since that line may already name the next phase. Its phase file and cards may already be under `archive/plan/`. Resume it: `git status`, `git diff HEAD` and the log show what is already done (carried cards, document fixes, moved constraints, files under `archive/`, the log entry). Say in one line what is done and where you go on, do not repeat finished steps or ask settled questions again, and re-check items 4-6 only for what is still open. Item 7 was settled before the mark: do not ask it again; without a review entry in the log, record the review as skipped (`이유를 알 수 없음` when the reason is not known). These uncommitted changes are expected.
    - Another job: say which, and ask whether to finish it or drop it first.
 4. `git status --short` must be clean (all task commits made). If not, stop and say what is uncommitted.
-5. Every card must be `완료`. If some are `검증대기`, stop and recommend `/docket:verify` first (a phase is not closed on unverified work). Do not close a phase with a `진행` or `막힘` card. If some are `대기`, list them and ask: finish them first (`/docket:next`), or carry them to the next phase (item 8).
+5. Every card must be `완료`. If some are `검증대기`, stop and recommend `/docket:verify` first (a phase is not closed on unverified work). Do not close a phase with a `진행` or `막힘` card. If some are `대기`, list them and ask: finish them first (`/docket:next`), or carry them to the next phase (item 9). Cards a structure review made in this phase (named in its log entry, item 7) are finished first (conventions §13): they are never carried. If the user no longer wants one, drop it after item 8: remove its card file and list line, name its ID and the reason in the phase file's history row, and move the finding to `plan/debt.md` (a 기능 보완 card: to `plan/backlog.md`).
 6. `고칠 문서` in STATUS (conventions §9): if lines are left, recommend `/docket:revise 고칠 문서` before closing the phase, so the document review reads corrected documents. Go on if the user prefers to keep them.
-7. Mark the start before the first edit: `sh "${CLAUDE_PLUGIN_ROOT}/scripts/docket.sh" job 단계정리 시작 "단계 N"` (conventions §6, special jobs; for a named track its name). Exit code 3: another special job is named, as in item 3. The Docket board shows the job from this line until step 6.
-8. Carried cards move unchanged (same IDs, `상태: 대기`): `git mv` each card file into `plan/phase-(N+1)/`, and move its list line into `plan/phase-(N+1).md` under `## 넘겨받은 작업 (단계 N)` with the link fixed; create that file from the phase template as `상태: 초안` if it does not exist (`/docket:plan` completes it later), and remove the lines from phase N with a history row.
+7. Structure review, before anything is closed, so that its cards land in this phase (conventions §13). Look at the log after its newest heading `## 구조 점검 — YYYY-MM-DD` (other mentions of 구조 점검 do not count):
+   - No task finished since that entry, or only cards which that entry names as made by the review (정리 작업, 기능 보완; `T-012a` split from such a card counts as that card, and so does a card whose `합친 작업` and own ID are all such cards), and no second `[구조]` finding in the same area was logged since: the review is up to date. Say so in one line, do not ask, and go on.
+   - Otherwise (also when there is no such entry): recommend `/docket:restructure` before closing, with the number of tasks finished since, and ask once: review first, or close without it. An answer already in the user's message counts.
+   - The user wants the review: stop here, with nothing changed. Say that its cards go into this phase, and that `/docket:phase-end` closes the phase once they are done; when `대기` cards were to be carried (item 5), that this is asked again then. For a named track, name it as the phase the cards belong to. Next step: `/docket:restructure`, with the clear hint (conventions §14).
+   - The user skips it, or there is no reviewer agent or nothing to review (no code, no `spec/architecture.md`): go on, and record it as skipped with the reason (step 6.2).
+8. Mark the start before the first edit: `sh "${CLAUDE_PLUGIN_ROOT}/scripts/docket.sh" job 단계정리 시작 "단계 N"` (conventions §6, special jobs; for a named track its name). Exit code 3: another special job is named, as in item 3. The Docket board shows the job from this line until step 6.
+9. Carried cards move unchanged (same IDs, `상태: 대기`): `git mv` each card file into `plan/phase-(N+1)/`, and move its list line into `plan/phase-(N+1).md` under `## 넘겨받은 작업 (단계 N)` with the link fixed; create that file from the phase template as `상태: 초안` if it does not exist (`/docket:plan` completes it later), and remove the lines from phase N with a history row.
 
 If the user drops the closing on the way, take back the edits as they choose, then run `sh "${CLAUDE_PLUGIN_ROOT}/scripts/docket.sh" job 단계정리 끝`.
 
@@ -31,7 +36,7 @@ Run `sh "${CLAUDE_PLUGIN_ROOT}/scripts/docket.sh" precheck` from the repository 
 
 ## 2. Structure review
 
-Recommend running `/docket:restructure` now (agent `docket:structure-reviewer`) and let the user decide; it produces 정리 cards for the next phase and `plan/debt.md` entries. Run it after this skill's commit, as its own `DOC:` commit. If the user declines or the reviewer is not available, record that the structure review was skipped. Do not refactor code in this skill.
+Settled before the start (step 0.7). Do not run or recommend it here or after the commit: this phase is being closed, so new cards could no longer go into it. Do not refactor code in this skill.
 
 ## 3. Retrospective
 
@@ -63,7 +68,7 @@ Move each such rule into the spec section or checklist item where it belongs (wi
 ## 6. Status and records
 
 1. Documents reviewed in step 1 and approved stay or become `확정`; documents still `검토됨` or `초안` are listed for the user.
-2. Append to `log/YYYY-MM.md` an entry `## 단계 N 정리 — YYYY-MM-DD` with: 문서 리뷰 (R-n, fixed / deferred with reasons), 구조 점검 (run / skipped), 회고 (the three parts), 옮긴 제약, archive (what moved), 링크 검사 (evidence), 다음 단계.
+2. Append to `log/YYYY-MM.md` an entry `## 단계 N 정리 — YYYY-MM-DD` with: 문서 리뷰 (R-n, fixed / deferred with reasons), 구조 점검 (the date of the review and its cards, or skipped with the reason), 회고 (the three parts), 옮긴 제약, archive (what moved), 링크 검사 (evidence), 다음 단계.
 3. Update `docs/STATUS.md`: 단계 `단계 N 완료 → 다음은 단계 N+1 계획`, 다음 작업 `/docket:plan` (단계 N+1), 최근 결정. Leave 진행 중 as it is until the commit. If this was the last phase in the roadmap, say so and suggest what comes next (release, feedback round).
 4. List the files (including moves) and propose the commit `DOC: 단계 N 정리` with exactly those. Only after the user says yes: run `sh "${CLAUDE_PLUGIN_ROOT}/scripts/docket.sh" job 단계정리 끝` (it sets 진행 중 back to `없음`), then commit. Do not push.
-5. Tell the user the next step, with the clear hint (conventions §14): `/docket:plan` for phase N+1 (and `/docket:restructure` first if they chose to run it).
+5. Tell the user the next step, with the clear hint (conventions §14): `/docket:plan` for phase N+1.
