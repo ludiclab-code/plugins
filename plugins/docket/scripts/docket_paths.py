@@ -222,6 +222,8 @@ def _as_list(v):
         return [x for x in v if isinstance(x, str) and x.strip()]
     return []
 
+PLAN_DOCS = ("roadmap.md", "backlog.md", "debt.md")  # 계획 폴더에 단계 파일과 함께 있는 문서 (conventions §2)
+
 
 class Layout:
     """표시 파일의 값과 기본값을 합친 것. 잘못된 값은 기본값으로 두고 problems(명령이 멈출 것)나 notes(알리기만 할 것)에 적는다."""
@@ -305,7 +307,12 @@ class Layout:
 
     def is_phase(self, path):
         # fnmatch의 *는 /도 맞추므로 카드 파일(phase-1/T-001.md)을 먼저 뺀다
-        return self._phase_glob(path) and not self.is_card(path)
+        return self._phase_glob(path) and not self.is_card(path) and not self._plan_doc(path)
+
+    def _plan_doc(self, path):
+        """계획 폴더의 단계가 아닌 문서. `paths.phases`가 `docs/plan/*.md`처럼 넓으면 이름이 맞는다."""
+        folder, _, name = path.rpartition("/")
+        return name in PLAN_DOCS and folder + "/" == self.dir_of("plan")
 
     @staticmethod
     def card_dir(phase_path):
@@ -331,6 +338,8 @@ class Layout:
         if not path.startswith(self.dir_of("archive")) or self.is_record(path):
             return False
         folder, name = os.path.split(path)
+        if name in PLAN_DOCS:
+            return False
         for g in self.phases:
             home, n = os.path.split(g)
             if fnmatch.fnmatchcase(name, n) and (n != "*.md" or os.path.basename(folder) in ("plan", os.path.basename(home))):

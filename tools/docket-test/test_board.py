@@ -13,7 +13,7 @@ from pathlib import Path
 from unittest import mock
 
 import board_view
-from base import BATCH_LINES, FIELDS, HERE, LIST_LINES, MARKERS, MOCKUPS, STATE_WORDS, WITH_RECORD, docket_format, git_init, next_cases
+from base import BATCH_LINES, DOC_STATES, FIELDS, HERE, LIST_LINES, MARKERS, MOCKUPS, NEXT_PHASES, PHASE_FILES, STATE_WORDS, WITH_RECORD, docket_format, git_init, next_cases, next_phase_files
 from docket_paths import Layout
 from docket_shot import find_browser
 
@@ -173,6 +173,20 @@ class BoardRevise(unittest.TestCase):
             console.log(JSON.stringify(%s.map(([cmd, , late]) => { P.when.set("T-002", late ? 9 : 0); cards[2].fields = late === "시작" ? [["시작", "2026-12-24 12:00"]] : [];
               return spot({t: {cmd, cmdAt: 1}})?.dataset.card || null; })));""" % json.dumps(self.SPOTS)
         self.assertEqual(run_node(code), [c[1] for c in self.SPOTS])
+
+
+@unittest.skipUnless(shutil.which("node"), "node가 없음")
+class BoardStatus(unittest.TestCase):
+    """현황 탭."""
+
+    def test_bar_in_cell(self):
+        """최근 작업 표의 칸에 든 `\\|`는 칸을 나누지 않고 `|`로 보인다. 표를 읽는 다른 곳과 같다."""
+        page = board_page()
+        i = page.index("  status() {")
+        code = cut("const esc =", "\n") + cut("const dirOf =", "\n") + cut("const splitRow =", "\n") + "const md = s => esc(s), items = l => l.join(), tag = () => '';\nconst VIEW = {" + page[i:page.index("  feedback() {", i)] + "};\n"
+        rows = ["| 작업 | 요약 | 일지 |", "| --- | --- | --- |", "| T-001 가 | a \\| b | [x](x.md) |", "| T-002 나 | 다 | - |"]
+        code += "const P = {L: {status: 'docs/STATUS.md'}, status: {stage: '', sec: {'최근 작업': %s}}};\nconsole.log(JSON.stringify(VIEW.status()));" % json.dumps(rows)
+        self.assertEqual(re.findall("<li>(.*?)</li>", run_node(code)), ["<b>T-001 가</b> a | b", "<b>T-002 나</b> 다"])
 
 
 @unittest.skipUnless(shutil.which("node"), "node가 없음")
@@ -346,6 +360,41 @@ class BoardPhases(unittest.TestCase):
         for archived in (None, f"{arc}/phase-2.md", f"{arc}/phase-3.md", True):
             with self.subTest(archived):
                 self.assertEqual(read_project(files, archived, self.SHOW), [None, ["4 대기", "3 완료", "2 완료", "1 완료"], None])
+
+    def test_draft_phase(self):
+        """확정하지 않은 단계는 저절로 지금 단계가 되지 않고, 그 카드를 다음 작업으로 보이지 않는다 (docket_card.py의 next_task와 같은 기준)."""
+        p1, p2 = "docs/plan/phase-1.md", "docs/plan/phase-2.md"
+        head = "# 단계 2: 이름2\n\n- 리비전: 0.1   - 상태: %s\n"
+        for state, stage, st1, st2, want in (("초안", "개발 단계 1", "완료", "대기", [p1, None]), ("검토됨", "개발 단계 1", "완료", "대기", [p1, None]), ("확정", "개발 단계 1", "완료", "대기", [p2, "T-002"]),
+                                             (None, "개발 단계 1", "완료", "대기", [p2, "T-002"]), ("초안", "개발 단계 1", "대기", "대기", [p1, "T-001"]),
+                                             ("초안", "개발 단계 2 (phase-2.md)", "완료", "대기", [p2, None]), ("초안", "개발 단계 1", "완료", "진행", [p2, "T-003"])):
+            with self.subTest(state, stage=stage, st1=st1, st2=st2):
+                files = self.project([(1, "phase-1.md", "진행"), (2, "phase-2.md", "대기")], stage, self.phase(1, st1), self.phase(2, st2))
+                files[p2] = files[p2].replace("# 단계 2: 이름2\n", head % state if state else "# 단계 2: 이름2\n") + "- [T-003](phase-2/T-003.md) 일 — 대기\n"
+                files["docs/plan/phase-2/T-003.md"] = "# T-003 일\n\n- 상태: 대기\n- 선행 작업: T-002\n"
+                self.assertEqual(read_project(files, [], "[p.cur.path, nextOf(p)?.id || null]"), want)
+
+    def test_same_next_phase_as_card(self):
+        """card가 STATUS에 적은 다음 작업을 그대로 보인다 (test_cards.py의 SharedTables.test_next_phases와 같은 표). `단계` 줄에는 파일 이름이 없다."""
+        for name, one, two, at, want in NEXT_PHASES:
+            with self.subTest(name):
+                files = {**self.project([(1, "phase-1.md", "진행"), (2, "phase-2.md", "대기")], "개발 단계 1"), **next_phase_files(one, two)}
+                files["docs/STATUS.md"] = files["docs/STATUS.md"].replace("/docket:plan", f"{want} 이름 (/docket:next)" if want else "phase-1 작업 끝 → /docket:phase-end")
+                self.assertEqual(read_project(files, [], "nextOf(p)?.id || null"), want)
+
+    def test_last_finished_phase(self):
+        """끝난 단계가 여럿이고 다음 단계가 초안이면 마지막에 끝난 단계가 지금 단계다."""
+        files = self.project([(n, f"phase-{n}.md", "진행") for n in (1, 2, 3)], "개발", self.phase(1, "완료"), self.phase(2, "완료"), self.phase(3, "대기"))
+        files["docs/plan/phase-3.md"] = files["docs/plan/phase-3.md"].replace("\n\n", "\n\n- 리비전: 0.1   - 상태: 초안\n\n", 1)
+        self.assertEqual(read_project(files, [], "p.cur.path"), "docs/plan/phase-2.md")
+
+    def test_draft_phase_alone(self):
+        """초안인 단계만 남았으면 지금 단계로 보이지만 다음 작업은 고르지 않는다. STATUS가 그 카드를 적었으면 그대로 보인다."""
+        files = self.project([(2, "phase-2.md", "대기")], "단계 1 완료", self.phase(2, "대기"))
+        files["docs/plan/phase-2.md"] = files["docs/plan/phase-2.md"].replace("\n\n", "\n\n- 리비전: 0.1   - 상태: 초안\n\n", 1)
+        self.assertEqual(read_project(files, [], "[p.cur.path, nextOf(p)?.id || null]"), ["docs/plan/phase-2.md", None])
+        files["docs/STATUS.md"] = files["docs/STATUS.md"].replace("/docket:plan", "T-002 일 (/docket:next)")
+        self.assertEqual(read_project(files, [], "nextOf(p)?.id || null"), "T-002")
 
     def test_working_mark(self):
         """진행 중 표시는 지금 단계에만 붙는다. 지금 단계가 없을 때 단계 파일이 없는 `진행` 줄에 붙지 않는다."""
@@ -659,6 +708,17 @@ class BoardTables(unittest.TestCase):
                 mine = {k: v for k, v in g.items() if names.get(k, k) in lay.paths}
                 self.assertEqual(mine, {k: lay.paths[names.get(k, k)].rstrip("/") for k in mine})
                 self.assertEqual((len(mine), g["phases"]), (len(lay.paths), lay.phases))
+
+    def test_phase_files(self):
+        """단계로 읽는 문서가 스크립트와 같다. 저장소를 통째로 읽혀 본다."""
+        for paths, phases, old, others in PHASE_FILES:
+            with self.subTest(paths):
+                files = {"docs/.docket.json": json.dumps({"paths": paths}), **{p: "# 글\n" for p in phases + old + others}}
+                self.assertEqual(read_project(files, [], "[P.phases.map(h => h.path), P.old]"), [phases, old])
+
+    def test_doc_states(self):
+        got = run_node(cut("const docState =", "\n}") + "}\nconsole.log(JSON.stringify(%s.map(docState)));" % json.dumps([t for t, _ in DOC_STATES]))
+        self.assertEqual(got, [w for _, w in DOC_STATES])
 
     def test_wrong_value_shows(self):
         self.assertRegex(cut("function draw(own", "\n}"), r"P\.L\.bad\.length \? `docs/\.docket\.json의")

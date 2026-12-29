@@ -185,6 +185,50 @@ MARKERS = [  # (.docket.json, 기록으로 볼 문서, 기록이 아닌 문서, 
     ({"paths": ["docs"]}, [], ["docs/a.md"], "T-001", "", 5, ["paths"]),
 ]
 
+PHASE_FILES = [  # (.docket.json의 paths, 단계 파일, 보관한 단계 파일, 단계가 아닌 문서)
+    ({"phases": ["docs/plan/*.md"]}, ["docs/plan/first.md", "docs/plan/second.md"], ["docs/archive/plan/zero.md"],
+     ["docs/plan/roadmap.md", "docs/plan/backlog.md", "docs/plan/debt.md", "docs/plan/first/T-001.md", "docs/archive/plan/debt.md", "docs/archive/decisions/0001-a.md",
+      "docs/archive/feedback/FB-001.md", "docs/archive/changelog/plan-debt.changelog.md"]),
+    ({"plan": "docs/tasks/", "phases": ["docs/tasks/*.md"]}, ["docs/tasks/first.md"], ["docs/archive/plan/one.md", "docs/archive/tasks/zero.md"],
+     ["docs/tasks/roadmap.md", "docs/archive/decisions/0001-a.md"]),
+    ({"phases": ["docs/tasks/step*.md"]}, ["docs/tasks/step1.md"], ["docs/archive/tasks/step0.md"], ["docs/plan/roadmap.md", "docs/tasks/first.md", "docs/archive/decisions/0001-a.md"]),
+    ({"phases": ["docs/plan/*.md"], "records": ["docs/plan/old*"]}, ["docs/plan/first.md"], [], ["docs/plan/old1.md", "docs/plan/roadmap.md"]),
+    ({}, ["docs/plan/phase-1.md"], ["docs/archive/old/phase-9.md", "docs/archive/plan/phase-0.md"], ["docs/plan/roadmap.md", "docs/plan/first.md", "docs/archive/plan/first.md"]),
+]
+DOC_STATES = [  # (문서의 글, 머리말의 상태 또는 None)
+    ("# 단계 2\n\n- 리비전: 1.0   - 상태: 초안   - 최근 개정: 2026-01-01\n", "초안"),
+    ("# 단계 2\n\n- 리비전: 1.0   - 상태: 확정\n", "확정"),
+    ("# 단계 2\r\n\r\n- 상태: 검토됨\r\n", "검토됨"),
+    ("# ADR-0001 가\n\n- 상태: 대체됨 → ADR-0002\n", "대체됨 → ADR-0002"),
+    ("# 단계 2\n\n목표를 적는다.\n", None),
+    ("# 단계 2\n\n### T-020 옛 작업\n\n- 상태: 완료\n", None),  # 옛 형식 작업의 상태다
+    ("# 단계 2\n\n\n\n\n\n\n\n- 상태: 초안\n", None),  # 앞의 여덟 줄에 없다
+]
+
+NEXT_PHASES = [  # (이름, 단계 1의 문서 상태와 카드 상태들, 단계 2의 것, 방금 바꾼 카드의 단계, 다음 작업). 카드는 T-101…, T-201…이고 서로 기다리지 않는다
+    ("다음 단계가 초안", ("확정", ["완료"]), ("초안", ["대기"]), 1, None),
+    ("다음 단계가 검토됨", ("확정", ["완료"]), ("검토됨", ["대기"]), 1, None),
+    ("다음 단계가 확정", ("확정", ["완료"]), ("확정", ["대기"]), 1, "T-201"),
+    ("다음 단계의 머리말에 상태가 없음", ("확정", ["완료"]), (None, ["대기"]), 1, "T-201"),
+    ("지금 단계에 카드가 남음", ("확정", ["완료", "대기"]), ("초안", ["대기"]), 1, "T-102"),
+    ("초안인 단계에서 카드를 끝냄", ("확정", ["완료"]), ("초안", ["완료", "대기"]), 2, "T-202"),
+    ("초안인 단계에서 검증을 미룸", ("확정", ["완료"]), ("초안", ["검증대기", "대기"]), 2, "T-202"),
+    ("초안인 단계에서 막힘", ("확정", ["완료"]), ("초안", ["막힘(이유)", "대기"]), 2, "T-202"),
+]  # 단계 1에 검증대기만 남고 단계 2가 확정이면 답이 다르다: card는 단계 2의 카드를 고르고, 보드는 지금 단계의 카드만 본다
+
+
+def next_phase_files(one, two):
+    """NEXT_PHASES의 저장소. STATUS와 로드맵은 없다."""
+    out = {}
+    for n, (state, cards) in enumerate((one, two), 1):
+        path = f"docs/plan/phase-{n}"
+        out[path + ".md"] = f"# 단계 {n}: 이름{n}\n\n" + (f"- 리비전: 0.1   - 상태: {state}\n\n" if state else "")
+        for i, st in enumerate(cards, 1):
+            tid = f"T-{n}0{i}"
+            out[path + ".md"] += f"- [{tid}](phase-{n}/{tid}.md) 이름 — {st.split('(')[0]}\n"
+            out[f"{path}/{tid}.md"] = f"# {tid} 이름\n\n- 상태: {st}\n- 선행 작업: 없음\n"
+    return out
+
 
 def next_cases():
     """T-001이 T-009를 기다리는 어긋난 저장소들: [(이름, {문서: 글}, T-001이 기다리는 작업)]. 기다리면 다음 작업은 T-002다."""

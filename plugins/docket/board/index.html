@@ -367,7 +367,7 @@ function listItem(id, l) { // 목록 줄: [ID, 링크, 이름, 상태 낱말]. �
    - readPhase의 headRe·boxRe, readLogs의 head: 줄의 정해진 자리에서 시작하므로 뒤만 본다
    - listItem과 readPhase의 oldRe: listItem은 [ID]의 괄호가 경계다. oldRe(옛 형식의 `**ID 이름**`)는 뒤를 보지 않는다
    - advised: 명령에 붙일 ID라 뒤에 -가 이어져도 받지 않는다. 긴 이름을 잘라 보내지 않게
-   - nextOf: STATUS의 글이 카드의 ID로 시작하는지. 뒤에 영숫자, _, -가 오면 다른 ID다. digest의 startsWith는 같은 글을 보지만 뒤를 보지 않는다
+   - isNext: STATUS의 글이 카드의 ID로 시작하는지. 뒤에 영숫자, _, -가 오면 다른 ID다. digest의 startsWith는 같은 글을 보지만 뒤를 보지 않는다
    - readPhase의 full: 파일 이름 전체가 ID인지 */
 const idsRe = id => new RegExp("(?<![A-Za-z0-9-])(?:" + id + ")(?![A-Za-z0-9])", "g"), quoted = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); // quoted: 정규식에 글자 그대로 넣는다
 function batchItem(id, l) { // 묶음 줄: [묶음 ID, [작업 ID], 느린 검증, 상태 낱말]. 상태가 없으면 묶음 줄이 아니다
@@ -387,10 +387,20 @@ function layout(mark) {
     phases: arr(p.phases).length ? arr(p.phases) : [plan + "/phase-*.md"], records: arr(p.records), id, bad,
     every: mark.limits?.structureReviewEvery > 0 ? +mark.limits.structureReviewEvery : 8, pending: int(mark.limits?.pendingVerify, 5)};
 }
+const PLAN_DOCS = ["roadmap.md", "backlog.md", "debt.md"]; // 계획 폴더에 단계 파일과 함께 있는 문서 (docket_paths.py의 PLAN_DOCS)
 const isRecord = (L, p) => L.records.some(r => r.endsWith("/") ? p.startsWith(r) : globRe(r, true).test(p));
 
+const isPlanDoc = (L, p) => dirOf(p) === L.plan && PLAN_DOCS.includes(p.split("/").pop());
+function isOldPhase(L, p) { // 보관한 단계 파일 (docket_paths.py의 is_archived_phase). `*.md`처럼 이름으로 가릴 수 없으면 든 폴더의 이름도 본다
+  const at = dirOf(p).split("/").pop(), name = p.split("/").pop(); if (isRecord(L, p) || PLAN_DOCS.includes(name)) return false;
+  return L.phases.some(g => { const n = g.split("/").pop(); return globRe(n).test(name) && (n !== "*.md" || ["plan", dirOf(g).split("/").pop()].includes(at)); });
+}
+const docState = text => { // 문서 머리말의 상태 (docket_format.py의 doc_state). 앞의 여덟 줄에서 첫 절 앞까지만 보고, 없으면 null
+  return text.split(/\r?\n/).slice(0, 8).join("\n").split(/^#{2,}\s/m)[0].match(/- 상태: (\S+(?: → \S+)?)/)?.[1] ?? null;
+}
+const splitRow = l => l.replace(/\\\|/g, "\u0003").split("|").slice(1, -1).map(x => x.trim().replace(/\u0003/g, "|")); // 표 한 줄의 칸. `\|`는 칸을 나누지 않는 글자다
 function table(text, name) { // "## 이름" 아래 첫 표를 {머리글: 값}으로 읽는다
-  const rows = (sections(text)[name] || (name ? [] : text.split(/\r?\n/))).filter(l => l.startsWith("|")).map(l => l.replace(/\\\|/g, "\u0003").split("|").slice(1, -1).map(x => x.trim().replace(/\u0003/g, "|")));
+  const rows = (sections(text)[name] || (name ? [] : text.split(/\r?\n/))).filter(l => l.startsWith("|")).map(splitRow);
   return rows.slice(2).filter(r => r.some(Boolean) && !r.some(x => x.startsWith("{{"))).map(r => Object.fromEntries(rows[0].map((h, i) => [h, r[i] || ""])));
 }
 function readState(c) { // 카드 파일의 상태. odd: card가 다음 작업으로 고르지 않는 카드
@@ -398,7 +408,7 @@ function readState(c) { // 카드 파일의 상태. odd: card가 다음 작업�
   c.reason = w === "막힘" ? st.replace(/^막힘\s*/, "").replace(/^\(|\)$/g, "") : ""; if (c.odd) c.warn = w ? `알 수 없는 상태 '${w}'` : "상태 없음";
 }
 async function readPhase(d, L, path, archived) {
-  const text = await d.read(path), lines = text.split(/\r?\n/), ph = {path, archived, title: (lines[0] || path).replace(/^#\s*/, ""), cards: [], batches: [], marks: [], loose: [], extra: [], flow: "카드마다", stops: ""}; // marks: 단계 파일에 적힌 작업 [ID, 끝났는지, 앞의 것을 덮는지], loose: 목록에 없는 카드, extra: 그 파일
+  const text = await d.read(path), lines = text.split(/\r?\n/), ph = {path, archived, title: (lines[0] || path).replace(/^#\s*/, ""), state: docState(text), cards: [], batches: [], marks: [], loose: [], extra: [], flow: "카드마다", stops: ""}; // marks: 단계 파일에 적힌 작업 [ID, 끝났는지, 앞의 것을 덮는지], loose: 목록에 없는 카드, extra: 그 파일
   const oldRe = new RegExp("^- \\[([ xX])\\] \\*\\*(" + L.id + ")\\s*(.*?)\\*\\*"), idRe = idsRe(L.id);
   const headRe = new RegExp("^(#{1,4})\\s+(" + L.id + ")(?![A-Za-z0-9])"), boxRe = new RegExp("^\\s*- \\[([ xX])\\]\\s+\\**(" + L.id + ")(?![A-Za-z0-9])"), code = coded(lines); let sec = "";
   lines.forEach((l, n) => {
@@ -463,10 +473,10 @@ async function readProject(d, archived) {
   if (f) { try { mark = JSON.parse((await d.read(f)).replace(/^\uFEFF/, "")); if (!mark || typeof mark !== "object" || Array.isArray(mark)) throw 0; } catch { throw new Error(`${f} 파일의 형식이 잘못되어 읽을 수 없습니다.`); } }
   if (!mark) throw new Error("docs/.docket.json을 찾지 못했습니다. 폴더를 옮겼거나, Docket을 쓰는 프로젝트의 맨 위 폴더가 아닙니다.");
   const L = layout(mark), status = await soft(d.read(L.status), ""), found = [];
-  for (const g of L.phases) { const re = globRe(g); for (const e of await soft(d.list(dirOf(g)), [])) { const p = dirOf(g) + "/" + e.name; if (!e.dir && re.test(p) && !isRecord(L, p) && !found.includes(p)) found.push(p); } }
+  for (const g of L.phases) { const re = globRe(g); for (const e of await soft(d.list(dirOf(g)), [])) { const p = dirOf(g) + "/" + e.name; if (!e.dir && re.test(p) && !isPlanDoc(L, p) && !isRecord(L, p) && !found.includes(p)) found.push(p); } }
   const num = (a, b) => a.localeCompare(b, "ko", {numeric: true}); found.sort(num);
   const old = [];
-  for (const e of await soft(d.list(L.archive), [])) if (e.dir) for (const f of await soft(d.list(L.archive + "/" + e.name), [])) if (!f.dir && L.phases.some(g => globRe(g.split("/").pop()).test(f.name))) { const p = L.archive + "/" + e.name + "/" + f.name; if (!isRecord(L, p)) old.push(p); }
+  for (const e of await soft(d.list(L.archive), [])) if (e.dir) for (const f of await soft(d.list(L.archive + "/" + e.name), [])) { const p = L.archive + "/" + e.name + "/" + f.name; if (!f.dir && isOldPhase(L, p)) old.push(p); }
   old.sort(num); const load = old.filter(p => archived === true || p === archived);
   const road = table(await soft(d.read(L.plan + "/roadmap.md"), ""), "단계"), later = table((await soft(d.read(L.plan + "/backlog.md"), "")).split(/^## /m)[0], "");
   const phases = [...await each(found, p => readPhase(d, L, p, false), 4), ...await each(load, p => readPhase(d, L, p, true), 4)];
@@ -475,7 +485,9 @@ async function readProject(d, archived) {
   name = (status.match(/^# (.+?)(?: 현황)?\s*$/m) || [])[1] || d.root.split("/").pop();
   const steps = phases.some(h => h.cards.length) ? [] : await stages(d, L, line("다음 작업"));
   const at = p => stage.indexOf(p.path.split("/").pop()); // 여러 단계가 적혀 있으면 먼저 나온 것
-  const cur = phases.filter(p => !p.archived && at(p) >= 0).sort((a, b) => at(a) - at(b))[0] || phases.find(p => !p.archived && p.cards.some(c => c.state !== "완료")) || phases.find(p => !p.archived); // 화면에서 연 보관 단계는 지금 단계가 아니다
+  const mine = phases.filter(p => !p.archived), left = p => p.cards.some(c => c.state !== "완료"); // 화면에서 연 보관 단계는 지금 단계가 아니다
+  const cur = mine.filter(p => at(p) >= 0).sort((a, b) => at(a) - at(b))[0] || mine.find(p => left(p) && settled(p)) || mine.find(p => p.cards.some(c => c.state === "대기" && isNext(line("다음 작업"), c)))
+    || (mine.some(left) ? mine.filter(settled).at(-1) : null) || mine[0]; // 남은 것이 확정하지 않은 단계뿐이면, STATUS가 그 카드를 다음 작업으로 적었을 때만 그 단계다. 아니면 마지막에 끝난 단계
   const fb = []; for (const e of await soft(d.list(L.feedback), [])) if (/^FB-.*\.md$/.test(e.name)) { const p = L.feedback + "/" + e.name, t = await soft(d.read(p), ""); fb.push({path: p, title: t.split(/\r?\n/)[0].replace(/^#\s*/, "") || e.name, state: (t.match(/상태:\s*([^\s-]+)/) || [])[1] || ""}); }
   const {logs, since, recs, ends, built, review} = await readLogs(d, L);
   const open = new Set(phases.flatMap(p => p.cards).filter(c => !finished(c)).map(c => c.id)), n = [...since].filter(i => !open.has(i)).length;
@@ -535,7 +547,9 @@ function waits(c, p = P) { // 아직 끝나지 않은 선행 작업 (docket_card
   if (c.state !== "대기") return []; const all = known(p), own = [c.id, ...c.merged || []];
   return [...new Set((one(c, "선행 작업").match(idsRe(p.L.id)) || []).filter(i => !own.includes(i) && all[i] && !all[i].done).map(i => all[i].id))];
 }
-function nextOf(p) { const n = p.status.next, wait = (p.cur?.cards || []).filter(c => c.state === "대기" && !c.odd); return wait.find(c => n.startsWith(c.id) && !/[\w-]/.test(n[c.id.length] || "")) || wait.find(c => waits(c, p).every(i => p.cur.cards.some(x => x.id === i && x.state === "진행"))); } // 지금 하는 작업은 끝난 것으로 보고 그다음을 고른다. 모두 기다리면 없다
+const settled = h => !h.state || h.state === "확정" || h.cards.some(c => c.state === "진행"); // 카드를 시작해도 되는 단계. 머리말에 상태가 없는 옛 단계 파일은 확정한 것으로 본다 (docket_card.py의 next_task)
+const isNext = (next, c) => next.startsWith(c.id) && !/[\w-]/.test(next[c.id.length] || ""); // STATUS의 다음 작업이 이 카드인가
+function nextOf(p) { const n = p.status.next, wait = (p.cur?.cards || []).filter(c => c.state === "대기" && !c.odd); return wait.find(c => isNext(n, c)) || (wait.length && settled(p.cur) ? wait.find(c => waits(c, p).every(i => p.cur.cards.some(x => x.id === i && x.state === "진행"))) : undefined); } // 지금 하는 작업은 끝난 것으로 보고 그다음을 고른다. 모두 기다리면 없다
 const kind = c => { const k = word(field(c, "종류")); return k ? tag(k, k === "정리" ? "h2" : "h4") : ""; };
 const took = c => { const v = field(c, "걸린 시간"), [d, h] = (field(c, "다시 시작") || field(c, "시작")).split(" "), t = new Date(), today = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`; return c.state === "진행" ? h ? `${d === today ? "" : d.slice(5).replace("-", "/") + " "}${h} 시작` : "" : v.split(" (")[0]; }; // docket_time.py가 카드에 적은 값
 const size = c => { const k = word(field(c, "크기")); return k ? tag("크기 " + k) : ""; };
@@ -743,7 +757,7 @@ const views = {
   },
   status() {
     const s = P.status.sec, base = dirOf(P.L.status), key = k => Object.keys(s).find(x => x.startsWith(k));
-    const row = l => l.split(/(?<!\\)\|/).slice(1, -1).map(x => x.trim()), rec = (s["최근 작업"] || []).filter(l => /^\|/.test(l)).slice(2).map(row);
+    const rec = (s["최근 작업"] || []).filter(l => /^\|/.test(l)).slice(2).map(splitRow);
     const sec = (k, c, html) => `<section class="sec panel ${c}"><h2>${k}${tag((html.match(/<li>/g) || []).length, "")}</h2>${html}</section>`;
     const memo = P.status.stage.length > 60 ? `<section class="sec panel h0"><h2>단계 메모</h2><p>${md(P.status.stage, base)}</p></section>` : "";
     return `<div class="flow">` + memo + [["막힌 것", "s-stop"], ["고칠 문서", "s-check"], ["미정 사항", "h3"], ["위험", "h1"], ["최근 결정", "h0"], ["후속 작업", "h2"]].filter(([k]) => key(k)).map(([k, c]) => sec(k, c, items(s[key(k)], base))).join("")

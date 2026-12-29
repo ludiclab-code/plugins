@@ -19,10 +19,9 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from docket_format import card_field, code_spans, link_path, link_text, REWRITE  # noqa: E402
 from docket_paths import (  # noqa: E402
-    CannotWrite, DEFAULTS, default_root, load_marker, Layout, marker_path, NotUtf8, open_repo, put_back, read_text, stop_not_utf8, write_files)
+    CannotWrite, DEFAULTS, default_root, load_marker, Layout, marker_path, NotUtf8, open_repo, PLAN_DOCS, put_back, read_text, stop_not_utf8, write_files)
 
 NEW_PLAN = DEFAULTS["plan"]
-PLAN_FILES = {"roadmap.md", "debt.md", "backlog.md"}
 UNDO = "시작할 때 커밋하지 않은 변경이 없었으므로 git stash -u를 하면 옮기기 전으로 돌아갑니다 (git이 무시하는 파일은 직접 되돌리세요)."
 HISTORY = re.compile(r"^\|\s*\d+\.\d+\s*\|")
 
@@ -74,13 +73,13 @@ class Move:
                 if re.match(r"phase", head):
                     to = self.new_arc if self.lay.is_record(f) else new
                     put(f, to + standard(head) + ("/" + tail if tail else ""))
-                elif not tail and head in PLAN_FILES:
+                elif not tail and head in PLAN_DOCS:
                     put(f, new + head)
         # 옛 이력 파일의 이름은 문서 경로에서 만든다 (conventions §4)
         flat = self.plan[5:].replace("/", "-") if self.plan.startswith("docs/") else self.plan.replace("/", "-")
         for f in self.files:
             m = re.match(re.escape(self.arc + "changelog/" + flat) + r"(.+)\.changelog\.md$", f)
-            if m and (m.group(1).startswith("phase") or m.group(1) + ".md" in PLAN_FILES):
+            if m and (m.group(1).startswith("phase") or m.group(1) + ".md" in PLAN_DOCS):
                 put(f, self.arc + "changelog/plan-" + standard(m.group(1)) + ".changelog.md")
 
     def left(self):

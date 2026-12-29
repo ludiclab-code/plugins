@@ -8,7 +8,7 @@ import unittest
 from datetime import datetime, timedelta
 from unittest import mock
 
-from base import BATCH_LINES, FIELDS, LIST_LINES, MARKERS, MOCKUPS, STATE_WORDS, WITH_RECORD, Base, CardBase, PHASE_HEAD, card, docket_format, next_cases, roadmap, run, spoil, tree, write
+from base import BATCH_LINES, DOC_STATES, FIELDS, LIST_LINES, MARKERS, MOCKUPS, NEXT_PHASES, PHASE_FILES, STATE_WORDS, WITH_RECORD, Base, CardBase, PHASE_HEAD, card, docket_format, next_cases, next_phase_files, roadmap, run, spoil, tree, write
 import docket_card
 import docket_paths
 from docket_paths import Layout
@@ -334,6 +334,35 @@ class SharedTables(Base):
         lay = next(Layout(m[0]) for m in MARKERS if "ui" in m[0].get("paths", []))
         self.assertEqual([lay.dir_of(k) for k in ("plan", "log", "archive", "ui")] + [lay.paths["status"]], ["docs/plan/", "docs/log/", "docs/old/", "docs/ui/", "docs/now.md"])
         self.assertEqual(lay.phases, ["docs/plan/phase-*.md"])
+
+    def test_phase_files(self):
+        """단계 파일, 보관한 단계 파일, 단계가 아닌 문서를 가린다."""
+        for paths, phases, old, others in PHASE_FILES:
+            with self.subTest(paths):
+                lay, every = Layout({"paths": paths}), phases + old + others
+                self.assertEqual([p for p in every if lay.is_phase(p) and not lay.is_record(p)], phases)
+                self.assertEqual([p for p in every if lay.is_archived_phase(p)], old)
+
+    def test_phase_files_in_commands(self):
+        """card와 precheck도 계획 폴더의 단계가 아닌 문서를 단계로 읽지 않는다."""
+        paths, phases, old, others = PHASE_FILES[0]
+        root = os.path.join(self.tmp, "wide")
+        write(root, {"docs/.docket.json": json.dumps({"paths": paths}), "docs/STATUS.md": "# 현황\n", **{p: "# 글\n" for p in phases + old + others}})
+        self.assertEqual(docket_card.phase_files(docket_card.Files(root), Layout({"paths": paths})), phases)
+        out = run(["precheck", root])[1]
+        self.assertEqual(sorted(re.findall(r"\[단계 목록\].*?([\w-]+\.md)의 줄이 없음", out)), sorted(os.path.basename(p) for p in phases + old))
+
+    def test_next_phases(self):
+        for n, (name, one, two, at, want) in enumerate(NEXT_PHASES):
+            with self.subTest(name):
+                root, lay = os.path.join(self.tmp, f"p{n}"), Layout({})
+                write(root, next_phase_files(one, two))
+                f = docket_card.Files(root)
+                got = docket_card.next_task(f, lay, docket_card.phase_files(f, lay), f"docs/plan/phase-{at}.md", [])[0]
+                self.assertEqual(got, want and f"{want} 이름 (/docket:next)")
+
+    def test_doc_states(self):
+        self.assertEqual([docket_format.doc_state(t) for t, _ in DOC_STATES], [w for _, w in DOC_STATES])
 
     def test_next(self):
         for n, (name, files, wait) in enumerate(next_cases()):
