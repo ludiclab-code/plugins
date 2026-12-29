@@ -151,6 +151,36 @@ class CardCommand(CardBase):
             self.card_cmd(t, "완료")
         self.assertIn("- 다음 작업: phase-1 작업 끝 → /docket:phase-end", self.read("docs/STATUS.md"))
 
+    def test_next_leaves_out_draft_phase(self):
+        """확정하지 않은 다른 단계의 카드는 다음 작업으로 고르지 않는다. 단계의 마지막 카드 뒤에는 단계 정리가 온다."""
+        for t in ("T-002", "T-003"):  # T-004만 남긴다
+            self.assertEqual(self.card_cmd(t, "완료")[0], 0)
+        one, two = self.read("docs/plan/phase-1.md"), "- [T-010](phase-2/T-010.md) 합계 — 대기\n"
+        head = "# 단계 2: 다음\n\n- 리비전: 1.0   - 상태: {}   - 최근 개정: 2026-01-01\n\n## 작업\n\n"
+        end = "phase-1 작업 끝 → /docket:phase-end"
+        for name, phase1, phase2, last, want in (
+                ("다음 단계가 초안", one, head.format("초안") + two, "완료", end),
+                ("다음 단계가 검토됨", one, head.format("검토됨") + two, "완료", end),
+                ("다음 단계도 확정", one, head.format("확정") + two, "완료", "T-010 합계 (/docket:next)"),
+                ("머리말에 상태가 없음", one, "# 단계 2: 다음\n\n## 작업\n\n" + two, "완료", "T-010 합계 (/docket:next)"),
+                ("본문에만 초안이라는 말이 있음", one, "# 단계 2: 다음\n\n## 작업\n\n" + two + "\n## 메모\n\n- 상태: 초안\n", "완료", "T-010 합계 (/docket:next)"),
+                ("머리말 없이 옛 형식 작업으로 시작함", one, "# 단계 2\n\n### T-020 옛 작업\n\n- 상태: 완료\n\n" + two, "완료", "T-010 합계 (/docket:next)"),
+                ("검증대기가 남음", one, head.format("초안") + two, "검증대기", "phase-1 작업 끝 → /docket:verify (검증대기 1개) 뒤 /docket:phase-end")):
+            with self.subTest(name):
+                write(self.proj, {"docs/plan/phase-1.md": phase1, "docs/plan/phase-2.md": phase2, "docs/plan/phase-2/T-010.md": card("T-010", "합계") + "- 선행 작업: 없음\n"})
+                code, out, _ = self.card_cmd("T-004", last)
+                self.assertEqual((code, "docs/plan/phase-2.md는 상태가" in out), (0, "phase-1 작업 끝" in want))
+                self.assertIn(f"- 다음 작업: {want}\n", self.read("docs/STATUS.md"))
+        # 끝낸 카드의 단계가 초안이면 그 단계의 다음 카드로 이어 간다. 초안의 끝나지 않은 작업은 여전히 앞을 막는다
+        write(self.proj, {"docs/plan/phase-1.md": re.sub(r"- 상태: 확정", "- 상태: 초안", one, count=1), "docs/plan/phase-2.md": head.format("초안") + two})
+        self.assertIn("상태: 초안", self.read("docs/plan/phase-1.md"))
+        write(self.proj, {"docs/plan/phase-1/T-003.md": card("T-003", "지우기") + "- 선행 작업: 없음\n", "docs/plan/phase-1/T-004.md": card("T-004", "목록") + "- 선행 작업: 없음\n"})
+        self.card_cmd("T-002", "완료")
+        self.assertIn("- 다음 작업: T-003 지우기 (/docket:next)", self.read("docs/STATUS.md"))
+        write(self.proj, {"docs/plan/phase-1/T-003.md": card("T-003", "지우기") + "- 선행 작업: T-010\n"})
+        self.card_cmd("T-002", "완료")
+        self.assertIn("- 다음 작업: T-004 목록 (/docket:next)", self.read("docs/STATUS.md"))
+
     def test_next_after_archived_phase(self):
         """보관된 단계의 선행 작업은 끝난 것으로 보고, 열린 단계의 끝나지 않은 선행 작업은 막는다."""
         shutil.rmtree(os.path.join(self.proj, "docs", "plan"))
@@ -312,7 +342,7 @@ class SharedTables(Base):
                 write(root, files)
                 f = docket_card.Files(root)
                 phases = docket_card.phase_files(f, lay)
-                self.assertEqual(docket_card.next_task(f, lay, phases)[0], f"{'T-002' if wait else 'T-001'} 이름 (/docket:next)")
+                self.assertEqual(docket_card.next_task(f, lay, phases, phases[0], [])[0], f"{'T-002' if wait else 'T-001'} 이름 (/docket:next)")
 
 
 class PhaseFiles(Base):

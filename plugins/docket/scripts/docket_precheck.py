@@ -18,7 +18,7 @@ from collections import defaultdict
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from docket_format import (  # noqa: E402
-    BATCH_STATES, CARD_STATES, DONE_STATES, MOCKUP_STATES, OPEN_MOCKUPS, archived_task, batch_item, card_fields, checkbox_task,
+    BATCH_STATES, CARD_STATES, DONE_STATES, MOCKUP_STATES, OPEN_MOCKUPS, archived_task, batch_item, card_fields, checkbox_task, doc_state,
     LINK, field_items, heading_task, link_path, list_item, mockups, plain_lines, state_word, strip_code)
 from docket_paths import default_root, NotUtf8, open_repo, read_text  # noqa: E402
 
@@ -100,24 +100,24 @@ class Check:
         for path, text in self.docs.items():
             kind = self.kind_of(path)
             head = "\n".join(text.splitlines()[:8])
-            state = re.search(r"- 상태: ([^\s]+(?: → \S+)?)", head)
+            state = doc_state(text)
             if kind in ("doc", "phase"):
                 if not re.search(r"- 리비전: \d+\.\d+", head):
                     self.add("머리말", path, "리비전 줄이 없음")
                 if not state:
                     self.add("머리말", path, "상태 줄이 없음")
-                elif state.group(1) not in DOC_STATES:
-                    self.add("머리말", path, f"상태 값 '{state.group(1)}' (초안/검토됨/확정)")
+                elif state not in DOC_STATES:
+                    self.add("머리말", path, f"상태 값 '{state}' (초안/검토됨/확정)")
             elif kind == "adr":
                 if not state:
                     self.add("머리말", path, "상태 줄이 없음")
-                elif state.group(1) not in ADR_STATES and not state.group(1).startswith("대체됨"):
-                    self.add("머리말", path, f"상태 값 '{state.group(1)}' (제안/채택/대체됨 → ADR-NNNN)")
+                elif state not in ADR_STATES and not state.startswith("대체됨"):
+                    self.add("머리말", path, f"상태 값 '{state}' (제안/채택/대체됨 → ADR-NNNN)")
             elif kind == "feedback":
                 if not state:
                     self.add("머리말", path, "상태 줄이 없음")
-                elif state.group(1) not in FB_STATES:
-                    self.add("머리말", path, f"상태 값 '{state.group(1)}' (열림/처리됨)")
+                elif state not in FB_STATES:
+                    self.add("머리말", path, f"상태 값 '{state}' (열림/처리됨)")
             if "{{" in strip_code(text):
                 self.add("자리표시", path, "{{ }} 자리표시가 남아 있음")
 

@@ -1,7 +1,7 @@
-"""Docket 문서 형식 읽기: 작업·묶음·시안 상태값, 카드 필드, 시안 줄, 목록 줄, 묶음 줄, 옛 형식의 작업, 코드 거르기, 링크, STATUS의 고칠 문서와 진행 중 값.
+"""Docket 문서 형식 읽기: 작업·묶음·시안 상태값, 문서 머리말의 상태, 카드 필드, 시안 줄, 목록 줄, 묶음 줄, 옛 형식의 작업, 코드 거르기, 링크, STATUS의 고칠 문서와 진행 중 값.
 
 docket_card.py, docket_precheck.py, docket_job.py, docket_time.py, docket_relocate.py가 함께 쓴다 (ADR-0001). 글을 받아
-값을 돌려주며, 파일을 읽거나 쓰지 않는다. lay는 docket_paths.py의 Layout이다. 형식은 conventions §6, §9, §16에 있다. 표준 라이브러리만 쓴다.
+값을 돌려주며, 파일을 읽거나 쓰지 않는다. lay는 docket_paths.py의 Layout이다. 형식은 conventions §4, §6, §9, §16에 있다. 표준 라이브러리만 쓴다.
 """
 import re
 from urllib.parse import unquote
@@ -84,6 +84,15 @@ def link_text(path, was):
     old = was.split("#")[0]
     keep = {c for c in "()<>?" if c in old} | ({"%"} if link_path(was) == old and link_path(path) == path else set())  # 풀 것이 없는 `%`는 글자 그대로다
     return re.sub(r"[%#?()<>:\s\x00-\x1f]", lambda m: m.group() if m.group() in keep else "".join(f"%{b:02X}" for b in m.group().encode("utf-8")), path)
+
+
+# 문서 머리말
+
+def doc_state(text):
+    """문서 머리말의 상태 (conventions §4): `초안`, `확정`, `대체됨 → ADR-0002`. 앞의 여덟 줄에서 첫 절 앞까지만 찾고, 없으면 None."""
+    head = re.split(r"^#{2,}\s", "\n".join(text.splitlines()[:8]), maxsplit=1, flags=re.M)[0]  # 옛 형식 작업(`### T-020`)의 상태를 읽지 않게
+    m = re.search(r"- 상태: ([^\s]+(?: → \S+)?)", head)
+    return m.group(1) if m else None
 
 
 # 카드 파일

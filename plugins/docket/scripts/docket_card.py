@@ -9,7 +9,8 @@
                  `## 막힌 것` (막힘이면 `- <ID>: <이유>`, 풀리면 그 줄을 빼고 비면 `- 없음`),
                  `- 검증대기:` (검증대기 카드 목록, 묶음 표시),
                  검증대기·완료이면 `- 다음 작업:`을 목록 순서에서 선행 작업이 끝난(완료,
-                 검증대기 또는 보관된 단계의 작업) 첫 `대기` 카드로 (없으면 묶음 검증이나 단계 끝 안내).
+                 검증대기 또는 보관된 단계의 작업) 첫 `대기` 카드로. 확정하지 않은 다른 단계의
+                 카드는 고르지 않는다 (없으면 묶음 검증이나 단계 끝 안내).
                  최근 작업 표와 그 밖의 줄은 스킬이 쓴다.
   묶음 줄        `- 묶음 B1 (T-012, T-013): <느린 검증> — 대기`: 묶음의 카드가 모두 완료이면 완료,
                  아니면 대기 (conventions §6 묶음 검증).
@@ -26,7 +27,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from docket_format import (  # noqa: E402
-    CARD_STATES, DONE_STATES, RUN, batch_lines, card_field, is_done, join_run, list_lines, merged_ids, must_revise, open_mockups,
+    CARD_STATES, DONE_STATES, RUN, batch_lines, card_field, doc_state, is_done, join_run, list_lines, merged_ids, must_revise, open_mockups,
     phase_tasks, split_run, state_word)
 from docket_paths import CannotWrite, NotUtf8, open_repo, read_text, stop_not_utf8, take_root, write_files  # noqa: E402
 from docket_time import stamp_card  # noqa: E402
@@ -120,22 +121,29 @@ def open_tasks(files, lay, phases):
     return out
 
 
-def next_task(files, lay, phases):
+def next_task(files, lay, phases, phase, notes):
     """목록 순서에서 선행 작업이 모두 완료(또는 검증대기)인 첫 대기 카드. 없으면 (None, 남은 대기 수).
+
+    방금 바꾼 카드의 단계(phase) 말고는 확정한 단계에서만 고르고, 대기 카드가 있는데 뺀 단계는 notes에 알린다.
+    머리말에 상태가 없는 옛 단계 파일은 확정한 것으로 본다.
 
     열린 단계 어디에도 없는 선행 작업은 보관된 단계의 것이라 끝난 것으로 본다.
     """
-    known, waiting = open_tasks(files, lay, phases), []
+    known, waiting, left_out = open_tasks(files, lay, phases), [], []
     for ph in phases:
-        for _, tid, name, _, _ in list_lines(lay, files.read(ph)):
-            if card_state(files, lay, ph, tid) == "대기":
-                waiting.append((ph, tid, name))
+        found = [(ph, tid, name) for _, tid, name, _, _ in list_lines(lay, files.read(ph)) if card_state(files, lay, ph, tid) == "대기"]
+        state = doc_state(files.read(ph))
+        if ph == phase or state in (None, "확정"):
+            waiting += found
+        elif found:
+            left_out.append(f"{ph}는 상태가 '{state}'이라 다음 작업을 고를 때 뺌 (대기 카드 {len(found)}개)")
     for ph, tid, name in waiting:
         text = files.read(lay.card_dir(ph) + tid + ".md")
         own = [tid] + merged_ids(lay, text)
         need = [i for i in lay.task_re.findall(card_field(text, "선행 작업") or "") if i not in own]
         if all(known.get(i, True) for i in need):
             return f"{tid} {name} (/docket:next)", len(waiting)
+    notes += left_out
     return None, len(waiting)
 
 
@@ -203,7 +211,7 @@ def new_batches(files, lay, phase, tid, state, changed, notes):
 
 def new_next(files, lay, phases, phase, waiting, lines, changed, notes):
     """STATUS의 다음 작업 줄."""
-    nxt, left = next_task(files, lay, phases)
+    nxt, left = next_task(files, lay, phases, phase, notes)
     if nxt is None:
         end = os.path.basename(phase)[:-3]
         nxt = (f"없음 — 남은 대기 카드 {left}개의 선행 작업이 끝나지 않음" if left
