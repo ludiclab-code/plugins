@@ -20,7 +20,7 @@ Before starting, read `../../reference/conventions.md` (relative to this skill's
    - `spec/architecture.md` missing or an unfinished draft: start or resume at step 1.
    - Architecture `검토됨`: go on at step 2.
    - Architecture `확정`: show which component specs exist and which are missing, and ask which to write next (recommend the one the first release needs first).
-   - Revising a `확정` document (architecture or a component spec): the same as `/docket:revise`. Read `../revise/SKILL.md` and follow its steps 0-5 for what is asked, instead of steps 1-5 here. If a dependency rule or an ADR-backed choice changes, that is a structural change (+1.0) and needs an ADR via the decide procedure first; the ADR and its index row are files of this revision: same approval, same `DOC:` commit. The user's choices go into a new section of the interview record (conventions §15). STATUS keeps its 단계 and 다음 작업.
+   - Revising a `확정` document (architecture or a component spec): the same as `/docket:revise`. Read `../revise/SKILL.md` and follow it (its step 0.4 names what holds for this call) for what is asked, instead of steps 1-5 here. If a dependency rule or an ADR-backed choice changes, that is a structural change (+1.0) and needs an ADR.
 
 ## 1. Architecture interview
 

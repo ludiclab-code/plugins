@@ -16,6 +16,11 @@ Before starting, read `../../reference/conventions.md` (relative to this skill's
 2. Read `docs/STATUS.md`. Note a task in `진행` or `막힘`: a revision that unblocks it is expected; a revision that changes what a `진행` task is doing needs the user's explicit yes.
 3. `git status --short`: if there are uncommitted changes outside the documents to revise (e.g. a task in progress), say so. The `DOC:` commit will contain only this revision's files; do not touch or discard the other changes.
 
+4. Called from `prd`, `tech-stack` or `spec` (their document is already `확정`): follow steps 0-5 here with the user's request; the calling skill adds only what is special to its document. These rules hold:
+   - From `tech-stack` and `spec`: a choice that needs an ADR is settled with the user, and its ADR is written with the procedure in `../decide/SKILL.md` (steps 1-3) after the start mark of step 1.5 and before the document is edited. The ADR and its index row are files of this revision: same approval, same `DOC:` commit.
+   - The user's choices go into a new section of that stage's interview record (`docs/interview/<stage>.md`, conventions §15), in the same commit.
+   - STATUS keeps its 단계 and 다음 작업.
+
 ## 1. What changes and why
 
 1. Take the request from the argument, the user, the list `## 고칠 문서` in STATUS (conventions §9), or the reason a task is `막힘`. Ask if unclear: which document, what change, why.
@@ -32,7 +37,7 @@ Before starting, read `../../reference/conventions.md` (relative to this skill's
    - typo or wording only: fix it, no revision, no history row; still show the change;
    - content change: +0.1;
    - scope or structure change (requirements added or removed, dependency rules, data model, phase goals): +1.0, and the doc reviewer runs before approval;
-   - against an adopted ADR: not here. Write a new ADR first with `/docket:decide`, then revise.
+   - against an adopted ADR: not here. Write a new ADR first with `/docket:decide`, then revise (called from `tech-stack` or `spec`: step 0.4).
 4. Read only what you need: the sections to change, and what cites them.
 
 5. Mark the start before the first edit: `sh "${CLAUDE_PLUGIN_ROOT}/scripts/docket.sh" job 문서개정 시작 "<대상>"` (conventions §6, special jobs). The target is `<ID> 전` when called from `next`, `고칠 문서` for the list, else the document or task (`spec/storage.md`, `T-012`). Keep the lines of `고칠 문서` as they are until step 5: the list empties with the approval, not with the draft.

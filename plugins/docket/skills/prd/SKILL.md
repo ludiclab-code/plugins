@@ -18,7 +18,7 @@ Before starting, read `../../reference/conventions.md` (relative to this skill's
 4. If a PRD already exists:
    - `상태: 초안` with `{{...}}` placeholders left: an earlier interview was cut off. Show what is filled and resume at the first unfilled section.
    - `상태: 검토됨`, or a `초안` with nothing left to fill: written but not approved yet. Make the changes the user asks for and go on at step 2.
-   - `상태: 확정`: this is a revision, the same as `/docket:revise`. Read `../revise/SKILL.md` and follow its steps 0-5 with the argument as the request (ask what to change if there is none), instead of steps 1-3 here. From this skill take how requirements are written (step 1: observable acceptance criteria, new IDs) and the interview record: the user's choices go into a new section of `docs/interview/prd.md` (conventions §15), in the same commit. STATUS keeps its 단계 and 다음 작업.
+   - `상태: 확정`: this is a revision, the same as `/docket:revise`. Read `../revise/SKILL.md` and follow it (its step 0.4 names what holds for this call) with the argument as the request (ask what to change if there is none), instead of steps 1-3 here. From this skill take how requirements are written (step 1: observable acceptance criteria, new IDs).
 
 ## 1. Interview
 
