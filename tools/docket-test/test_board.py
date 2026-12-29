@@ -48,6 +48,12 @@ class BoardVersion(unittest.TestCase):
         with open(os.path.join(root, "README.md"), encoding="utf-8") as f:
             shown = re.findall(r"^> \*\*(Status|상태): ([^,]+),", f.read(), re.M)
         self.assertEqual(shown, [("Status", version), ("상태", version)], "README의 영어와 한국어 상태 줄도 함께 올려야 함")
+        toml, lock, conf = ((APP / f).read_text(encoding="utf-8") for f in ("Cargo.toml", "Cargo.lock", "tauri.conf.json"))
+        self.assertEqual({
+            "Cargo.toml": re.findall(r'^version = "([^"]+)"', toml, re.M),
+            "Cargo.lock": re.findall(r'^name = "docket-board"\nversion = "([^"]+)"', lock, re.M),
+            "tauri.conf.json": [json.loads(conf)["version"]],
+        }, dict.fromkeys(("Cargo.toml", "Cargo.lock", "tauri.conf.json"), [version]), "로컬 보드 앱의 버전도 plugin.json과 함께 올려야 함")
 
 
 @unittest.skipUnless(shutil.which("node"), "node가 없음")

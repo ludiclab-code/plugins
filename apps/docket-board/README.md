@@ -67,9 +67,11 @@ WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9378 target/debug-
 
 ## Release
 
-1. Set the same new version in `Cargo.toml` and `tauri.conf.json`, run `cargo test` (it updates `Cargo.lock`) and commit.
+The app always has the same version as the plugin, so every new plugin version gets an app release, even when the app itself did not change.
+
+1. Set the version in `Cargo.toml` and `tauri.conf.json` to the plugin version (`plugins/docket/.claude-plugin/plugin.json`), run `cargo test` (it updates `Cargo.lock`) and commit.
 2. Push the tag `docket-board-v<version>`. [The workflow](../../.github/workflows/docket-board.yml) tests and builds the app and makes a **draft** release with the exe, its SHA-256 and the license notices. It stops if the tag and the versions differ.
-3. Download the exe from the draft, start it, and publish the release on GitHub.
+3. Download the exe from the draft, start it, and publish the release on GitHub. Push the new plugin version to `main` after that.
 
 If the workflow stops while making the license notices, a library came in with a license that is not in [about.toml](about.toml). Read its terms before you add it. If it says that a copyright line is empty, tell `about.toml` which file of that library to read.
 
@@ -202,9 +204,11 @@ WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9378 target/debug-
 
 ## 릴리스
 
-1. `Cargo.toml`과 `tauri.conf.json`의 버전을 똑같이 올리고 `cargo test`를 돌린 뒤(`Cargo.lock`도 바뀜) 커밋합니다.
+앱의 버전은 항상 플러그인과 같습니다. 그래서 앱이 바뀌지 않았어도 플러그인 버전을 올릴 때마다 앱을 릴리스합니다.
+
+1. `Cargo.toml`과 `tauri.conf.json`의 버전을 플러그인 버전(`plugins/docket/.claude-plugin/plugin.json`)으로 맞추고 `cargo test`를 돌린 뒤(`Cargo.lock`도 바뀜) 커밋합니다.
 2. `docket-board-v<버전>` 태그를 올립니다. [워크플로](../../.github/workflows/docket-board.yml)가 시험하고 빌드해 exe, SHA-256, 라이선스 고지가 든 릴리스 **초안**을 만듭니다. 태그와 버전이 다르면 멈춥니다.
-3. 초안에서 exe를 받아 켜 보고 GitHub에서 공개합니다.
+3. 초안에서 exe를 받아 켜 보고 GitHub에서 공개합니다. 그 뒤에 새 플러그인 버전을 `main`에 푸시합니다.
 
 라이선스 고지를 만들다 멈추면 [about.toml](about.toml)에 없는 라이선스의 라이브러리가 들어온 것입니다. 조건을 읽고 나서 더합니다. 저작권 표시가 비어 있다고 멈추면 그 라이브러리의 어느 파일을 읽을지 `about.toml`에 적습니다.
 

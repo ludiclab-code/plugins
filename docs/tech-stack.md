@@ -1,6 +1,6 @@
 # Docket 플러그인 기술 스택
 
-- 리비전: 1.13   - 상태: 확정   - 최근 개정: 2026-12-29
+- 리비전: 1.14   - 상태: 확정   - 최근 개정: 2026-12-29
 - 근거: [제작 계획](archive/docket/plan.md) 6.3절·8.4절, [README.md](../README.md) 개발 중 시험, `plugins/docket/`의 코드
 - 표기: [가정] 아직 확인 안 됨(확인 방법 적음), [미정] 아직 안 정함
 
@@ -50,7 +50,7 @@
 ## 외부 서비스와 비용·한도
 
 - 배포: GitHub 저장소 `ludiclab-code/plugins` (마켓플레이스 `ludiclab`). `plugin.json`의 `version`을 올려야 설치된 쪽에 변경이 전달된다. `board/index.html`의 `VERSION`과 플러그인 README의 상태 줄 두 곳(한국어, 영어)도 같은 값으로 맞춘다 (`BoardVersion` 시험이 확인)
-- 로컬 보드 앱의 배포: 같은 저장소의 GitHub 릴리스. `docket-board-v*` 태그를 올리면 초안이 만들어지고 사용자가 공개한다. 버전은 플러그인과 따로이고 `Cargo.toml`과 `tauri.conf.json`을 같은 값으로 맞춘다 ([앱의 README](../apps/docket-board/README.md)의 "릴리스"). 첫 릴리스와, 연결 층의 번호(`API`)를 올린 때는 앱의 릴리스를 먼저 공개하고 새 플러그인 버전을 푸시한다
+- 로컬 보드 앱의 배포: 같은 저장소의 GitHub 릴리스. `docket-board-v*` 태그를 올리면 초안이 만들어지고 사용자가 공개한다. D-013: 로컬 앱과 아티팩트 보드는 항상 플러그인과 같은 버전을 쓴다. 플러그인 버전을 올릴 때 `Cargo.toml`, `Cargo.lock`, `tauri.conf.json`도 올리고(`BoardVersion` 시험이 확인), 앱의 릴리스를 공개한 뒤 `main`을 푸시하고, `/docket:board`로 아티팩트 보드를 업데이트한다. 앱이 바뀌지 않았어도 한다. ADR-0002의 결정 7 가운데 앱의 버전을 따로 올린다는 부분을 이것으로 바꾼다 (사용자 결정 2026-12-29) ([앱의 README](../apps/docket-board/README.md)의 "릴리스")
 - 보드가 내려받는 것: jsDelivr의 xterm.js와 addon-fit, Google Fonts의 Noto Sans KR
 
 ## 라이선스
@@ -65,10 +65,10 @@
 
 | 리비전 | 날짜 | 바뀐 내용 | 이유 |
 | --- | --- | --- | --- |
-| 1.9 | 2026-12-27 | 전체 테스트의 시간을 일지의 기록에 맞춤 | 단계 5 정리 |
 | 1.10 | 2026-12-28 | 로컬 보드 앱의 기술, 빌드 도구, 명령을 적음 | T-067, ADR-0002 |
 | 1.11 | 2026-12-28 | 저장소의 보드를 앱에서 여는 방법을 적음 | T-070 |
 | 1.12 | 2026-12-28 | 앱의 릴리스와 라이선스 고지를 적음 | T-071 |
 | 1.13 | 2026-12-29 | 앱의 릴리스를 플러그인보다 먼저 공개하는 경우를 적음 | 단계 6 정리 |
+| 1.14 | 2026-12-29 | 앱의 버전을 플러그인 버전에 맞춤 | D-013 |
 
 이전 이력: [tech-stack.changelog.md](archive/changelog/tech-stack.changelog.md)

@@ -1,6 +1,6 @@
 [package]
 name = "docket-board"
-version = "0.1.0"
+version = "0.9.8"
 description = "Docket 보드를 Windows 데스크톱 앱으로 여는 껍데기"
 edition = "2021"
 publish = false
