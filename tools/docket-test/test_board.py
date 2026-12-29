@@ -73,7 +73,7 @@ class BoardPicks(unittest.TestCase):
     ]
 
     def test_answers(self):
-        code = cut("const JOBS =", "const jico =") + cut("const asked1 =", "function form(v)")
+        code = cut("const JOBS =", "const live =") + cut("const plain =", "\n") + cut("const asked1 =", "function form(v)")
         code += "\nconsole.log(JSON.stringify(%s.map(t => picks(t, '').map(x => x[1]))));" % json.dumps([c[0] for c in self.CASES])
         for (text, want), got in zip(self.CASES, run_node(code)):
             with self.subTest(text[-40:]):
@@ -92,7 +92,6 @@ class BoardNext(unittest.TestCase):
 
     def test_next(self):
         code = "let P;\n" + cut("const idsRe =", "\n") + cut("const field =", "const kind =") + cut("const live =", "\n")
-        code += cut("function nextOf(p)", "\n")
         code += """\nconsole.log(JSON.stringify(%s.map(([next, l]) => { const cards = l.map(([id, state, pre]) => ({id, state, fields: [["선행 작업", pre]]}));
             return nextOf({status: {next}, L: {id: "T-[0-9]+"}, cur: {cards}, phases: [{cards}]}).id; })));""" % json.dumps([c[:2] for c in self.CASES])
         self.assertEqual(run_node(code), [c[2] for c in self.CASES])
@@ -137,7 +136,7 @@ class BoardRevise(unittest.TestCase):
     ]
 
     def test_ids(self):
-        code = "let P;\n" + cut("const idsRe =", "\n") + cut("const field =", "const kind =") + cut("const JOBS =", "const jico =") + cut("const live =", "\n") + cut("function nextOf(p)", "\n")
+        code = "let P;\n" + cut("const idsRe =", "\n") + cut("const field =", "const kind =") + cut("const JOBS =", "const live =") + cut("const live =", "\n")
         code += cut("function redo(p)", "const locks =") + cut("const ADV =", "const RUNS =")
         code += """const locked = ([id, tid, line]) => { const cards = [{id: tid, state: "대기", fields: []}];
               const r = redo({status: {next: tid + " 가", plain: {"고칠 문서": ["- " + line]}}, L: {id}, cur: {cards}, phases: [{cards}]}); return [r.must(tid).length > 0, r.at?.id === tid]; };
@@ -188,7 +187,7 @@ class BoardReads(unittest.TestCase):
 
     def read_files(self, files, fix=""):
         code = "let P;\n" + cut("const STATES =", ", SC =") + ";\n" + cut("const slash =", "\n") + cut("async function each(", "/* 카드가 생기기 전")
-        code += cut("const field =", "const kind =") + cut("const live =", "\n") + cut("function nextOf(p)", "\n")
+        code += cut("const field =", "const kind =") + cut("const live =", "\n")
         code += cut("function redo(p)", "const locks =") + cut("function sections(", "\n") + cut("function mockups(", "const undrawn")
         code += """const files = %s, fix = %s, d = {read: async p => { if (!(p in files)) throw new Error("ENOENT"); return files[p]; },
               list: async p => { const l = Object.keys(files).filter(f => dirOf(f) === p); if (!l.length) throw new Error("ENOENT"); return l.map(f => ({name: f.slice(p.length + 1), dir: false})); }};
@@ -282,9 +281,9 @@ class BoardReads(unittest.TestCase):
 
 def read_project(files, archived, show, more=""):
     """보드의 readProject를 그대로 돌려 p를 얻고, show(p의 식)의 값을 돌려준다. files는 {경로: 글}, archived는 화면에서 연 보관 단계, more는 show가 쓸 JS."""
-    code = "let P;\n" + cut("const STATES =", ", SC =") + ";\n" + cut("const slash =", "\n") + cut("const JOBS =", "const jico =") + cut("const plain =", "\n")
-    code += cut("async function uncommitted(", "const stamp =") + cut("const field =", "const kind =") + cut("const live =", "\n")
-    code += cut("const GROUPS =", "const chosen =") + cut("function nextOf(p)", "\n") + cut("function mockups(", "const undrawn")
+    code = "let P;\n" + cut("const STATES =", ", SC =") + ";\n" + cut("const slash =", "\n") + cut("const plain =", "\n")
+    code += cut("async function uncommitted(", "const stamp =") + cut("const field =", "const kind =")
+    code += cut("const bare =", "\n") + cut("const GROUPS =", "const chosen =") + cut("function mockups(", "const undrawn")
     code += """const files = %s, under = p => Object.keys(files).filter(f => f.startsWith(p + "/")), d = {root: "C:/x/proj", has: async p => p in files,
           read: async p => { if (!(p in files)) throw new Error("ENOENT"); return files[p]; },
           list: async p => { const l = [...new Set(under(p).map(f => f.slice(p.length + 1).split("/")[0]))]; if (!l.length) throw new Error("ENOENT"); return l.map(name => ({name, dir: !(p + "/" + name in files)})); }};
@@ -419,7 +418,7 @@ class BoardDone(unittest.TestCase):
         files["docs/STATUS.md"] = files["docs/STATUS.md"].replace("- 진행 중: 없음", "- 진행 중: " + run)
         files.update({f"docs/plan/phase-1/{i}.md": f"# {i} 일\n\n- 상태: 검증대기\n" for i in ids})
         files["docs/log/2026-01.md"] = "# 일지\n\n" + "".join(f"## {h} — 2026-01-10\n\n{b}\n\n" for h, b in logs)
-        real = cut("const jico =", "const live =") + cut("const holds =", "const PACE =") + cut("function redo(p)", "const locks =") + cut("function running(o)", "function spot(o)")
+        real = cut("const jico =", "/* 지금 해야 할") + cut("const holds =", "const PACE =") + cut("function redo(p)", "const locks =") + cut("function running(o)", "function spot(o)")
         real += 'const road = () => "", able = () => true, bigCard = c => c.id, DOTS = "", talk = null, hue = () => "";'
         show = r"""(() => { for (const c of P.phases[0].cards) if (%s.includes(c.id)) c.commit = "완료"; const h = VIEW.board(), s = (h.split('data-col="%s"')[1] || "").split("</section>")[0];
             return [[...s.matchAll(/<b>(.*?)<\/b>|<i>(T-.*?)<\/i>/g)].map(x => x[1] || x[2]), [...s.matchAll(/data-run="(.*?)"/g)].map(x => x[1])]; })()""" % (json.dumps(list(commit)), name)
@@ -472,13 +471,13 @@ class BoardJobs(unittest.TestCase):
 
     def test_same_names(self):
         """보드와 docket_format.py가 같은 이름을 쓴다."""
-        self.assertEqual(run_node(cut("const JOBS =", "const jico =") + "console.log(JSON.stringify(Object.values(JOBS).map(j => j.t)));"), list(docket_format.JOBS))
+        self.assertEqual(run_node(cut("const JOBS =", "const live =") + "console.log(JSON.stringify(Object.values(JOBS).map(j => j.t)));"), list(docket_format.JOBS))
 
     def column(self, line, state="완료", talk="null"):
         """진행 열을 그대로 만들어 [진행 열, 카드가 없을 때의 안내인가, 개수]를 얻는다. talk: [t, ans]"""
         files = BoardPhases.project([(1, "phase-1.md", "진행")], "개발 단계 1 (phase-1.md)", BoardPhases.phase(1, state) if state else {})
         files["docs/STATUS.md"] = files["docs/STATUS.md"].replace("- 진행 중: 없음", "- 진행 중: " + line)
-        real = cut("const jico =", "const live =") + cut("const holds =", "const PACE =") + cut("function redo(p)", "const locks =") + cut("function running(o)", "function spot(o)")
+        real = cut("const jico =", "/* 지금 해야 할") + cut("const holds =", "const PACE =") + cut("function redo(p)", "const locks =") + cut("function running(o)", "function spot(o)")
         real += f'const road = () => "", able = () => true, bigCard = c => c.id, DOTS = "", talk = {talk};'
         show = r"""[s.replace(/<svg.*?<\/svg>/g, ""), h.includes("작업 카드를 만들기까지"), (s.match(/<span>(\d+)</) || [])[1] || ""]"""
         return board_column(files, "진행", show, real + "[cur.t, cur.ans] = talk || [];", {"done": 30})
@@ -508,7 +507,7 @@ class BoardJobs(unittest.TestCase):
         """단계 파일을 보관 폴더로 옮겨 카드가 없어도 커밋할 때까지 보인다. 단계 정리가 아니면 전처럼 안내가 나온다."""
         self.assertIn('data-job="phase-end"', self.column("단계 정리 (단계 1)", state="")[0])
         self.assertEqual(self.column("없음", state="")[1], True)
-        code = cut("const esc =", "\n") + cut("const JOBS =", "const jico =") + cut("const named =", "\n") + cut("function before(p)", "const cells =") + """const projs = new Map(), l = [{name: "개발 계획", now: true}];
+        code = cut("const esc =", "\n") + cut("const JOBS =", "const live =") + cut("const named =", "\n") + cut("function before(p)", "const cells =") + """const projs = new Map(), l = [{name: "개발 계획", now: true}];
             console.log(JSON.stringify([{k: "phase-end", of: "단계 1"}, null].map(job => before({stages: l, job})[1][1])));"""
         self.assertEqual(run_node(code), ["<p>단계 정리 (단계 1)</p>", "<p>없음</p>"])  # 위쪽 요약
 
@@ -520,7 +519,7 @@ class BoardReply(unittest.TestCase):
     def run_steps(self, steps, win=True):
         """steps: 기록(lines 식의 목록)과 앱의 상태를 바꾸는 JS. 단계마다 reply를 한 번 부르고 o.ans를 모은다."""
         code = "let host, desktop, cur, P;\n" + cut("const korean =", "\n") + cut("const soft =", "\n") + cut("const API =", "const connect =")
-        code += cut("const JOBS =", "const jico =") + cut("const asked1 =", "function form(v)") + cut("function trail(", "setInterval(() => { for (const o of projs")
+        code += cut("const JOBS =", "const live =") + cut("const plain =", "\n") + cut("const asked1 =", "function form(v)") + cut("function trail(", "setInterval(() => { for (const o of projs")
         code += """let now = "~/.claude/projects/C--x/abc-1.jsonl", during = () => {}, log = "", limit = 1e9, tailFails = "", m = 0, reads = [], shown = 0;
             const F = "~/.claude/projects/C--x/abc-1.jsonl", N = F.replace("abc", "new"), logNames = () => [now], logFile = async () => now, strip = () => {}, ring = () => {}, bar = () => {};
             let serial = 1; const at = n => new Date(1e12 + n * 1000).toISOString(), row = (type, n, content, more) => JSON.stringify({type, uuid: "" + serial++, timestamp: at(n), message: {content}, ...more}) + "\\n";
@@ -680,7 +679,7 @@ class BoardMockups(unittest.TestCase):
 
     def test_same_as_card(self):
         code = "let P;\n" + cut("const STATES =", ", SC =") + ";\n" + cut("const slash =", "\n") + cut("const word =", "function fields(") + cut("function mockups(", "const undrawn")
-        code += cut("const JOBS =", "const jico =") + cut("const live =", "\n") + cut("const undrawn =", "\n") + cut("const pens =", "\n") + cut("function orders(c)", "/* ---------- 카드 자세히")
+        code += cut("const JOBS =", "const live =") + cut("const live =", "\n") + cut("const undrawn =", "\n") + cut("const pens =", "\n") + cut("function orders(c)", "/* ---------- 카드 자세히")
         code += """const locks = c => c.must || [], waits = () => [], redo = () => ({l: P.must}), all = () => [], PACE = {};
             const see = ([state, text, must]) => { P = {must}; const c = {id: "T-001", state, must, mocks: mockups(text), phase: {cards: [], batches: []}}, o = orders(c);
               return [o.list.map(x => x[1]), o.why || "", o.list.filter(x => x[2]).map(x => x[0] + " " + x[2])]; };
