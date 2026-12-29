@@ -82,9 +82,17 @@ class Move:
             if m and (m.group(1).startswith("phase") or m.group(1) + ".md" in PLAN_DOCS):
                 put(f, self.arc + "changelog/plan-" + standard(m.group(1)) + ".changelog.md")
 
+    def stuck(self):
+        """옮긴 뒤의 설정으로는 단계 파일로 읽히지 않을 단계 파일. 이름이나 자리를 표준으로 바꿀 수 없는 것이다."""
+        def phase(lay, f):  # 보관한 것은 단계 폴더 바로 아래만 본다. is_archived_phase는 보관한 조사 문서의 이름(phase2-results.md)도 맞는다
+            return lay.is_phase(f) or os.path.dirname(f) + "/" in (self.old_arc, self.new_arc) and lay.is_archived_phase(f)
+        after = Layout(self.new_marker())
+        return sorted(f for f in self.files if os.path.basename(f) != "README.md" and phase(self.lay, f) and not self.lay.is_record(f) and not phase(after, self.map.get(f, f)))
+
     def left(self):
+        stuck = self.stuck()
         return sorted(f for f in self.files if f.startswith((self.plan, self.old_arc)) and f not in self.map
-                      and self.plan != NEW_PLAN)
+                      and self.plan != NEW_PLAN and f not in stuck and self.lay.phase_of(f) not in stuck)
 
     def blockers(self):
         out = []
@@ -103,6 +111,10 @@ class Move:
             if b.lower() in have or b.lower() in seen:
                 out.append(f"옮길 자리에 이미 파일이 있음: {b}")
             seen[b.lower()] = a
+        if self.stuck():
+            out.append(f"표준 이름이나 자리로 바꿀 수 없는 단계 파일 {', '.join(self.stuck())} "
+                       f"(단계 번호나 트랙 이름을 정해 {self.plan}phase-N.md나 phase-<이름>.md로, 보관한 것은 {self.new_arc}phase-N.md로 바꾼다. "
+                       "카드 폴더 이름, 링크, paths.phases도 맞춰 커밋한 뒤 다시 할 것. 단계 파일이 아니면 paths.phases를 그 문서가 맞지 않게 좁힐 것)")
         return out
 
     def read(self, f):
@@ -241,7 +253,7 @@ class Move:
                 f"되돌리지 못한 파일: {', '.join(left)}. git status로 확인하세요." if left else "아무것도 바꾸지 않았습니다."), left) from None
 
     def run(self, apply):
-        if not self.map:
+        if not self.map and not self.stuck():
             print("단계 문서가 모두 표준 위치에 있습니다. 옮길 것이 없습니다.")
             return 0
         blocks = self.blockers()

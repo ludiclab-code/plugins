@@ -462,6 +462,63 @@ class CardFiles(Base):
         self.assertIn("일지(docs/log/)가 없습니다", json.loads(out)["systemMessage"])
 
 
+class RelocateOtherNames(Base):
+    """표준 이름이나 자리로 바꿀 수 없는 단계 파일이 있으면 아무것도 옮기지 않는다."""
+
+    def repo(self, paths, files):
+        root = os.path.join(self.tmp, "other")
+        shutil.rmtree(root, ignore_errors=True)
+        write(root, {"docs/.docket.json": json.dumps({"paths": paths}), "docs/STATUS.md": "# 현황\n",
+                     "docs/tasks/debt.md": "# 구조 부채\n", **{f: "# 글\n" for f in files}})
+        git_init(root)
+        return root
+
+    def stopped(self, paths, files, *names):
+        root = self.repo(paths, files)
+        before = tree(root)
+        for apply in ([], ["--apply"]):
+            code, out, err = run(["relocate", root, *apply])
+            self.assertEqual((code, err), (1, ""), out)
+            self.assertNotIn("모두 표준 위치", out)
+            line = [x for x in out.splitlines() if x.startswith("옮길 수 없음:")]
+            self.assertEqual(len(line), 1, out)
+            for n in names:
+                self.assertIn(n, line[0])
+            self.assertNotIn("단계 문서가 아님", out)
+        self.assertEqual(tree(root), before)
+
+    def test_other_name(self):
+        self.stopped({"plan": "docs/tasks/", "phases": ["docs/tasks/step*.md"]}, ["docs/tasks/roadmap.md", "docs/tasks/step1.md", "docs/tasks/step1/T-001.md"], "docs/tasks/step1.md")
+
+    def test_nothing_else_to_move(self):
+        self.stopped({"phases": ["docs/plan/*.md"]}, ["docs/plan/first.md", "docs/plan/roadmap.md"], "docs/plan/first.md")
+
+    def test_other_folder(self):
+        """이름은 맞지만 계획 폴더(`paths.plan`) 밖에 있다."""
+        self.stopped({"plan": "docs/tasks/", "phases": ["docs/tasks/phase*.md", "docs/more/phase*.md"]}, ["docs/tasks/phase1.md", "docs/more/phase2.md"], "docs/more/phase2.md")
+
+    def test_archived(self):
+        self.stopped({"plan": "docs/tasks/", "phases": ["docs/tasks/step*.md"]}, ["docs/archive/tasks/step0.md"], "docs/archive/tasks/step0.md")
+
+    def test_not_phases(self):
+        """단계 파일이 아닌 문서는 이름이 비슷해도 옮기기를 멈추게 하지 않는다."""
+        usual, wide = {"plan": "docs/tasks/", "phases": ["docs/tasks/phase*.md"]}, {"plan": "docs/tasks/", "phases": ["docs/tasks/*.md"]}
+        for paths, name in ((usual, "docs/archive/research/phase2-results.md"), (usual, "docs/archive/tasks/phase1/phase1-notes.md"), (usual, "docs/tasks/phase_9.md"),
+                            (usual, "docs/tasks/phase-track.md"), (wide, "docs/tasks/README.md"), (wide, "docs/archive/tasks/README.md")):
+            with self.subTest(name):
+                root = self.repo(paths, ["docs/tasks/phase1.md", name])
+                code, out, err = run(["relocate", root, "--apply"])
+                self.assertEqual((code, err), (0, ""), out)
+                self.assertTrue(os.path.isfile(os.path.join(root, "docs/plan/phase-1.md")))
+
+    def test_after_renaming(self):
+        """알린 대로 이름과 `paths.phases`를 바꿔 커밋하면 옮겨진다."""
+        root = self.repo({"plan": "docs/tasks/", "phases": ["docs/tasks/phase-*.md"]}, ["docs/tasks/phase-1.md", "docs/tasks/phase-1/T-001.md", "docs/archive/plan/phase-0.md"])
+        code, out, err = run(["relocate", root, "--apply"])
+        self.assertEqual((code, err), (0, ""), out)
+        self.assertTrue(os.path.isfile(os.path.join(root, "docs/plan/phase-1/T-001.md")))
+
+
 class RelocateNotUtf8(AdoptedBase):
     def test_changes_nothing(self):
         git_init(self.proj)

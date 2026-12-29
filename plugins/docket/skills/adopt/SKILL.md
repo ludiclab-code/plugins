@@ -101,10 +101,10 @@ ADRs: only check that the status line starts with `제안`, `채택` or `대체�
 
 ## Aligning the plan
 
-For a project already on Docket whose phase files, cards or phase list are not in the standard place. The script does the moving; do not move files or rewrite links by hand.
+For a project already on Docket whose phase files, cards or phase list are not in the standard place. The script does the moving; do not move files or rewrite links by hand, except the renames of item 2.
 
 1. Run `sh "${CLAUDE_PLUGIN_ROOT}/scripts/docket.sh" relocate` from the repository root (it only shows) and the pre-check, and look for a phase list kept in another document (step 2, item 4). If nothing moves, the pre-check has no `[단계 목록]` line and there is no second list, handle a pace rule kept outside the phase file as in step 7, item 4, if there is one, then say `단계 문서와 단계 목록이 표준에 맞습니다.` and stop. Keep the pre-check output to compare.
-2. If the script prints `옮길 수 없음` (uncommitted changes, a task `진행`, a file already in the way), show the reason and stop: this is done between tasks.
+2. If the script prints `옮길 수 없음` (uncommitted changes, a task `진행`, a file already in the way), show the reason and stop: this is done between tasks. For phase files whose name or place has no standard form (`표준 이름이나 자리로 바꿀 수 없는 단계 파일`), nothing was moved: propose a phase number or a track name for each, and for a document that is not a phase file a narrower `paths.phases` instead. Make these changes (a rename includes the card folder, the links and `paths.phases`) in a commit of their own only with the user's yes; then start again at item 1.
 3. Show in a few lines what moves (old folder → new folder, counts), the files it leaves (`그대로 두는 파일`), and the code and settings that name an old path (`직접 확인`), with the rows of the phase list from step 2, item 4. Ask: "단계 문서를 docs/plan/으로 옮기고 단계 목록을 만들까요?"
 4. On yes, run the script again with `--apply`. It moves the files (`phase9` becomes `phase-9`), fixes the links in all documents and the paths written in the documents that are read now, updates `.docket.json`, and stages the result without committing. Then:
    - fix the reported settings, scripts and skills that really use an old path; list code comments for the user instead of editing them;
