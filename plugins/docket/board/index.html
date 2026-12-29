@@ -424,8 +424,10 @@ function sections(text) { const out = {}; let k = ""; for (const l of text.split
 
 /* 카드가 생기기 전의 단계. 순서와 끝난 표시는 각 스킬이 문서에 남기는 것을 따른다 */
 const STEPS = [["kickoff", "개요", "overview", "무엇을, 누구를 위해 만드는지 묻고 답하며 정합니다."], ["prd", "기획", "prd", "쓰는 장면에서 시작해 필요한 기능과 확인 기준을 정합니다."], ["tech-stack", "기술 스택", "tech", "언어와 도구를 비교해 고릅니다."], ["spec", "설계", "spec", "전체 구조와 부분별 동작을 정합니다."], ["plan", "개발 계획", "plan", "단계로 나누고 작업 카드를 만듭니다. 그다음부터 보드에 카드가 나옵니다."]];
+const MARKS = [".docket.json", ".ld.json"]; // Docket을 쓰는 저장소의 표시 파일. 뒤의 것은 옛 이름 (conventions §2)
+async function marked(has) { for (const f of MARKS) if (await has("docs/" + f)) return "docs/" + f; return ""; } // 먼저 있는 것의 경로
 async function probe(d) { // Docket을 아직 시작하지 않은 폴더면 그 모습을, 시작했으면 null을 준다. 폴더가 없으면 오류
-  const l = await d.list(""); for (const f of [".docket.json", ".ld.json"]) if (await d.has("docs/" + f)) return null;
+  const l = await d.list(""); if (await marked(p => d.has(p))) return null;
   return {draft: await d.has("docs/overview.md"), code: l.some(e => e.dir ? !/^(\.|docs?$|node_modules$)/i.test(e.name) : /\.(c|cc|cpp|h|cs|dart|go|html|java|js|jsx|kt|lua|mjs|php|ps1|py|rb|rs|sh|sln|sql|svelte|swift|ts|tsx|vue)$|^(package\.json|Cargo\.toml|go\.mod|pyproject\.toml|CMakeLists\.txt|Makefile)$/i.test(e.name))};
 }
 async function stages(d, L, next) {
@@ -433,8 +435,8 @@ async function stages(d, L, next) {
   const n = next.match(/\/docket:(prd|tech-stack|spec|plan)(?![\w-])/)?.[1], x = l.find(x => x.cmd === n) || l.find((x, i) => i && x.state !== "끝") || l[4]; x.now = true; return l;
 }
 async function readProject(d, archived) {
-  let mark = null, name = "";
-  for (const f of [".docket.json", ".ld.json"]) if (!mark && await d.has("docs/" + f)) { try { mark = JSON.parse((await d.read("docs/" + f)).replace(/^\uFEFF/, "")); if (!mark || typeof mark !== "object" || Array.isArray(mark)) throw 0; } catch { throw new Error(`docs/${f} 파일의 형식이 잘못되어 읽을 수 없습니다.`); } }
+  let mark = null, name = ""; const f = await marked(p => d.has(p));
+  if (f) { try { mark = JSON.parse((await d.read(f)).replace(/^\uFEFF/, "")); if (!mark || typeof mark !== "object" || Array.isArray(mark)) throw 0; } catch { throw new Error(`${f} 파일의 형식이 잘못되어 읽을 수 없습니다.`); } }
   if (!mark) throw new Error("docs/.docket.json을 찾지 못했습니다. 폴더를 옮겼거나, Docket을 쓰는 프로젝트의 맨 위 폴더가 아닙니다.");
   const L = layout(mark), status = await soft(d.read(L.status), ""), found = [];
   for (const g of L.phases) { const re = globRe(g); for (const e of await soft(d.list(dirOf(g)), [])) { const p = dirOf(g) + "/" + e.name; if (!e.dir && re.test(p) && !isRecord(L, p) && !found.includes(p)) found.push(p); } }
@@ -660,11 +662,13 @@ function track(p) {
   const done = out.filter(x => x.g === "완료").reverse(); return [...out.filter(x => x.g !== "완료"), ...done];
 }
 const chosen = () => { const u = cur.ui.ph, ok = v => v === "*" || P.phases.some(h => h.path === v) || /^(plan|back):/.test(v) && P.track.some(x => x.key === v); return u && ok(u) ? u : P.cur?.path || "*"; };
+const meter = (el, cs) => { const n = s => cs.filter(c => c.state === s).length; // 카드의 상태를 나누어 보이는 막대
+  return `<${el} class="bar" aria-hidden="true">${["완료", "검증대기", "진행", "막힘"].filter(n).map(s => `<i class="${SC[s]}" style="width:${n(s) / cs.length * 100}%"></i>`).join("")}</${el}>`; };
 function rail() {
   if (P && cur && tab === "docs") return docRail(); $("rail").setAttribute("aria-label", "단계"); $("rail").classList.remove("dl");
   const el = $("rail"), on = !!P && !!cur && (tab === "board" || tab === "list" || tab === "shots") && P.track.length > 0; $("work").classList.toggle("two", on); el.hidden = !on; if (!on) return;
-  const sel = chosen(), m = mood(cur), at = el.contains(document.activeElement) ? document.activeElement.dataset.ph : undefined, w = (x, s) => x.h.cards.filter(c => c.state === s).length;
-  put("rail", `<h2>단계</h2><button data-ph="*"${sel === "*" ? ` aria-current="true"` : ""}>모든 단계</button>` + GROUPS.map(([g, c]) => { const l = P.track.filter(x => x.g === g); return !l.length ? "" : `<section class="${c}"><h3>${g}<span>${l.length}</span></h3>${l.map(x => `<button data-ph="${esc(x.key)}" title="${esc(plain([x.no && (/^\d/.test(x.no) ? "단계 " : "") + x.no, x.name, x.sub].filter(Boolean).join(" — ")))}"${sel === x.key ? ` aria-current="true"` : ""}><span class="r">${x.no ? `<span class="no">${esc(x.no)}</span>` : ""}<span class="nm">${esc(plain(x.name))}</span>${x.n ? `<span class="ct">${x.done}/${x.n}</span>` : ""}</span>${g === "진행 중" && x.n ? `<span class="bar" aria-hidden="true">${["완료", "검증대기", "진행", "막힘"].filter(s => w(x, s)).map(s => `<i class="${SC[s]}" style="width:${w(x, s) / x.n * 100}%"></i>`).join("")}</span>` : ""}${x.h && x.h === P.cur && m && g === "진행 중" ? `<span class="su">${m.k === "ask" ? "응답 대기 중" : "진행 중"}${DOTS}</span>` : x.sub ? `<span class="su">${esc(plain(x.sub))}</span>` : ""}${x.h?.flow === "단계 이어서" && g !== "완료" ? `<span class="su">단계 이어서 진행</span>` : ""}</button>`).join("")}</section>`; }).join("") + (P.road.length && !P.track.some(x => x.g === "목록에 없음") ? "" : `<div class="fix"><p>${P.road.length ? "단계 목록에 빠진 단계가 있습니다." : "단계 목록(roadmap.md)이 없어 완료된 단계와 대기 중인 단계를 나누어 보일 수 없습니다."}</p>${able() ? `<button data-run="/docket:adopt">단계 목록 맞추기</button>` : ""}</div>`));
+  const sel = chosen(), m = mood(cur), at = el.contains(document.activeElement) ? document.activeElement.dataset.ph : undefined;
+  put("rail", `<h2>단계</h2><button data-ph="*"${sel === "*" ? ` aria-current="true"` : ""}>모든 단계</button>` + GROUPS.map(([g, c]) => { const l = P.track.filter(x => x.g === g); return !l.length ? "" : `<section class="${c}"><h3>${g}<span>${l.length}</span></h3>${l.map(x => `<button data-ph="${esc(x.key)}" title="${esc(plain([x.no && (/^\d/.test(x.no) ? "단계 " : "") + x.no, x.name, x.sub].filter(Boolean).join(" — ")))}"${sel === x.key ? ` aria-current="true"` : ""}><span class="r">${x.no ? `<span class="no">${esc(x.no)}</span>` : ""}<span class="nm">${esc(plain(x.name))}</span>${x.n ? `<span class="ct">${x.done}/${x.n}</span>` : ""}</span>${g === "진행 중" && x.n ? meter("span", x.h.cards) : ""}${x.h && x.h === P.cur && m && g === "진행 중" ? `<span class="su">${m.k === "ask" ? "응답 대기 중" : "진행 중"}${DOTS}</span>` : x.sub ? `<span class="su">${esc(plain(x.sub))}</span>` : ""}${x.h?.flow === "단계 이어서" && g !== "완료" ? `<span class="su">단계 이어서 진행</span>` : ""}</button>`).join("")}</section>`; }).join("") + (P.road.length && !P.track.some(x => x.g === "목록에 없음") ? "" : `<div class="fix"><p>${P.road.length ? "단계 목록에 빠진 단계가 있습니다." : "단계 목록(roadmap.md)이 없어 완료된 단계와 대기 중인 단계를 나누어 보일 수 없습니다."}</p>${able() ? `<button data-run="/docket:adopt">단계 목록 맞추기</button>` : ""}</div>`));
   if (at !== undefined && !el.contains(document.activeElement)) [...el.querySelectorAll("[data-ph]")].find(b => b.dataset.ph === at)?.focus();
 }
 function planned() { // 아직 카드가 없는 단계나 백로그를 골랐을 때
@@ -732,8 +736,8 @@ function digest(p) { // 전체 화면과 프로젝트 화면이 함께 쓰는 �
   const next = nextOf(p);
   const row = h && p.road.find(r => (r["계획"] || "").includes(h.path.split("/").pop())), t = h ? parts(h.title) : {}, goal = bare(row?.["목표"] || "").replace(/^[^:：]*[:：]\s*/, "");
   const now = !cs.length ? text(s.stage) : `<p class="big">${t.no ? `<span class="no">단계 ${esc(t.no)}</span> ` : ""}${esc(plain(t.name))}</p>${goal && goal !== plain(t.name) ? `<small title="${esc(goal)}">${esc(goal)}</small>` : ""}${cs.some(c => c.state !== "완료") ? `<small title="${esc(PACE[h.flow])}">진행 방식: ${h.flow}${h.stops ? ` · 멈출 곳: ${esc(plain(h.stops))}` : ""}</small>` : ""}`;
-  return {now: [["지금 단계", now], ["진행 중", run.length || p.job ? run.map(line).join("") + (p.job ? `<p>${esc(named(p.job))}</p>` : "") : text("")], ["다음 작업", next ? line(next) : text(open.some(c => s.next.startsWith(c.id)) ? n("검증대기") ? "검증대기 작업의 " + JOBS.verify.t : "" : s.next)]].map(([k, v]) => `<div><b>${k}</b>${v}</div>`).join(""),
-    bar: cs.length ? `<div class="bar" aria-hidden="true">${["완료", "검증대기", "진행", "막힘"].filter(n).map(x => `<i class="${SC[x]}" style="width:${n(x) / cs.length * 100}%"></i>`).join("")}</div><div class="sums">${["완료", "검증대기", "진행", "막힘", "대기"].map(x => `<span${n(x) ? "" : ` class="nil"`}>${ico(x)}${x} <b>${n(x)}</b></span>`).join("")}<span class="all">전체 <b>${cs.length}</b></span></div>` : ""};
+  return {now: cells([["지금 단계", now], ["진행 중", run.length || p.job ? run.map(line).join("") + (p.job ? `<p>${esc(named(p.job))}</p>` : "") : text("")], ["다음 작업", next ? line(next) : text(open.some(c => s.next.startsWith(c.id)) ? n("검증대기") ? "검증대기 작업의 " + JOBS.verify.t : "" : s.next)]]),
+    bar: cs.length ? `${meter("div", cs)}<div class="sums">${["완료", "검증대기", "진행", "막힘", "대기"].map(x => `<span${n(x) ? "" : ` class="nil"`}>${ico(x)}${x} <b>${n(x)}</b></span>`).join("")}<span class="all">전체 <b>${cs.length}</b></span></div>` : ""};
 }
 const count = (p, x) => live(p).filter(c => c.state === x).length;
 const label = o => [...projs.values()].some(x => x !== o && x.name === o.name) ? `${o.name} (${o.root.split("/").pop()})` : o.name; // 이름이 같으면 폴더 이름을 붙임
@@ -1041,6 +1045,7 @@ const asks = t => !!asked1(t); // 끝에서 글로 묻고 멈췄는가
 async function tail(f, n, size) { // 기록의 끝 n바이트에 든 온전한 줄
   const ls = new TextDecoder().decode(await host.tail(f, n)).split("\n"); return n < size ? ls.slice(1) : ls; // 첫 줄은 중간에서 잘렸을 수 있다
 }
+const spoken = c => typeof c === "string" ? !c.startsWith("<local-command") : Array.isArray(c) && c.some(b => b.type === "text"); // user 줄의 내용이 사용자의 말인가 (도구의 결과나 앱의 명령이 아니라)
 function gist(o, ls) { // 기록의 줄에서 마지막 답, 하던 일, 마지막 명령, 뒤에서 도는 일을 찾는다
   let text = "", asked = "", act = "", actAt = 0, askAt = 0, cmd = "", cmdAt = 0, back = null, said = 0; const over = new Set();
   for (let i = ls.length - 1; i >= 0; i--) {
@@ -1053,11 +1058,11 @@ function gist(o, ls) { // 기록의 줄에서 마지막 답, 하던 일, 마지�
     if (run && d.toolUseResult?.backgroundTaskId && at > o.t.born && !over.has(d.toolUseResult.backgroundTaskId)) { // 뒤로 넘긴 명령(빌드 등). 설명은 명령을 부른 줄에 있다
       const id = Array.isArray(c) && c.find(b => b.type === "tool_result")?.tool_use_id; let t = ""; for (let k = i - 1; id && !t && k >= 0 && k > i - 60; k--) if (ls[k].includes(id) && ls[k].includes('"tool_use"')) try { t = JSON.parse(ls[k]).message.content.find(b => b.id === id)?.input?.description || ""; } catch { }
       back = {t: t || "명령", at, id: d.toolUseResult.backgroundTaskId}; }
-    if (me && d.type === "user" && (typeof c === "string" ? !c.startsWith("<local-command") : Array.isArray(c) && c.some(b => b.type === "text"))) said = at;
+    if (me && d.type === "user" && spoken(c)) said = at;
     if (sl && d.type === "user" && typeof c === "string") { const x = c.match(/<command-name>(\/docket:[\w-]+)/); if (x) { cmd = `${x[1]} ${c.match(/<command-args>([^<]*)/)?.[1] || ""}`.trim(); cmdAt = at; } }
     if (stop) continue;
     if (d.type === "assistant" && Array.isArray(c)) { const u = c.filter(b => b.type === "tool_use").pop(); if (u && !act) actAt = at, act = u.input?.description || u.input?.file_path?.split(/[\\/]/).pop() || u.name; const x = c.filter(b => b.type === "text").map(b => b.text).join("\n\n").trim(); if (x) { text = x; askAt = at; actAt ||= at; act ||= plain(x.split("\n")[0]).slice(0, 90); } }
-    else if (d.type === "user" && (typeof c === "string" ? !c.startsWith("<local-command") : Array.isArray(c) && c.some(b => b.type === "text"))) asked = "아직 답이 없습니다.";
+    else if (d.type === "user" && spoken(c)) asked = "아직 답이 없습니다.";
   }
   return {text, asked, act, actAt, askAt, cmd, cmdAt, back, said, over};
 }
@@ -1299,7 +1304,7 @@ const tagOf = p => projs.has(slash(p)) ? "이미 열려 있음" : "Docket 프로
 async function browse(path) {
   let here; try { here = slash(await host.real(path)) || "/"; if (/^[A-Za-z]:$/.test(here)) here += "/"; } catch (e) { return pickErr(why(e)); }
   let ds; try { ds = (await host.list(here)).filter(e => e.dir && !/^[.$]/.test(e.name)).map(e => e.name).sort((a, b) => a.localeCompare(b, "ko")); } catch (e) { return pickErr(why(e)); }
-  const sub = n => here.replace(/\/$/, "") + "/" + n, mark = async p => await soft(host.has(p + "/docs/.docket.json"), false) || await soft(host.has(p + "/docs/.ld.json"), false);
+  const sub = n => here.replace(/\/$/, "") + "/" + n, mark = async p => !!await marked(f => soft(host.has(p + "/" + f), false));
   const [self, flags] = await Promise.all([mark(here.replace(/\/$/, "")), each(ds.slice(0, 200), n => mark(sub(n)))]);
   const rows = ds.map((n, i) => [n, !!flags[i]]).sort((a, b) => b[1] - a[1]), up = here.replace(/\/[^/]*\/?$/, ""), top = /^([A-Za-z]:)?\/$/.test(here);
   const own = !self && !top && here !== slash(await soft(host.real("~"), "")); store.set("dir", here); pickErr(""); $("dir").value = here;

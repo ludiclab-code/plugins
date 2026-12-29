@@ -546,6 +546,12 @@ class BoardReply(unittest.TestCase):
                          [("첫 답입니다.", False, "/docket:next T-001", 1, ["all"]), ("이대로 커밋할까요?", True, "/docket:next T-001", 3, ["all"])])
         self.assertEqual(got[1]["l"], ["첫 답입니다.", "이대로 커밋할까요?"])
 
+    def test_what_user_said(self):
+        """사용자의 말만 센다. 앱의 명령이 남긴 줄과 도구의 결과는 말이 아니고, 글과 그림을 함께 보낸 줄은 말이다."""
+        got = self.run_steps(['log = ask(1, "시작") + say(2, "첫 답입니다.")', 'log += ask(3, "<local-command-stdout>끝</local-command-stdout>")',
+                              'log += row("user", 4, [{type: "tool_result", content: "값"}])', 'log += row("user", 5, [{type: "image"}, {type: "text", text: "이 화면이요"}])'])
+        self.assertEqual([(g["text"], g["said"]) for g in got], [("첫 답입니다.", 1)] * 3 + [("아직 답이 없습니다.", 5)])
+
     def test_big_log(self):
         """한도를 넘은 뒤에도 답, 질문, 한 일이 바뀌고, 끝부분에 없는 명령과 뒤에서 도는 일은 알던 값을 지킨다."""
         for win in (True, False):
@@ -792,6 +798,24 @@ class BoardPictures(unittest.TestCase):
         code = cut("const live =", "\n") + cut("const undrawn =", "\n") + cut("const sketched =", "\n") + "console.log(JSON.stringify(%s.map(([state, ...mocks]) => sketched({state, mocks}))));"
         need, none, made = {"file": "", "state": "필요"}, {"file": "", "state": "필요 없음"}, {"file": "a.png", "state": ""}
         self.assertEqual(run_node(code % json.dumps([["대기"], ["대기", none], ["완료", need], ["대기", need], ["완료", made]])), [False, False, False, True, True])
+
+
+@unittest.skipUnless(shutil.which("node"), "node가 없음")
+class BoardBrowse(unittest.TestCase):
+    """폴더 고르기(browse)가 Docket을 쓰는 폴더를 새 표시 파일과 옛 이름으로 알아본다. 화면 비교 도구는 이 창을 열지 않는다."""
+
+    def test_markers(self):
+        page = board_page()
+        code = page[page.index("const slash ="):page.index("/* ---------- Docket 문서 읽기")] + cut("const esc =", "\n") + cut("const STEPS =", "async function stages(")
+        code += cut("const tagOf =", "async function chooser(") + """const HAS = ["C:/w/new/docs/.docket.json", "C:/w/old/docs/.ld.json", "C:/w/half/docs/.ld.json"], projs = new Map([["C:/w/old", {}]]), store = {set() {}}, el = {}, $ = id => el[id] ||= {};
+            const host = {real: async p => p === "~" ? "C:/home" : p, list: async p => p === "C:/w" ? ["none", "old", "half", "new", ".git"].map(name => ({name, dir: true})) : [],
+              has: async p => { if (p === "C:/w/half/docs/.docket.json") throw new Error("EACCES"); return HAS.includes(p); }};
+            const rows = () => [...$("dirs").innerHTML.matchAll(/data-(use|go)="([^"]*)"(.*?)<\\/li>/g)].map(m => [m[1], m[2].replace(/&#(\\d+);/g, (_, n) => String.fromCharCode(n)), m[3].match(/class="tag[^>]*>([^<]*)/)?.[1] || ""]);
+            (async () => { const out = []; for (const p of ["C:/w", "C:/w/new", "C:/w/old", "C:/w/none"]) { await browse(p); out.push(rows()); } console.log(JSON.stringify(out)); })();"""
+        top, new, old, none = run_node(code)
+        docket, opened = "Docket 프로젝트", "이미 열려 있음"
+        self.assertEqual(top, [["use", "C:/w", ""], ["go", "C:/", ""], ["use", "C:/w/half", docket], ["use", "C:/w/new", docket], ["use", "C:/w/old", opened], ["go", "C:/w/none", ""]])
+        self.assertEqual((new[0], old[0], none[0]), (["use", "C:/w/new", docket], ["use", "C:/w/old", opened], ["use", "C:/w/none", ""]))
 
 
 @unittest.skipUnless(shutil.which("node"), "node가 없음")
