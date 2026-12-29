@@ -52,6 +52,7 @@ plugins/                        repository root = marketplace
 │       ├── reference/          shared rules the skills read
 │       ├── templates/          document templates copied into your project
 │       └── README.md           user guide (Korean and English)
+├── .github/workflows/          builds a draft release of the Windows app
 ├── apps/
 │   └── docket-board/           Docket Board as a Windows app, downloaded separately (not part of the plugin)
 ├── docs/                       development documents (not published)
@@ -146,6 +147,7 @@ plugins/                        저장소 루트 = 마켓플레이스
 │       ├── reference/          스킬이 함께 읽는 공통 규칙
 │       ├── templates/          사용자의 프로젝트에 복사하는 문서 틀
 │       └── README.md           사용자를 위한 설명 (한국어·영어)
+├── .github/workflows/              Windows 앱의 릴리스 초안을 만드는 워크플로
 ├── apps/
 │   └── docket-board/           Docket 보드의 Windows 앱. 따로 받음 (플러그인에 들지 않음)
 ├── docs/                       개발 문서 (배포되지 않음)

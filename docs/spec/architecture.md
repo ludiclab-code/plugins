@@ -1,7 +1,7 @@
 # Docket 플러그인 아키텍처
 
-- 리비전: 2.23   - 상태: 확정   - 최근 개정: 2026-12-28
-- 근거: [overview.md](../docket/overview.md), [tech-stack.md](../tech-stack.md), 보관한 [제작 계획](../archive/docket/plan.md) 6~8절·11절, [ADR-0001](../decisions/0001-format-reading-module.md), `plugins/docket/`의 코드(0.9.7)
+- 리비전: 2.24   - 상태: 확정   - 최근 개정: 2026-12-29
+- 근거: [overview.md](../docket/overview.md), [tech-stack.md](../tech-stack.md), 보관한 [제작 계획](../archive/docket/plan.md) 6~8절·11절, [ADR-0001](../decisions/0001-format-reading-module.md), `plugins/docket/`의 코드(0.9.8)
 - 표기: [가정] 아직 확인 안 됨(확인 방법 적음), [미정] 아직 안 정함
 
 이 문서는 플러그인이 지금 어떻게 짜여 있는지만 적는다. Docket을 쓰는 프로젝트가 따르는 규칙(문서 형식, ID, 작업 카드, 커밋, 리뷰, 상태값)은 [conventions.md](../../plugins/docket/reference/conventions.md)가 원본이며 여기에 되풀이하지 않는다. 사용법은 [플러그인 README](../../plugins/docket/README.md)에 있다.
@@ -122,7 +122,7 @@ plugins/                     저장소 루트 = 마켓플레이스 ludiclab
 - **고치는 명령(`card`, `job`, `relocate`)은 바꿀 글을 모두 구한 뒤 `docket_paths.py`의 `write_files`로 한꺼번에 쓴다.** 새 글을 옆의 임시 파일에 다 쓴 뒤 하나씩 바꿔 끼우고, 실패하면 앞서 바꾼 것을 되돌린 뒤 1로 끝난다. 되돌리지 못한 파일이 있으면 이름을 알린다. `relocate`는 파일을 옮기다 실패해도 옮긴 것과 글을 되돌리고, 되돌리지 못하면 git으로 되돌리는 방법도 알린다. 읽기 전용 파일은 쓸 수 없는 것으로 본다. 고치지 않은 줄의 줄 끝(CRLF, LF)은 그대로 둔다. 바꿔 끼우는 사이에 프로세스가 강제로 끝나는 경우는 막지 못한다.
 - **옮기기는 먼저 보여 준다.** `relocate`는 `--apply`가 있을 때만 바꾸며, 커밋하지 않은 변경이 있으면 멈춘다.
 - **비밀 값은 다루지 않는다.** 사용자가 직접 넣게 한다.
-- **로컬 보드 앱의 허용 여부는 Rust(`policy.rs`)가 정한다.** 화면은 경로와 값만 보내고, 실행할 프로그램과 git 인자는 앱이 정한다. 연 프로젝트 밖의 파일, 소스의 내용, Claude Code 말고 다른 프로그램은 거절한다. Claude Code 설정은 플러그인을 켰는지만 답한다. 허용 범위는 [앱의 README](../../apps/docket-board/README.md)에 있다.
+- **로컬 보드 앱의 허용 여부는 Rust(`policy.rs`)가 정한다.** 화면은 경로와 값만 보내고, 실행할 프로그램과 git 인자는 앱이 정한다. 소스의 내용과 Claude Code 말고 다른 프로그램은 거절한다. 연 프로젝트 밖에서는 그 프로젝트의 Claude Code 대화 기록, `~/.claude/plans`의 계획 문서, 폴더를 고를 때의 하위 폴더 이름만 보인다. Claude Code 설정은 플러그인을 켰는지만 답한다. 허용 범위는 [앱의 README](../../apps/docket-board/README.md)에 있다.
 - **로컬 세션만 지원한다.** 클라우드 세션과 Projects(베타)는 대상이 아니다.
 
 ## 테스트 전략
@@ -132,7 +132,7 @@ plugins/                     저장소 루트 = 마켓플레이스 ludiclab
 | 종류 | 도구 | 확인하는 것 | 언제 |
 | --- | --- | --- | --- |
 | 자동 시험 | `test_hooks.py` 하나로 모두 돈다. 대상별 파일은 `test_hooks.py`(훅·실행기), `test_docs.py`(점검·옮기기·시안), `test_cards.py`(카드·특수 작업), `test_board.py`(보드), 공용 준비는 `base.py`. `-j N`을 주면 시험마다 프로세스를 하나씩 써서 동시에 돌리므로, 시험은 서로의 파일이나 순서에 기대지 않는다 | 훅, 실행기, 스크립트, 보드의 일부 함수, 보드 화면 도구(실제 보드를 브라우저에 그림. 브라우저가 없으면 건너뜀), 보드와 로컬 보드 앱의 연결 층이 같은지(앱의 소스를 읽으므로 Rust는 필요 없음), 버전이 서로 같은지 | 작업마다 커밋 전 |
-| 앱 시험 | `cargo test` (`apps/docket-board/`) | 앱이 허용하고 거절하는 것, 보드 고르기와 승인, 터미널 | 앱을 바꿨을 때 |
+| 앱 시험 | `cargo test` (`apps/docket-board/`) | 앱이 허용하고 거절하는 것, 보드 고르기와 승인, 저장소의 보드를 앱이 열 수 있는지(연결 층, 콘텐츠 보안 정책), 터미널 | 앱을 바꿨을 때, 보드의 스크립트나 내려받는 주소·해시를 바꿨을 때. `test_hooks.py`는 이 시험을 돌리지 않는다 |
 | 링크 검사 | `check_links.py` | 문서의 상대 링크 | 작업마다 커밋 전 |
 | 스킬 시험 | `run_turns.py`와 `scripts/`의 대본, `make_adopt_fixture.py`, `fake_artifacts.py`(보드 스킬용 가짜 아티팩트) | 연습 저장소에서 스킬이 끝까지 도는지 | 그 스킬을 크게 바꿨을 때 |
 | 통합 시험 | `run_e2e.sh` | `kickoff`부터 단계 1 정리까지 | 흐름을 크게 바꿨을 때 |
@@ -147,10 +147,10 @@ plugins/                     저장소 루트 = 마켓플레이스 ludiclab
 
 | 리비전 | 날짜 | 바뀐 내용 | 이유 |
 | --- | --- | --- | --- |
-| 2.19 | 2026-12-28 | 로컬 보드 앱의 위치와 시험을 적음 | T-067, ADR-0002 |
 | 2.20 | 2026-12-28 | 보드가 환경을 연결 층으로만 쓰는 규칙을 적음 | T-069, ADR-0002 |
 | 2.21 | 2026-12-28 | 연결 층의 두 구현, 로컬 보드 앱의 허용 원칙, 두 쪽을 맞춰 보는 시험을 적음 | T-070, ADR-0002 |
 | 2.22 | 2026-12-28 | 디렉터리 구조에 릴리스 워크플로를 더함 | T-071 |
 | 2.23 | 2026-12-28 | `board`가 로컬 앱도 안내함, 스킬 시험의 가짜 아티팩트를 적음 | T-072 |
+| 2.24 | 2026-12-29 | 앱 시험을 돌릴 때와 앱이 프로젝트 밖에서 읽는 것을 분명히 함 | 단계 6 정리 |
 
 이전 이력: [spec-architecture.changelog.md](../archive/changelog/spec-architecture.changelog.md)
