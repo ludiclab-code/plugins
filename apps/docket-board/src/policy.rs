@@ -280,6 +280,11 @@ fn is_mark(rest: &[String]) -> bool {
     matches!(rest, [docs, file] if docs == "docs" && MARKS.contains(&file.as_str()))
 }
 
+/// Docket을 쓰는 폴더인지: `docs/`에 표시 파일이 있다.
+pub fn has_mark(root: &Path) -> bool {
+    MARKS.iter().any(|m| root.join("docs").join(m).is_file())
+}
+
 pub fn is_uuid(s: &str) -> bool {
     s.len() == 36
         && s.bytes().enumerate().all(|(i, b)| {
@@ -287,7 +292,7 @@ pub fn is_uuid(s: &str) -> bool {
         })
 }
 
-/// Claude Code가 대화 기록 폴더 이름을 짓는 방법(보드의 logFile과 같다). JS처럼 UTF-16 단위로 센다.
+/// Claude Code가 대화 기록 폴더 이름을 짓는 방법(보드의 logNames와 같다). JS처럼 UTF-16 단위로 센다.
 fn slug(root: &str) -> String {
     root.encode_utf16()
         .map(|u| char::from_u32(u as u32).filter(|c| c.is_ascii_alphanumeric()).unwrap_or('-'))
@@ -385,6 +390,17 @@ mod tests {
         put(home.join(".claude/.credentials.json"));
         let p = Policy { home, projects: vec![Project { path: root.clone(), spelled }] };
         Box { _dir: dir, p, root, base }
+    }
+
+    #[test]
+    fn marks() {
+        let b = setup();
+        assert!(has_mark(&b.root) && !has_mark(&b.base));
+        for (name, docket) in [(".ld.json", true), ("STATUS.md", false)] {
+            let dir = b.base.join(name);
+            put(dir.join("docs").join(name));
+            assert_eq!(has_mark(&dir), docket, "{name}");
+        }
     }
 
     fn read(b: &Box, p: &str) -> Res<()> {

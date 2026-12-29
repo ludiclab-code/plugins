@@ -1161,7 +1161,7 @@ class BoardApp(unittest.TestCase):
         self.assertEqual([got[c]["root"] for c in ("git_changes", "git_head", "plugin")], [self.P] * 3)
 
     def test_same_values(self):
-        """종류가 같아 위에서 보이지 않는 것: git 인자와 순서, 끝부분을 읽는 상한, 보드가 이름으로 가르는 오류."""
+        """종류가 같아 위에서 보이지 않는 것: git 인자와 순서, 끝부분을 읽는 상한, 그림의 한도와 여는 확장자, 보드가 이름으로 가르는 오류."""
         main, policy, run, page = app_file("src/main.rs"), app_file("src/policy.rs"), app_file("src/run.rs"), board_page()
         words = lambda text: re.findall(r'"([^"]*)"', text)
         git = {name: words(body) for name, body in re.findall(r"const GIT_(\w+): \[&str; \d+\] = \[(.*?)\];", policy, re.S)}
@@ -1173,6 +1173,14 @@ class BoardApp(unittest.TestCase):
         steps = re.search(r"\[2e6, 16e6\]", page)
         self.assertTrue(steps, "보드가 끝부분을 읽는 크기를 바꾸면 이 시험과 앱의 상한도 고친다")
         self.assertEqual(int(re.search(r"MOST_TAIL: u64 = ([\d_]+)", policy)[1]), 16_000_000)
+        pic, big = re.search(r"const MAX_PIC = (\d+) \* (\d+) \* (\d+);", page), re.search(r"const BIGGEST: u64 = (\d+) << (\d+);", main)
+        self.assertEqual(int(pic[1]) * int(pic[2]) * int(pic[3]), int(big[1]) << int(big[2]))
+        rows = {name: words(body) for name, body in re.findall(r"const (PICTURES|PAGES): \[&str; \d+\] = \[(.*?)\];", policy, re.S)}
+        kinds = [x.split(":")[0].strip().strip("\"'") for x in re.search(r"const PIC = \{(.*?)\}", page)[1].split(",")]
+        self.assertEqual(sorted(rows["PICTURES"]), sorted(kinds))
+        opens = re.search(r'const opens = p => \[\.\.\.Object\.keys\(PIC\), ((?:"\w+"(?:, )?)+)\]\.includes\(ext\(p\)\);', page)
+        self.assertTrue(opens, "보드가 여는 파일을 정하는 모양을 바꾸면 이 시험도 고친다")
+        self.assertEqual(sorted(rows["PAGES"]), sorted(words(opens[1]) + ["md"]))  # 앱은 문서도 연다
         rust = main + policy
         for code in ("EFBIG", "EPERM", "ENOENT", "EACCES"):
             self.assertRegex(page, r"/\^?%s/" % code)

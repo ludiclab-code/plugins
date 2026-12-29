@@ -94,7 +94,7 @@ impl App {
             }
             let what = if new {
                 "새 폴더를 만들고 Docket 프로젝트로 열까요?"
-            } else if ["docs/.docket.json", "docs/.ld.json"].iter().any(|f| root.join(f).is_file()) {
+            } else if policy::has_mark(&root) {
                 "이 폴더를 Docket 프로젝트로 열까요?"
             } else {
                 "아직 Docket을 쓰지 않는 폴더입니다. 이 폴더에서 Docket을 시작할까요?"
