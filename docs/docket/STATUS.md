@@ -23,7 +23,7 @@
 
 ## 고칠 문서
 
-- [architecture.md](../spec/architecture.md)와 [결정 목록](../decisions/README.md)의 앱 버전 규칙에 D-013을 가리키는 말을 더함 — 구조 점검 2026-12-30 R-4, 다음 개정 때
+- 없음
 
 ## 미정 사항
 

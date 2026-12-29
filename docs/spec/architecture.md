@@ -1,6 +1,6 @@
 # Docket 플러그인 아키텍처
 
-- 리비전: 2.27   - 상태: 확정   - 최근 개정: 2026-12-30
+- 리비전: 2.28   - 상태: 확정   - 최근 개정: 2026-12-30
 - 근거: [overview.md](../docket/overview.md), [tech-stack.md](../tech-stack.md), 보관한 [제작 계획](../archive/docket/plan.md) 6~8절·11절, [ADR-0001](../decisions/0001-format-reading-module.md), `plugins/docket/`의 코드(0.9.8)
 - 표기: [가정] 아직 확인 안 됨(확인 방법 적음), [미정] 아직 안 정함
 
@@ -40,7 +40,7 @@ flowchart LR
 | 스크립트 | `scripts/docket_*.py` | 기계적으로 할 수 있는 점검과 수정 (아래 표) |
 | 보드 | `board/index.html` | 여러 프로젝트의 카드를 보이고 Claude Code에 일을 시키는 데스크톱 앱. 파일 하나 |
 
-플러그인 밖에는 로컬 보드 앱이 있다. `apps/docket-board/`의 Windows 앱(Rust, Tauri 2)이며, 아티팩트의 `full-access` 권한을 쓸 수 없는 환경에서 설치된 플러그인의 보드를 그대로 연다. 플러그인과 따로 받지만 버전은 항상 플러그인과 같다 ([ADR-0002](../decisions/0002-local-board-app.md)).
+플러그인 밖에는 로컬 보드 앱이 있다. `apps/docket-board/`의 Windows 앱(Rust, Tauri 2)이며, 아티팩트의 `full-access` 권한을 쓸 수 없는 환경에서 설치된 플러그인의 보드를 그대로 연다. 플러그인과 따로 받는다 ([ADR-0002](../decisions/0002-local-board-app.md)). 버전은 항상 플러그인과 같다. ADR-0002의 결정 7(버전을 따로 올림)은 D-013이 바꿨다 ([tech-stack.md](../tech-stack.md)).
 
 ### 스킬
 
@@ -147,10 +147,10 @@ plugins/                     저장소 루트 = 마켓플레이스 ludiclab
 
 | 리비전 | 날짜 | 바뀐 내용 | 이유 |
 | --- | --- | --- | --- |
-| 2.23 | 2026-12-28 | `board`가 로컬 앱도 안내함, 스킬 시험의 가짜 아티팩트를 적음 | T-072 |
 | 2.24 | 2026-12-29 | 앱 시험을 돌릴 때와 앱이 프로젝트 밖에서 읽는 것을 분명히 함 | 단계 6 정리 |
 | 2.25 | 2026-12-29 | 앱의 버전을 플러그인 버전에 맞춤 | D-013 |
 | 2.26 | 2026-12-30 | `docket_format.py`가 문서 머리말의 상태도 읽음 | T-074 |
 | 2.27 | 2026-12-30 | `docket_paths.py`가 알아보는 문서와 `docket_format.py`의 링크 식을 적음 | T-063 |
+| 2.28 | 2026-12-30 | 앱 버전 규칙의 근거를 D-013으로 | 구조 점검 2026-12-30 |
 
 이전 이력: [spec-architecture.changelog.md](../archive/changelog/spec-architecture.changelog.md)
