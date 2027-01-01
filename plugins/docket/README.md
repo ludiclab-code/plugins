@@ -9,7 +9,7 @@ Docket is a Claude Code plugin. Say "I want to start a new project" and it inter
 
 > **Language:** Docket's skills, documents and screens are in Korean. This page keeps the Korean labels you will see on screen and in files, with their meaning in English.
 
-> **Status: 0.9.9, in personal use.** It has 17 skills, 3 agents, 3 hooks and a desktop app, Docket Board. It is used on Windows. It is built to run on macOS too, but **has not yet been tried on a real Mac**. The design is in [`docs/spec/architecture.md`](../../docs/spec/architecture.md) (Korean).
+> **Status: 0.9.9, in personal use.** It has 17 skills, 3 agents, 3 hooks and a desktop app, Docket Board. It is used on Windows. On a Mac the board app has been installed and is in use, but **not everything has been checked there yet**. The design is in [`docs/spec/architecture.md`](../../docs/spec/architecture.md) (Korean).
 
 ## Requirements
 
@@ -277,7 +277,7 @@ Buttons that start new work are off while Claude is working or asking.
 - The board itself does not change project files. The only thing it does directly is create an empty folder when you start in a new one. Files are changed by the Claude Code it opens, under that computer's Claude Code permission settings.
 - Closing the board ends the Claude Code running in it. Open it again to continue the same conversation.
 - A question written as text is marked as waiting, and notified, only when there is a question mark near the end of the answer.
-- It has been used only on Windows. The list of things to check on a Mac is in [`docs/docket/mac-check.md`](../../docs/docket/mac-check.md) (Korean).
+- It is used mostly on Windows. On a Mac the board app installs and works, but not every item has been checked. The list is in [`docs/docket/mac-check.md`](../../docs/docket/mac-check.md) (Korean).
 - On a Mac, macOS may ask for permission the first time you open Documents, Desktop or an external disk.
 
 ## License
@@ -299,7 +299,7 @@ The exact terms are in [LICENSE](LICENSE).
 
 "새 프로젝트를 시작할 거야"라고 하면 인터뷰로 개요를 잡고, 기획·기술 스택·설계·개발 계획 문서를 차례로 만든 뒤, 작업 하나씩 개발하는 흐름을 이끄는 Claude Code 플러그인이다. 개발하면서 문서는 리비전을 올려 가며 고치고, 결정과 경과는 모두 저장소의 `docs/`에 남는다.
 
-> **상태: 0.9.9, 개인 사용 중.** 스킬 17개, 에이전트 3개, 훅 3개와 데스크톱 앱인 Docket 보드가 있다. Windows에서 쓰고 있으며, 맥에서도 동작하도록 만들었지만 **맥에서는 아직 실제로 확인하지 않았다**. 설계는 저장소의 [`docs/spec/architecture.md`](../../docs/spec/architecture.md)에 있다.
+> **상태: 0.9.9, 개인 사용 중.** 스킬 17개, 에이전트 3개, 훅 3개와 데스크톱 앱인 Docket 보드가 있다. Windows에서 쓰고 있다. 맥에서도 보드를 앱으로 설치해 쓰고 있지만 **아직 모든 것을 확인하지는 않았다**. 설계는 저장소의 [`docs/spec/architecture.md`](../../docs/spec/architecture.md)에 있다.
 
 ## 필요한 것
 
@@ -563,7 +563,7 @@ Claude가 일하거나 묻는 동안에는 새 일을 시작하는 버튼이 꺼
 - 보드 자체는 프로젝트 파일을 고치지 않는다. 직접 하는 일은 `새 폴더에서 시작하기`로 빈 폴더를 만드는 것뿐이다. 파일은 보드가 연 Claude Code가 고치며, 권한은 그 PC의 Claude Code 설정을 따른다.
 - 보드를 닫으면 그 안에서 돌던 Claude Code도 끝난다. 다시 열면 같은 대화를 이어 갈 수 있다.
 - 글로 묻는 질문은 답의 끝부분에 물음표가 있을 때만 `응답 대기 중`으로 표시하고 알린다.
-- Windows에서만 써 봤다. 맥에서는 아직 확인하지 않았다. 확인할 것은 저장소의 [`docs/docket/mac-check.md`](../../docs/docket/mac-check.md)에 있다.
+- 주로 Windows에서 써 봤다. 맥에서는 보드 앱의 설치와 사용이 되는 것을 확인했고, 모든 항목을 본 것은 아니다. 확인할 것은 저장소의 [`docs/docket/mac-check.md`](../../docs/docket/mac-check.md)에 있다.
 - 맥에서 문서, 데스크톱 폴더나 외장 디스크를 처음 열면 macOS가 접근을 허용할지 물을 수 있다.
 
 ## 라이선스
