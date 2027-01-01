@@ -1,4 +1,5 @@
 """시험이 함께 쓰는 준비: 실행기 부르기, 임시 저장소, 문서 조각."""
+import base64
 import json
 import os
 import shutil
@@ -6,6 +7,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from pathlib import Path
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DOCKET_SH = os.path.normpath(os.path.join(HERE, "..", "..", "plugins", "docket", "scripts", "docket.sh"))
@@ -14,11 +16,22 @@ sys.path.insert(0, os.path.dirname(DOCKET_SH))
 import docket_format  # noqa: E402  읽는 함수를 바로 확인할 때
 
 
+STARTED = set()  # 이 시험에서 실행기를 거쳐 부른 명령. Base.setUp이 비운다
+
+
 def run(args, data=None, env=None, cwd=None):
+    """Docket 명령을 부른다. 시험마다 명령의 첫 번째는 실행기(docket.sh)를 거치고, 그다음부터는 실행기가 부르는 스크립트를 바로 부른다.
+    Windows에서는 실행기를 띄우는 데 스크립트의 몇 배가 걸린다 (T-078). 훅과 사용법, 실행기에 따라 달라지는 것(cwd나 PATH를 준 것)은
+    늘 실행기를 거친다. 바로 부를 때는 시험을 돌리는 Python을 쓰므로, PATH의 Python으로 모두 보려면 DOCKET_TEST_SH=sh를 준다."""
     e = {k: v for k, v in os.environ.items() if not k.startswith(("CLAUDE_PLUGIN_", "CLAUDE_PROJECT"))}
     e.update(env or {})
-    r = subprocess.run([SH, DOCKET_SH, *args], input=json.dumps(data or {}).encode("utf-8"),
-                       capture_output=True, env=e, cwd=cwd, timeout=60)
+    mode, command = args[0] if args else "", [SH, DOCKET_SH, *args]
+    if mode in ("precheck", "card", "job", "relocate") and cwd is None and "PATH" not in (env or {}) and "DOCKET_TEST_SH" not in os.environ:
+        if mode in STARTED:
+            command = [sys.executable, os.path.join(os.path.dirname(DOCKET_SH), f"docket_{mode}.py"), *args[1:]]
+            e["PYTHONIOENCODING"] = "utf-8"  # 실행기가 정하는 값
+        STARTED.add(mode)
+    r = subprocess.run(command, input=json.dumps(data or {}).encode("utf-8"), capture_output=True, env=e, cwd=cwd, timeout=60)
     return r.returncode, r.stdout.decode("utf-8"), r.stderr.decode("utf-8")
 
 
@@ -29,14 +42,15 @@ def git(root, *args):
 def git_init(root):
     """폴더를 git 저장소로 만들고 있는 파일을 모두 커밋한다."""
     git(root, "init", "-q")
-    git(root, "config", "user.email", "t@example.com")
-    git(root, "config", "user.name", "t")
+    with open(os.path.join(root, ".git", "config"), "a", encoding="utf-8") as f:  # git을 두 번 덜 부른다
+        f.write("[user]\n\temail = t@example.com\n\tname = t\n")
     git(root, "add", "-A")
     git(root, "commit", "-q", "-m", "init")
 
 
 class Base(unittest.TestCase):
     def setUp(self):
+        STARTED.clear()
         self.tmp = tempfile.mkdtemp()
         self.proj = os.path.join(self.tmp, "proj")
         self.plain = os.path.join(self.tmp, "plain")
@@ -328,3 +342,42 @@ class CardBase(Base):
             "docs/STATUS.md": "# 현황\n\n- 단계: 개발 단계 1\n- 진행 중: 없음\n- 다음 작업: T-002 할 일 — 추가 (/docket:next)\n\n"
                               "## 최근 작업\n\n| 작업 | 요약 | 일지 |\n| --- | --- | --- |\n\n## 막힌 것\n\n- 없음\n\n## 위험\n\n- 없음\n",
         })
+
+
+def board_page():
+    with open(os.path.join(HERE, "..", "..", "plugins", "docket", "board", "index.html"), encoding="utf-8") as f:
+        return f.read()
+
+
+class BoardFiles(unittest.TestCase):
+    """실제 화면을 띄우는 시험이 함께 쓰는 연습 저장소."""
+    BOARD = os.path.join(HERE, "..", "..", "plugins", "docket", "board", "index.html")
+
+    def setUp(self):
+        self.tmp = os.path.realpath(tempfile.mkdtemp(prefix="docket-view-test-"))
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        cards = {1: [("T-001", "완료")], 2: [(f"T-{n:03}", "완료") for n in range(2, 19)] + [("T-019", "진행"), ("T-020", "대기")]}
+        docs = {"docs/.docket.json": "{}",
+                "docs/STATUS.md": "# 현황\n\n- 단계: 단계 2\n- 진행 중: T-019 (진행)\n- 다음 작업: T-020 이름\n\n## 위험\n\n- 하나\n",
+                "docs/plan/roadmap.md": "# 로드맵\n\n## 단계\n\n| 단계 | 목표 | 완료 기준 | 계획 | 상태 |\n| --- | --- | --- | --- | --- |\n"
+                                        "| 1 | 처음: 돈다 | 보인다 | [phase-1.md](../archive/plan/phase-1.md) | 완료 |\n"
+                                        "| 2 | 지금: 잇는다 | 보인다 | [phase-2.md](phase-2.md) | 진행 |\n| 3 | 다음: 늘린다 | 보인다 | 없음 | 대기 |\n",
+                "docs/log/2026-12.md": "# 일지\n\n## T-001 이름 — 2026-12-01\n\n- 한 일: 만듦\n\n## 문서 개정 — 2026-12-02\n\n- 고친 것: 하나\n",
+                "src/a.py": "x = 1\n"}
+        for n, l in cards.items():
+            at = f"docs/{'archive/' if n == 1 else ''}plan/phase-{n}"
+            docs[at + ".md"] = f"# 단계 {n}\n\n- 상태: 확정\n\n## 작업\n\n" + "".join(f"- [{i}](phase-{n}/{i}.md) 이름 {i} — {s}\n" for i, s in l)
+            for i, s in l:
+                docs[f"{at}/{i}.md"] = (f"# {i} 이름 {i}\n\n- 상태: {s}\n- 종류: 기능\n- 목표: 목표 {i}\n- 선행 작업: 없음\n- 완료 기준: 보인다\n"
+                                        + ("- 시안: [home](../../ui/phase-2/home.png) — 확정\n" if i == "T-020" else ""))
+        self.repo = self.files("repo", docs)
+        picture = Path(self.repo, "docs/ui/phase-2/home.png")
+        picture.parent.mkdir(parents=True)
+        picture.write_bytes(base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="))
+        git_init(self.repo)
+        self.files("repo", {"src/a.py": "x = 1\ny = 2\n", "src/b.py": "z = 3\n"})  # 진행 카드에 보일 바뀐 파일 2개
+
+    def files(self, name, files):
+        root = os.path.join(self.tmp, name)
+        write(root, files)
+        return root

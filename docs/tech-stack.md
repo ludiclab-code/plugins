@@ -1,6 +1,6 @@
 # Docket 플러그인 기술 스택
 
-- 리비전: 1.15   - 상태: 확정   - 최근 개정: 2027-01-01
+- 리비전: 1.16   - 상태: 확정   - 최근 개정: 2027-01-02
 - 근거: [제작 계획](archive/docket/plan.md) 6.3절·8.4절, [README.md](../README.md) 개발 중 시험, `plugins/docket/`의 코드
 - 표기: [가정] 아직 확인 안 됨(확인 방법 적음), [미정] 아직 안 정함
 
@@ -33,7 +33,7 @@
 | --- | --- |
 | 형식 검사 | `claude plugin validate .` 와 `claude plugin validate plugins/docket` |
 | 실행 | `claude --plugin-dir plugins/docket` [가정] 이 명령으로 연 세션을 확인한 기록이 없음. 터미널에서 직접 실행해 확인 |
-| 전체 테스트 | `python tools/docket-test/test_hooks.py -j 8` (코어 16개인 PC에서 보통 3~6분, 길게는 10분 가까이. 시간 제한은 10분으로 잡는다. 시험마다 프로세스를 나눠 한 번에 여덟 개까지 돌린다. 코어가 적으면 수를 줄인다). `-j` 없이 돌리면 하나씩 돌아 더 오래 걸린다 |
+| 전체 테스트 | `python tools/docket-test/test_hooks.py -j 8` (코어 16개인 PC에서 보통 2~4분, 다른 작업이 많으면 더 걸린다. 시간 제한은 10분으로 잡는다. 시험마다 프로세스를 나눠 한 번에 여덟 개까지 돌린다. 코어가 적거나 여유 메모리가 8GB보다 적으면 수를 줄인다. 예: `-j 6`. 맥 확인처럼 모든 호출을 실행기로 보려면 환경 변수 `DOCKET_TEST_SH=sh`를 준다). `-j` 없이 돌리면 하나씩 돌아 더 오래 걸린다 |
 | 시험 일부 | 위 명령 뒤에 클래스나 시험 이름 (예: `python tools/docket-test/test_hooks.py Launcher`) |
 | 링크 검사 | `python tools/docket-test/check_links.py .` (`docs/`, `CLAUDE.md`, 맨 위 README와 플러그인, 앱의 README) |
 | 앱 시험 | `cargo test --manifest-path apps/docket-board/Cargo.toml` (처음에는 6분쯤, 그 뒤에는 바뀐 만큼만) |
@@ -65,10 +65,10 @@
 
 | 리비전 | 날짜 | 바뀐 내용 | 이유 |
 | --- | --- | --- | --- |
-| 1.11 | 2026-12-28 | 저장소의 보드를 앱에서 여는 방법을 적음 | T-070 |
 | 1.12 | 2026-12-28 | 앱의 릴리스와 라이선스 고지를 적음 | T-071 |
 | 1.13 | 2026-12-29 | 앱의 릴리스를 플러그인보다 먼저 공개하는 경우를 적음 | 단계 6 정리 |
 | 1.14 | 2026-12-29 | 앱의 버전을 플러그인 버전에 맞춤 | D-013 |
 | 1.15 | 2027-01-01 | 전체 테스트의 시간을 고침 | 단계 7 정리 |
+| 1.16 | 2027-01-02 | 전체 시험의 시간을 지금에 맞춤 | T-078 |
 
 이전 이력: [tech-stack.changelog.md](archive/changelog/tech-stack.changelog.md)

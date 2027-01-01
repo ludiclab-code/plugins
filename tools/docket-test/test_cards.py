@@ -79,7 +79,8 @@ class CardCommand(CardBase):
         self.assertIn("- 상태: 진행", self.read("docs/plan/phase-1/T-002.md"))
         self.assertIn("- [T-002](phase-1/T-002.md) 할 일 — 추가 — 진행", self.read("docs/plan/phase-1.md"))
         self.assertIn("- 진행 중: T-002 (진행)", self.read("docs/STATUS.md"))
-        self.assertEqual(run(["precheck", self.proj])[0], 0, run(["precheck", self.proj])[1])
+        code, out, _ = run(["precheck", self.proj])
+        self.assertEqual(code, 0, out)
 
         code, _, err = self.card_cmd("T-002", "막힘", "스펙에", "없는", "경우")
         self.assertEqual(code, 0, err)
@@ -591,7 +592,8 @@ class Batches(Base):
         })
 
     def test_flow(self):
-        self.assertEqual(run(["precheck", self.proj])[0], 0, run(["precheck", self.proj])[1])
+        code, out, _ = run(["precheck", self.proj])
+        self.assertEqual(code, 0, out)
         code, out, err = self.card_cmd("T-002", "검증대기")
         self.assertEqual(code, 0, err)
         st = self.read("docs/STATUS.md")
@@ -610,7 +612,8 @@ class Batches(Base):
         self.assertIn("묶음 B1 — 완료", out)
         self.assertIn("화면 확인 — 완료", self.read("docs/plan/phase-1.md"))
         self.assertIn("- 검증대기: 없음", self.read("docs/STATUS.md"))
-        self.assertEqual(run(["precheck", self.proj])[0], 0, run(["precheck", self.proj])[1])
+        code, out, _ = run(["precheck", self.proj])
+        self.assertEqual(code, 0, out)
 
     def test_limit_and_phase_end_hint(self):
         write(self.proj, {"docs/.docket.json": json.dumps({"docket": "1", "paths": {}, "taskPrefix": "T-", "limits": {"pendingVerify": 2}})})

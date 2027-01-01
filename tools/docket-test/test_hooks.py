@@ -1,11 +1,12 @@
 """Docket 훅·실행기 시험. 훅 JSON을 표준 입력으로 넣고 sh docket.sh를 직접 돌린다.
 
-사용법: python tools/docket-test/test_hooks.py          전체 (test_docs.py, test_cards.py, test_board.py도 함께)
+사용법: python tools/docket-test/test_hooks.py          전체 (아래 FILES의 시험 파일도 함께)
         python tools/docket-test/test_hooks.py Launcher  클래스 하나 (어느 파일에 있든)
         python tools/docket-test/test_hooks.py -j 4      시험을 하나씩 따로, 한 번에 네 개까지 돌린다. 뒤에 클래스 이름도 줄 수 있다
 sh가 PATH에 있어야 한다: Git Bash, macOS, Linux. 같은 폴더의 base.py를 쓰므로 `python -I`로는 돌지 않는다.
 """
 import argparse
+import importlib
 import json
 import os
 import shutil
@@ -461,7 +462,7 @@ class Parallel(unittest.TestCase):
 
 
 class AllFiles(unittest.TestLoader):
-    """시험 파일 네 개를 함께 싣는다. 이름을 주면 그 클래스가 있는 파일마다 찾는다 (이름이 겹쳐도 빠지지 않게)."""
+    """시험 파일을 모두 함께 싣는다. 이름을 주면 그 클래스가 있는 파일마다 찾는다 (이름이 겹쳐도 빠지지 않게)."""
 
     def __init__(self, modules):
         super().__init__()
@@ -527,11 +528,15 @@ def run_parallel(loader, argv):
     return 1 if count["실패"] or not tests else 0
 
 
+FILES = ("test_board", "test_board_view", "test_cards", "test_docs")
+
+
 if __name__ == "__main__":
-    import test_board
-    import test_cards
-    import test_docs
-    every = AllFiles([sys.modules["__main__"], test_board, test_cards, test_docs])
+    asked = [a.split(".")[0] for a in sys.argv[1:]]
+    only = asked if asked and set(asked) <= {"__main__", *FILES} else FILES  # 시험의 id()로 부르면(run_one) 그 파일만 싣는다
+    loaded = {f: importlib.import_module(f) for f in FILES if f in only}
+    globals().update(loaded)  # `test_board.클래스.시험`처럼 파일 이름으로 부를 수 있게
+    every = AllFiles([sys.modules["__main__"], *loaded.values()])
     if any(a.startswith("-j") for a in sys.argv[1:]):
         sys.exit(run_parallel(every, sys.argv[1:]))
     unittest.main(testLoader=every)
