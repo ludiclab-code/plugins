@@ -1,6 +1,6 @@
-"""Docket 문서 형식 읽기: 작업·묶음·시안 상태값, 문서 머리말의 상태, 카드 필드, 시안 줄, 목록 줄, 묶음 줄, 옛 형식의 작업, 코드 거르기, 링크, STATUS의 고칠 문서와 진행 중 값.
+"""Docket 문서 형식 읽기: 작업·묶음·시안 상태값, 문서 머리말의 상태와 리비전, 변경 이력, 카드 필드, 시안 줄, 목록 줄, 묶음 줄, 옛 형식의 작업, 코드 거르기, 링크, STATUS의 고칠 문서와 진행 중 값.
 
-docket_card.py, docket_precheck.py, docket_job.py, docket_time.py, docket_relocate.py가 함께 쓴다 (ADR-0001). 글을 받아
+docket_card.py, docket_precheck.py, docket_job.py, docket_time.py, docket_relocate.py, docket_rev.py가 함께 쓴다 (ADR-0001). 글을 받아
 값을 돌려주며, 파일을 읽거나 쓰지 않는다. lay는 docket_paths.py의 Layout이다. 형식은 conventions §4, §6, §9, §16에 있다. 표준 라이브러리만 쓴다.
 """
 import re
@@ -94,6 +94,57 @@ def doc_state(text):
     head = re.split(r"^#{2,}\s", "\n".join(text.splitlines()[:8]), maxsplit=1, flags=re.M)[0]  # 옛 형식 작업(`### T-020`)의 상태를 읽지 않게
     m = re.search(r"- 상태: ([^\s]+(?: → \S+)?)", head)
     return m.group(1) if m else None
+
+
+def revision_head(text):
+    """문서 머리말의 리비전: ((1, 3), 그 줄 번호, `최근 개정` 줄 번호). 날짜까지 둘 다 읽을 수 없으면 None. 찾는 범위는 doc_state와 같다."""
+    rev = day = None
+    for n, line in plain_lines(text):
+        if n >= 8 or re.match(r"#{2,}\s", line):
+            break
+        m = re.search(r"- 리비전: (\d+)\.(\d+)(?![\w.])", line)
+        if m and not rev:
+            rev = (int(m.group(1)), int(m.group(2))), n
+        if day is None and re.search(r"최근 개정: \d{4}-\d{2}-\d{2}(?!\d)", line):
+            day = n
+    return (*rev, day) if rev and day is not None else None
+
+
+def table_cells(line):
+    """표 한 줄의 칸. `\\|`는 칸을 나누지 않는다."""
+    return [c.strip() for c in re.split(r"(?<!\\)\|", re.sub(r"(?<!\\)\|$", "", line.strip())[1:])]
+
+
+def history(text):
+    """`## 변경 이력`의 표 (conventions §4): ([(줄 번호, (1, 3), [칸 넷])], 표의 마지막 줄 번호, `이전 이력` 줄 번호 또는 None, 그 링크 또는 None).
+
+    절이 하나가 아니거나, 칸이 다른 줄이나 표에서 떨어진 줄이 있으면 None. 줄이 아직 없는 표는 빈 목록이다."""
+    plain = plain_lines(text)
+    at = [i for i, (_, line) in enumerate(plain) if re.match(r"## 변경 이력(\s|$)", line)]
+    if len(at) != 1:
+        return None
+    sec = plain[at[0] + 1:]
+    sec = sec[:next((i for i, (_, line) in enumerate(sec) if re.match(r"#{1,2}\s", line)), len(sec))]
+    top = next((i for i, (_, line) in enumerate(sec) if line.startswith("|")), None)
+    if top is None or table_cells(sec[top][1]) != ["리비전", "날짜", "바뀐 내용", "이유"]:
+        return None
+    table = []
+    for n, line in sec[top:]:
+        if not line.startswith("|"):
+            break
+        table.append((n, table_cells(line)))
+    rest = [line for n, line in sec[top + len(table):] if line.lstrip().startswith("|")]  # 앞에 공백이 있거나 빈 줄로 떨어진 이력 줄
+    if rest or len(table) < 2 or not all(re.fullmatch(r":?-+:?", c) for c in table[1][1]):
+        return None
+    rows = []
+    for n, cells in table[2:]:
+        m = re.fullmatch(r"(\d+)\.(\d+)", cells[0])
+        if not m or len(cells) != 4:
+            return None
+        rows.append((n, (int(m.group(1)), int(m.group(2))), cells))
+    older = next(((n, line) for n, line in sec[top:] if line.startswith("이전 이력:")), (None, ""))
+    link = LINK.search(older[1])
+    return rows, table[-1][0], older[0], link.group(1) if link else None
 
 
 # 카드 파일

@@ -26,7 +26,7 @@ def run(args, data=None, env=None, cwd=None):
     e = {k: v for k, v in os.environ.items() if not k.startswith(("CLAUDE_PLUGIN_", "CLAUDE_PROJECT"))}
     e.update(env or {})
     mode, command = args[0] if args else "", [SH, DOCKET_SH, *args]
-    if mode in ("precheck", "card", "job", "relocate") and cwd is None and "PATH" not in (env or {}) and "DOCKET_TEST_SH" not in os.environ:
+    if mode in ("precheck", "card", "job", "rev", "relocate") and cwd is None and "PATH" not in (env or {}) and "DOCKET_TEST_SH" not in os.environ:
         if mode in STARTED:
             command = [sys.executable, os.path.join(os.path.dirname(DOCKET_SH), f"docket_{mode}.py"), *args[1:]]
             e["PYTHONIOENCODING"] = "utf-8"  # 실행기가 정하는 값

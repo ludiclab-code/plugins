@@ -106,6 +106,7 @@ and ends with:
 - The `이유` cell names the task, decision or feedback ID.
 - Typo and wording fixes get no bump and no row.
 - Keep only the newest rows (`limits.changelogRows`, default 5). Move older rows to `archive/changelog/<path under docs/ with / replaced by ->.changelog.md` (e.g. `prd.changelog.md`, `spec-storage.changelog.md`, `README.changelog.md` for the docs map), newest last, and leave the line `이전 이력: [<file name>](<relative link>)` under the table.
+- A command makes these edits: `sh "${CLAUDE_PLUGIN_ROOT}/scripts/docket.sh" rev <문서> '<바뀐 내용>' '<이유 ID>'` from the repository root, `--major` for +1.0. Edit the body first, then run it once per document: it bumps 리비전, sets 최근 개정, adds the row, moves the oldest rows and keeps the 이전 이력 line. Run again with the same reason before the commit, it keeps the revision and joins the text to that row. Keep the single quotes (inside double quotes the shell runs a `` `command` ``); write a `'` in the text as `’`. It never changes the body or `상태`. By hand only when it cannot run (exit code 127). Exit code 1 says why and changes nothing: correct what it names and run it again.
 - Status: `초안` while being written, `검토됨` after the doc reviewer ran and the user saw the result, `확정` only after the user explicitly approves.
 
 Exceptions:
@@ -205,7 +206,7 @@ Update on events, not on a schedule:
 
 Changing documents during development:
 
-- In the task's scope (a document listed in the card's `바뀔 것 같은 문서`, details only): edit the document first, then the code, in the same task commit; the history row names the task.
+- In the task's scope (a document listed in the card's `바뀔 것 같은 문서`, details only): edit the document first, then the code, in the same task commit; the history row names the task (`docket.sh rev`, §4).
 - Out of scope, or changing an approved decision (PRD scope, architecture dependency rules, against an ADR): set the task to `막힘`, stop, explain what and why, and after approval revise with a separate `DOC:` commit via `revise`. Replace ADRs, never edit them. Mark affected tasks `다시 볼 것`.
 - Documents to revise (고칠 문서): an approved document that is known to need a change, but is not being changed now, gets one line under `## 고칠 문서` in STATUS, whichever skill found it (`next`, `restructure`, `decide`, `feedback`, `adopt`, `phase-end`, `verify`). Put it in that skill's own commit. The Docket board shows this list as a card with a button.
   - Format: `- <문서와 절>: <고칠 내용> — <출처>, <때>`, e.g. `- spec/architecture.md §9: 드라이버 허용 목록에 공조 6종 — 구조 점검 2026-12-23 R-2, T-014 전에`.

@@ -1,4 +1,4 @@
-"""Docket 문서 시험: 사전 점검(precheck), 표준 위치로 옮기기(relocate), 시안 이미지(shot). test_hooks.py가 함께 돌린다."""
+"""Docket 문서 시험: 사전 점검(precheck), 문서 개정(rev), 표준 위치로 옮기기(relocate), 시안 이미지(shot). test_hooks.py가 함께 돌린다."""
 import contextlib
 import io
 import json
@@ -9,11 +9,13 @@ import stat
 import subprocess
 import sys
 import unittest
+from datetime import date
 from unittest import mock
 
 from base import AdoptedBase, Base, CardBase, DOCKET_SH, HERE, PHASE_HEAD, card, docket_format, git, git_init, roadmap, run, spoil, tree, write
 import docket_paths
 import docket_relocate
+import docket_rev
 
 
 class Precheck(Base):
@@ -45,6 +47,207 @@ class Precheck(Base):
         self.assertIn("진행 방식 값 '알아서'", check("- 진행 방식: 알아서")[1])
         self.assertIn("정한 날짜와 사용자가 없음", check("- 진행 방식: 단계 이어서")[1])
         self.assertIn("두 번 있음", check("- 진행 방식: 카드마다\n- 진행 방식: 카드마다")[1])
+
+
+class Rev(Base):
+    """문서 개정 (conventions §4): 리비전, 날짜, 이력 줄, 이력 보관."""
+    DOC = "docs/spec/storage.md"
+    ARC = "docs/archive/changelog/spec-storage.changelog.md"
+
+    def doc(self, rows=1, rev="1.{}", body="본문 | 그대로 - 리비전: 9.9\n", tail=""):
+        """이력이 rows줄인 확정 문서. 리비전은 1.0부터 센다."""
+        last = rev.format(rows - 1)
+        return (f"# 저장소\n\n- 리비전: {last}   - 상태: 확정   - 최근 개정: 2020-01-01\n- 근거: 없음\n\n## 저장\n\n{body}\n"
+                "## 변경 이력 (최근 5줄)\n\n| 리비전 | 날짜 | 바뀐 내용 | 이유 |\n| --- | --- | --- | --- |\n"
+                + "".join(f"| {rev.format(n)} | 2020-01-01 | 내용 {n} | T-00{n} |\n" for n in range(rows)) + tail)
+
+    def rev(self, *args):
+        return run(["rev", *args, "--root", self.proj])
+
+    def ok(self, *args):
+        code, out, err = self.rev(*args)
+        self.assertEqual((code, err), (0, ""), out)
+        return out
+
+    def rows(self, rel=DOC):
+        return [x for x in self.read(rel).split("\n") if re.match(r"\| \d", x)]
+
+    def test_bump(self):
+        today = date.today().isoformat()
+        for major, was, want in ((False, "1.9", "1.10"), (True, "1.9", "2.0")):
+            with self.subTest(want):
+                old = self.doc(rev=was)
+                write(self.proj, {self.DOC: old})
+                self.assertIn(f"{was} → {want}", self.ok(self.DOC, "a | b\n c \\| d", "D-001", *["--major"] * major))
+                head = f"- 리비전: {was}   - 상태: 확정   - 최근 개정: 2020-01-01"
+                self.assertEqual(self.read(self.DOC), old.replace(head, f"- 리비전: {want}   - 상태: 확정   - 최근 개정: {today}")
+                                 + f"| {want} | {today} | a \\| b c \\| d | D-001 |\n")
+
+    def test_line_ends(self):
+        for old in (self.doc(6).replace("\n", "\r\n"), self.doc(6).rstrip("\n"), self.doc(6).replace("\n", "\r\n").rstrip("\r\n")):
+            write(self.proj, {self.DOC: ""})
+            path = os.path.join(self.proj, self.DOC)
+            with open(path, "w", encoding="utf-8", newline="") as f:
+                f.write(old)
+            self.ok(self.DOC, "새 내용", "T-009")
+            with open(path, encoding="utf-8", newline="") as f:
+                new = f.read()
+            self.assertEqual(new.count("\r\n"), new.count("\n") if "\r\n" in old else 0)
+            self.assertEqual(len(self.rows()), 5)
+            self.assertTrue(new.endswith("\n"))
+
+    def test_once_per_task(self):
+        write(self.proj, {self.DOC: self.doc(2)})
+        git_init(self.proj)
+        self.ok(self.DOC, "하나", "T-009")
+        self.assertIn("1.2 (그대로)", self.ok(self.DOC, "둘", "T-009"))
+        self.ok(self.DOC, "둘", "T-009")  # 되풀이해도 또 적지 않는다
+        self.assertEqual([x.split(" | ")[2:] for x in self.rows()[2:]], [["하나; 둘", "T-009 |"]])
+        self.assertIn("1.2 → 2.0", self.ok(self.DOC, "셋", "T-009", "--major"))
+        self.assertIn("2.0 (그대로)", self.ok(self.DOC, "셋", "T-009", "--major"))
+        self.assertEqual([x.split(" | ")[0] for x in self.rows()], ["| 1.0", "| 1.1", "| 2.0"])
+        self.assertIn("2.0 → 2.1", self.ok(self.DOC, "다른 이유", "D-002"))
+        git(self.proj, "add", "-A")
+        git(self.proj, "commit", "-q", "-m", "x")
+        self.assertIn("2.1 → 2.2", self.ok(self.DOC, "커밋한 뒤", "D-002"))
+
+    def test_mixed_reasons(self):
+        """한 번에 여러 이유로 고칠 때도 이유마다 한 번만 올리고, 큰 개정이 앞에 있어도 리비전이 내려가지 않는다."""
+        write(self.proj, {self.DOC: self.doc(2)})
+        git_init(self.proj)
+        self.ok(self.DOC, "하나", "T-009", "--major")
+        self.ok(self.DOC, "가; 나", "D-002")
+        self.assertIn("2.1 (그대로)", self.ok(self.DOC, "가; 나", "D-002"))
+        self.assertIn("2.1 (그대로)", self.ok(self.DOC, "둘", "T-009"))
+        self.assertEqual([x.split(" | ")[2:] for x in self.rows()[2:]], [["하나; 둘", "T-009 |"], ["가; 나", "D-002 |"]])
+        was = self.read(self.DOC)
+        self.assertEqual(self.rev(self.DOC, "셋", "T-009", "--major")[0], 1)  # 뒤에 다른 개정이 있는 줄은 번호를 바꿀 수 없다
+        self.assertEqual(self.read(self.DOC), was)
+        self.assertIn("2.1 → 3.0", self.ok(self.DOC, "다", "D-002", "--major"))
+        self.assertEqual([x.split(" | ")[0] for x in self.rows()], ["| 1.0", "| 1.1", "| 2.0", "| 3.0"])
+
+    def test_same_file_by_another_name(self):
+        """대소문자를 다르게 적었거나 링크로 둔 문서도 커밋한 문서로 알아본다."""
+        write(self.proj, {self.DOC: self.doc(6)})
+        names = {}
+        if os.path.exists(os.path.join(self.proj, "docs/SPEC/Storage.md")):
+            names["docs/SPEC/Storage.md"] = self.ARC
+        try:
+            os.symlink(os.path.join(self.proj, *self.DOC.split("/")), os.path.join(self.proj, "docs", "link.md"))
+            names["docs/link.md"] = "docs/archive/changelog/link.changelog.md"
+        except OSError:
+            pass  # Windows에서 링크를 만들 권한이 없음
+        if not names:
+            self.skipTest("이름이 다른 같은 파일을 만들 수 없음")
+        git_init(self.proj)
+        for name, arc in names.items():
+            with self.subTest(name):
+                self.assertIn("1.5 → 1.6", self.ok(name, "하나", "T-005"))
+                self.assertIn(os.path.basename(arc), os.listdir(os.path.join(self.proj, "docs", "archive", "changelog")))
+                git(self.proj, "checkout", "-q", "--", "docs")
+
+    def test_not_committed_yet(self):
+        """커밋이 하나도 없거나 새로 쓴 문서는 처음 줄에 합치고, git이 없으면 커밋한 문서로 본다."""
+        write(self.proj, {self.DOC: self.doc()})
+        out = self.ok(self.DOC, "하나", "T-000")
+        self.assertIn("1.0 → 1.1", out)
+        self.assertIn("git에서 읽지 못해", out)
+        git(self.proj, "init", "-q")
+        self.assertIn("(그대로)", self.ok(self.DOC, "둘", "T-000"))
+        git_init(self.proj)
+        write(self.proj, {"docs/새 [문서].md": self.doc()})
+        self.assertIn("1.0 (그대로)", self.ok("docs/새 [문서].md", "둘", "T-000"))
+
+    def test_archive(self):
+        write(self.proj, {self.DOC: self.doc(7).replace("내용 0", "[가](../prd.md#x) [나](https://a.b/c) [다](#저장) [마](/a/b.md) [바](Q:/x.md) `[라](x.md)`")
+                          + "\n## 부록\n\n글\n"})
+        self.assertIn(f"3줄 → {self.ARC}", self.ok(self.DOC, "하나", "D-001"))
+        self.assertEqual([x.split(" | ")[0] for x in self.rows()], ["| 1.3", "| 1.4", "| 1.5", "| 1.6", "| 1.7"])
+        link = "이전 이력: [spec-storage.changelog.md](../archive/changelog/spec-storage.changelog.md)"
+        self.assertTrue(self.read(self.DOC).endswith(f"D-001 |\n\n{link}\n\n## 부록\n\n글\n"), self.read(self.DOC))
+        arc = self.read(self.ARC)
+        self.assertTrue(arc.startswith("# spec/storage.md 이전 이력\n\n| 리비전 |"))
+        self.assertIn("[가](../../prd.md#x) [나](https://a.b/c) [다](../../spec/storage.md#저장) [마](/a/b.md) [바](Q:/x.md) `[라](x.md)`", arc)
+        self.ok(self.DOC, "둘", "D-002")
+        self.assertEqual([x.split(" | ")[0] for x in self.rows(self.ARC)], ["| 1.0", "| 1.1", "| 1.2", "| 1.3"])
+        self.assertEqual(self.read(self.DOC).count("이전 이력:"), 1)
+
+    def test_archive_settings(self):
+        """기준 숫자, 문서 위치, 이미 가리키는 다른 보관 파일."""
+        write(self.proj, {"docs/.docket.json": json.dumps({"paths": {"archive": "old", "spec": "design"}, "limits": {"changelogRows": 2}}),
+                          "design/a.md": self.doc(2), self.DOC: self.doc(2, tail="\n이전 이력: [옛것](../../old/x.md)\n"),
+                          "old/x.md": "# 옛것\n\n| 리비전 | 날짜 | 바뀐 내용 | 이유 |\n| --- | --- | --- | --- |\n"})
+        self.ok("design/a.md", "하나", "D-001")
+        self.assertEqual(len(self.rows("old/changelog/design-a.changelog.md")), 1)
+        self.assertIn("](../old/changelog/design-a.changelog.md)", self.read("design/a.md"))
+        self.ok(self.DOC, "하나", "D-001")
+        self.assertEqual(len(self.rows("old/x.md")), 1)
+        self.assertIn("이전 이력: [옛것](../../old/x.md)\n", self.read(self.DOC))
+        link = "[design-b.changelog.md](../old/changelog/design-b.changelog.md)"
+        for was, want in ((f"{link} (그 전은 git)", f"{link} (그 전은 git)"), ("git log 참고", f"{link} git log 참고"),
+                          ("[b](../old/b.md) (그 전은 git)", f"{link} (그 전은 git)")):
+            with self.subTest(was):
+                write(self.proj, {"design/b.md": self.doc(2, tail=f"\n이전 이력: {was}\n")})
+                self.ok("design/b.md", "하나", "D-001")
+                self.assertTrue(self.read("design/b.md").endswith(f"\n\n이전 이력: {want}\n"), self.read("design/b.md"))
+
+    def test_joined_row_is_archived(self):
+        """합친 줄이 바로 보관할 차례여도 합친 글이 남는다."""
+        write(self.proj, {"docs/.docket.json": json.dumps({"limits": {"changelogRows": 1}}), self.DOC: self.doc(2)})
+        git(self.proj, "init", "-q")
+        self.ok(self.DOC, "둘", "T-000")
+        self.assertEqual([x.split(" | ")[2] for x in self.rows(self.ARC)], ["내용 0; 둘"])
+
+    def test_refused(self):
+        adr = "docs/decisions/0001-a.md"
+        good = self.doc(5)
+        cases = {"docs/no-head.md": good.replace("- 리비전: 1.4", "- 판: 1.4"), "docs/no-date.md": good.replace("최근 개정: 2020-01-01", "최근 개정: 어제"),
+                 "docs/no-table.md": good.split("## 변경")[0], "docs/two.md": good + "\n" + good.split("본문")[1],
+                 "docs/cells.md": good.replace("내용 1", "a | b"), "docs/order.md": good.replace("| 1.0 |", "| 1.4 |"),
+                 "docs/higher.md": good.replace("- 리비전: 1.4", "- 리비전: 1.2"), "docs/in-code.md": good.replace("## 변경", "```\n## 변경") + "```\n",
+                 "docs/twice.md": good.replace("| 1.3 |", "| 1.4 |"), "docs/space.md": good.replace("| 1.4 |", " | 1.4 |"),
+                 "docs/gap.md": good.replace("| 1.4 |", "\n| 1.4 |"),
+                 "docs/arc.md": good, adr: good, "docs/a.txt": good}
+        write(self.proj, {**cases, "docs/archive/changelog/arc.changelog.md": "# 표가 아님\n"})
+        outside = os.path.join(self.tmp, "out.md")
+        write(self.tmp, {"out.md": good})
+        was = tree(self.proj)
+        for rel in [*cases, "docs/없음.md", "../out.md", outside]:
+            with self.subTest(rel):
+                code, out, err = self.rev(rel, "하나", "D-001")
+                self.assertEqual((code, out), (1, ""), err)
+                self.assertIn("아무것도 바꾸지 않았습니다", err)
+        self.assertEqual(tree(self.proj), was)
+        for args in ([], [adr], ["docs/arc.md", "하나"], ["docs/arc.md", " ", "D-001"], ["docs/arc.md", "하나", "D-001", "더"]):
+            self.assertEqual(self.rev(*args)[0], 2, args)
+        self.assertEqual(run(["rev", "a.md", "하나", "D-001", "--root", self.plain])[0], 2)
+
+    def test_cannot_write(self):
+        """문서를 쓸 수 없으면 새로 만든 보관 파일과 폴더도 남기지 않는다."""
+        write(self.proj, {self.DOC: self.doc(5)})
+        path, was = os.path.join(self.proj, self.DOC), tree(self.proj)
+        os.chmod(path, stat.S_IREAD)
+        code, _, err = self.rev(self.DOC, "하나", "D-001")
+        self.assertEqual(code, 1)
+        self.assertIn("아무것도 바꾸지 않았습니다", err)
+        self.assertEqual(tree(self.proj), was)
+        self.assertFalse(os.path.exists(os.path.join(self.proj, "docs", "archive")))
+        os.chmod(path, stat.S_IREAD | stat.S_IWRITE)
+        for rel in ("docs/archive", "docs/archive/changelog"):  # 폴더 자리에 사용자의 파일이 있으면 그대로 둔다
+            with self.subTest(rel):
+                write(self.proj, {rel: "내 파일\n"})
+                was = tree(self.proj)
+                code, _, err = self.rev(self.DOC, "하나", "D-001")
+                self.assertEqual(code, 1, err)
+                self.assertEqual(tree(self.proj), was)
+                os.remove(os.path.join(self.proj, rel))
+        with contextlib.redirect_stderr(io.StringIO()) as err:  # UTF-8로 적을 수 없는 글 (Linux의 잘못된 인자)
+            self.assertEqual(docket_rev.main(["rev", self.DOC, "하나\udcff", "D-001", "--root", self.proj]), 1)
+        self.assertIn("아무것도 바꾸지 않았습니다", err.getvalue())
+        self.assertFalse(os.path.exists(os.path.join(self.proj, "docs", "archive", "changelog")))
+        raw = spoil(self.proj, self.DOC)
+        self.assertEqual(self.rev(self.DOC, "하나", "D-001")[0], 1)
+        self.assertEqual(tree(self.proj)[os.path.normpath(self.DOC)], raw)
 
 
 class Adopted(AdoptedBase):
