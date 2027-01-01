@@ -1,6 +1,6 @@
 # Docket 플러그인 문서 지도
 
-- 리비전: 1.11   - 상태: 확정   - 최근 개정: 2026-12-29
+- 리비전: 1.12   - 상태: 확정   - 최근 개정: 2027-01-01
 - 근거: [overview.md](docket/overview.md), [architecture.md](spec/architecture.md)
 - 표기: [가정] 아직 확인 안 됨(확인 방법 적음), [미정] 아직 안 정함
 
@@ -16,7 +16,6 @@
 | [decisions/README.md](decisions/README.md) | 채택된 ADR 목록 |
 | [plan/roadmap.md](plan/roadmap.md) | 단계 목록 |
 | [plan/backlog.md](plan/backlog.md) | 아직 단계에 넣지 않은 일 |
-| [plan/phase-7.md](plan/phase-7.md) | 단계 7의 작업 목록 (구조 정리) |
 | [plan/debt.md](plan/debt.md) | 구조 점검에서 미룬 지적 |
 | [archive/plan/phase-1.md](archive/plan/phase-1.md) | 끝난 단계 1의 작업 목록 |
 | [archive/plan/phase-2.md](archive/plan/phase-2.md) | 끝난 단계 2의 작업 목록. 카드는 같은 이름의 폴더에 있다 |
@@ -24,6 +23,7 @@
 | [archive/plan/phase-4.md](archive/plan/phase-4.md) | 끝난 단계 4의 작업 목록. 카드는 같은 이름의 폴더에 있다 |
 | [archive/plan/phase-5.md](archive/plan/phase-5.md) | 끝난 단계 5의 작업 목록. 카드는 같은 이름의 폴더에 있다 |
 | [archive/plan/phase-6.md](archive/plan/phase-6.md) | 끝난 단계 6의 작업 목록. 카드는 같은 이름의 폴더에 있다 |
+| [archive/plan/phase-7.md](archive/plan/phase-7.md) | 끝난 단계 7의 작업 목록. 카드는 같은 이름의 폴더에 있다 |
 | [archive/docket/plan.md](archive/docket/plan.md) | 제작 계획 (보관). 설계 배경, 처음의 작업 표, 참고한 플러그인 |
 | [interview/plan.md](interview/plan.md) | 계획을 정하며 묻고 답한 것의 요약 |
 | [docket/log/](docket/log/) | 작업마다 일지 항목 하나 |
@@ -42,10 +42,10 @@
 
 | 리비전 | 날짜 | 바뀐 내용 | 이유 |
 | --- | --- | --- | --- |
-| 1.7 | 2026-12-27 | 단계 4의 위치를 보관으로 바꿈 | 단계 4 정리 |
 | 1.8 | 2026-12-27 | 단계 5 추가 | 계획 — 단계 5 |
 | 1.9 | 2026-12-27 | 단계 6 초안 추가, 단계 5의 위치를 보관으로 바꿈 | 구조 점검 2026-12-27 5차, 단계 5 정리 |
 | 1.10 | 2026-12-28 | 단계 7 초안 추가 | 계획 — 단계 6 |
 | 1.11 | 2026-12-29 | 단계 6의 위치를 보관으로 바꿈 | 단계 6 정리 |
+| 1.12 | 2027-01-01 | 단계 7의 위치를 보관으로 바꿈 | 단계 7 정리 |
 
 이전 이력: [README.changelog.md](archive/changelog/README.changelog.md)

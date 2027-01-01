@@ -112,7 +112,7 @@ The skills also run these scripts. The arguments are Korean words.
 - **Mark a special job:** `sh scripts/docket.sh job <문서개정|구조점검|묶음검증|단계정리> <시작 [target]|끝> [--root <repository>]` (document revision, structure review, batch verification, closing a phase; start, end). It writes and removes the job on the `진행 중` (in progress) line of STATUS, for example `문서 개정 (T-014 전)`. These jobs are not task cards, so they have no card file or number; one log entry remains when they end.
 - **Mockup images:** `sh scripts/docket.sh shot <mockup.html> [out.png] [--size WxH]`, for a built screen `sh scripts/docket.sh shot <http(s)://address> <out.png> [--size WxH]`, and for two images side by side (mockup and built screen, or before and after), `sh scripts/docket.sh shot compare <before.png> <after.png> <out.png>`. It uses headless Edge, Chrome or Chromium (set `DOCKET_BROWSER` to choose). When it warns that an address refuses to be framed, the picture may be cut off: turn that header off on the development server, or use your own screenshot. Used by `/docket:ui`.
 - **Check documents:** `sh scripts/docket.sh precheck [repository]`. It checks headers, placeholders, broken links, length, duplicate or undefined IDs, the phase list and the task cards. Skills run it before a document review.
-- **Move phase files:** `sh scripts/docket.sh relocate [repository] [--apply]`. It moves phase files and cards to `docs/plan/` and `docs/archive/plan/` and fixes links and `.docket.json`. Without `--apply` it only shows what it would do, and it never commits. Used by `/docket:adopt`.
+- **Move phase files:** `sh scripts/docket.sh relocate [repository] [--apply]`. It moves phase files and cards to `docs/plan/` and `docs/archive/plan/` and fixes links and `.docket.json`. Without `--apply` it only shows what it would do, and it never commits. If a phase file cannot be given a standard name or place, it moves nothing, names the file and stops. Used by `/docket:adopt`.
 
 ## How to use it
 
@@ -153,7 +153,7 @@ When a phase has cards that make or change a screen, `/docket:plan` asks once wh
 
 **What is recorded**
 
-- `docs/interview/<stage>.md`: a summary of each stage's questions and answers, with the reasons, the options not chosen and where each answer went. It is saved with the draft after every answer. The conversation itself is not saved, and later tasks do not read this file. For a past stage with no record, ask for it when you start the next stage; it is summarized from the conversations left on this computer.
+- `docs/interview/<stage>.md`: a summary of each stage's questions and answers, with the reasons, the options not chosen, where each answer went, and what was explained because you asked. It is saved with the draft after every answer. The conversation itself is not saved, and later tasks do not read this file. For a past stage with no record, ask for it when you start the next stage; it is summarized from the conversations left on this computer.
 - `docs/plan/roadmap.md`: one table of all phases, with the state `대기` (waiting), `진행` (in progress), `보류 (reason)` (on hold) or `완료` (done). Files of finished phases are in `docs/archive/plan/`.
 - `docs/plan/backlog.md`: features not in a phase yet. `/docket:plan` looks here when it plans a phase. `/docket:next` asks about work it discovers and writes down only what you choose.
 - The log holds evidence for each verification and `확인하지 않음`: what was not checked, and why.
@@ -211,7 +211,7 @@ You can go from kickoff to the first task cards without opening a terminal.
 
 ### If you used 0.5.1 or earlier
 
-Update the plugin as described under [Install](#install), then follow the steps above. Project documents need no change. `/docket:board` appears after you restart Claude Code or run `/reload-plugins`.
+Update the plugin as described under [Install](#install), then follow the steps above. Project documents need no change. `/docket:board` appears after you restart Claude Code or run `/reload-plugins`. If automatic updates are on for the marketplace, you do not need the update commands.
 
 ### Updating the board
 
@@ -225,11 +225,11 @@ This is for the artifact; the [local app](#the-local-app-windows) follows the pl
 | `목록` (list) | A table of tasks by phase |
 | `시안` (mockups) | The mockups of a phase, one per screen, with the cards that use them. Appears only when a card has a mockup |
 | `현황` (status) | The contents of `STATUS.md`. Long notes about the current phase appear as `단계 메모` |
-| `문서` (documents) | Overview, PRD, specs, decisions, roadmap, review guide and each stage's questions and answers, by category. Long documents have a table of contents, and links to other documents open inside the app. Read only |
+| `문서` (documents) | Overview, PRD, specs, decisions, roadmap, review guide and each stage's questions and answers, by category. Long documents have a table of contents, and links to other documents open inside the app, with `뒤로` (back) to return. Read only |
 | `피드백` (feedback) | Recorded feedback and its state |
 | `터미널` (terminal) | That project's Claude Code screen. You rarely need it |
 
-- The phase list is on the left of the board, list and mockups tabs, grouped into in progress, waiting, on hold, backlog and done. Choose a phase to see its cards, or its goal and done criteria if it has no cards yet. In a narrow window it moves above the cards. If there is no list, a `단계 목록 맞추기` (build the phase list) button appears.
+- The phase list is on the left of the board, list and mockups tabs, grouped into in progress, waiting, on hold, backlog and done. Choose a phase to see its cards, or its goal and done criteria if it has no cards yet. In a narrow window it moves above the cards. It is read from `docs/plan/roadmap.md` and `backlog.md`; if there is no list, a `단계 목록 맞추기` (build the phase list) button appears.
 - Each project remembers the tab you last used in it.
 - The screen changes within seconds when documents change.
 - A card with a mockup shows it as an image, next to the comparison with the built screen when there is one. Click an image to see it large. A card marked `시안 필요` (mockup needed) has a `시안 만들기` (make) button; one marked `시안 확인` (to check) has `시안 확정하기` (approve) and `시안 고치기` (change), which puts the command into the input line so you can add what to change. Until the mockup is approved these take the place of the start buttons. Images over 10 MB and files outside the project folder are not shown.
@@ -245,7 +245,7 @@ This is for the artifact; the [local app](#the-local-app-windows) follows the pl
   - When finished, a thin dated line stays in the done column (not for closing a phase, whose cards move to the archive). Click it for the result in the log.
   - If the work was interrupted, for example because the app was closed, a dashed card offers `이어서 하기` (continue).
 - A batch card is orange when it is time to verify, pale while it still has to wait, and green in the in-progress column when only the commit is left.
-- When documents must be fixed before the next task, a revision card appears at the top of the waiting column, the task shows `개정 먼저` (revise first), and the start button becomes `문서 고치고 시작` (fix documents and start). If there are also later ones, you get two buttons, for example "fix only 1 and start" and "fix all 3 and start". Either way, one approval carries on into the task. Documents that can wait are folded into one line.
+- When documents must be fixed before the next task, a revision card appears at the top of the waiting column, the task shows `개정 먼저` (revise first), and the start button becomes `문서 고치고 시작` (fix documents and start). If there are also later ones, you get two buttons, for example "fix only 1 and start" and "fix all 3 and start". Either way, one approval carries on into the task. While the documents are being fixed, the task card shows `문서 고치는 중` (fixing documents). Documents that can wait are folded into one line that opens into a list; when nothing must be fixed first, it has a `모두 고치기` (fix all) button.
 - Cards in progress show when they started, and finished cards show the time taken. The list tab has a column for it too.
 - The summary at the top shows the current phase's pace and stopping points.
 
@@ -404,7 +404,7 @@ claude plugin update docket@ludiclab
 
 문서 사전 점검: `sh scripts/docket.sh precheck [저장소]` — 머리말, 자리표시, 깨진 링크, 줄 수, 중복·정의 없는 ID, 단계 목록, 작업 카드(카드 파일 필드, 단계 파일 목록과 카드 파일의 짝·상태). 문서 리뷰 전에 스킬이 돌린다.
 
-단계 문서 옮기기: `sh scripts/docket.sh relocate [저장소] [--apply]` — 단계 문서와 카드를 `docs/plan/`과 `docs/archive/plan/`으로 옮기고 링크와 `.docket.json`을 고친다. `--apply`가 없으면 보여 주기만 하고, 커밋은 하지 않는다. `/docket:adopt`가 쓴다.
+단계 문서 옮기기: `sh scripts/docket.sh relocate [저장소] [--apply]` — 단계 문서와 카드를 `docs/plan/`과 `docs/archive/plan/`으로 옮기고 링크와 `.docket.json`을 고친다. `--apply`가 없으면 보여 주기만 하고, 커밋은 하지 않는다. 표준 이름이나 자리로 바꿀 수 없는 단계 파일이 있으면 아무것도 옮기지 않고 그 파일을 알리며 멈춘다. `/docket:adopt`가 쓴다.
 
 ## 쓰는 법
 

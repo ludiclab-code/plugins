@@ -11,7 +11,7 @@ Claude Code 플러그인 모음. 지금은 Docket 플러그인(`plugins/docket/`
 
 ## 명령
 
-- 전체 테스트: `python tools/docket-test/test_hooks.py`
+- 전체 테스트: `python tools/docket-test/test_hooks.py -j 8`
 - 링크 검사: `python tools/docket-test/check_links.py .`
 - 나머지는 `docs/tech-stack.md`에 있다.
 
