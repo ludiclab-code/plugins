@@ -1,7 +1,7 @@
 # ADR-0003 저장소의 파일을 읽고 쓰고 옮기는 코드를 `docket_files.py`에 모으기
 
 - 상태: 채택   - 날짜: 2027-01-02
-- 관련: [architecture.md](../spec/architecture.md) 의존 규칙·스크립트·오류 원칙, [ADR-0001](0001-format-reading-module.md), [debt.md](../plan/debt.md) R-2 (2026-12-27 5차 점검), [T-089](../plan/phase-8/T-089.md), [T-080](../plan/phase-8/T-080.md)
+- 관련: [architecture.md](../spec/architecture.md) 의존 규칙·스크립트·오류 원칙, [ADR-0001](0001-format-reading-module.md), [debt.md](../plan/debt.md) R-2 (2026-12-27 5차 점검), [T-089](../archive/plan/phase-8/T-089.md), [T-080](../archive/plan/phase-8/T-080.md)
 
 ## 배경
 

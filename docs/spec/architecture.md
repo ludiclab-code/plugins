@@ -1,7 +1,7 @@
 # Docket 플러그인 아키텍처
 
-- 리비전: 2.37   - 상태: 확정   - 최근 개정: 2027-01-02
-- 근거: [overview.md](../docket/overview.md), [tech-stack.md](../tech-stack.md), 보관한 [제작 계획](../archive/docket/plan.md) 6~8절·11절, [ADR-0001](../decisions/0001-format-reading-module.md), [ADR-0003](../decisions/0003-file-module.md), `plugins/docket/`의 코드(0.9.9)
+- 리비전: 2.38   - 상태: 확정   - 최근 개정: 2027-01-02
+- 근거: [overview.md](../docket/overview.md), [tech-stack.md](../tech-stack.md), 보관한 [제작 계획](../archive/docket/plan.md) 6~8절·11절, [ADR-0001](../decisions/0001-format-reading-module.md), [ADR-0003](../decisions/0003-file-module.md), `plugins/docket/`의 코드(0.10.0)
 - 표기: [가정] 아직 확인 안 됨(확인 방법 적음), [미정] 아직 안 정함
 
 이 문서는 플러그인이 지금 어떻게 짜여 있는지만 적는다. Docket을 쓰는 프로젝트가 따르는 규칙(문서 형식, ID, 작업 카드, 커밋, 리뷰, 상태값)은 [conventions.md](../../plugins/docket/reference/conventions.md)가 원본이며 여기에 되풀이하지 않는다. 사용법은 [플러그인 README](../../plugins/docket/README.md)에 있다.
@@ -150,10 +150,10 @@ plugins/                     저장소 루트 = 마켓플레이스 ludiclab
 
 | 리비전 | 날짜 | 바뀐 내용 | 이유 |
 | --- | --- | --- | --- |
-| 2.33 | 2027-01-02 | `archive` 명령과 단계 목록 읽기를 더함 | T-080 |
 | 2.34 | 2027-01-02 | 시간을 나누어 적고 모아 보는 `time` 명령 | T-081 |
 | 2.35 | 2027-01-02 | 스킬 `speed`를 더해 18개 | T-082 |
 | 2.36 | 2027-01-02 | 코드 버전과 단계 찾기의 설명을 지금에 맞춤 | 구조 점검 2027-01-02 |
 | 2.37 | 2027-01-02 | 두 모듈이 맡는 읽기를 더 적음 | T-092 |
+| 2.38 | 2027-01-02 | 근거의 코드 버전 | 단계 8 정리 |
 
 이전 이력: [spec-architecture.changelog.md](../archive/changelog/spec-architecture.changelog.md)
