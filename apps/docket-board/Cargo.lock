@@ -792,7 +792,7 @@ dependencies = [
 
 [[package]]
 name = "docket-board"
-version = "0.9.9"
+version = "0.10.0"
 dependencies = [
  "base64 0.22.1",
  "portable-pty",
