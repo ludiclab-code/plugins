@@ -8,7 +8,7 @@ import unittest
 from datetime import datetime, timedelta, timezone
 from unittest import mock
 
-from base import BATCH_LINES, DOC_STATES, FIELDS, LIST_LINES, MARKERS, MOCKUPS, NEXT_PHASES, PHASE_FILES, STATE_WORDS, WITH_RECORD, Base, CardBase, PHASE_HEAD, card, docket_format, next_cases, next_phase_files, roadmap, run, spoil, tree, write
+from base import BATCH_LINES, DOC_STATES, FIELDS, LIST_LINES, MARKERS, MOCKUPS, NEXT_PHASES, PHASE_FILES, STATE_WORDS, TABLE_ROWS, WITH_RECORD, Base, CardBase, PHASE_HEAD, card, docket_format, next_cases, next_phase_files, roadmap, run, spoil, tree, write
 import docket_card
 import docket_files
 import docket_time
@@ -363,6 +363,21 @@ class SharedTables(Base):
                 f = docket_card.Files(root)
                 got = docket_card.next_task(f, lay, docket_card.phase_files(f, lay), f"docs/plan/phase-{at}.md", [])[0]
                 self.assertEqual(got, want and f"{want} 이름 (/docket:next)")
+
+    def test_table_rows(self):
+        for line, want in TABLE_ROWS:
+            with self.subTest(line):
+                spans = [line[a:b] for a, b in docket_format.cell_spans(line)]
+                self.assertEqual(spans, docket_format.table_cells(line))
+                self.assertEqual([c.replace("\\|", "|") for c in spans], want)
+
+    def test_command_with_bar(self):
+        """명령 표의 `\\|`는 명령의 `|`다. 그냥 적어 칸이 밀린 줄은 나뉜 앞부분만 읽는다."""
+        head = "| 할 일 | 명령 |\n| --- | --- |\n"
+        self.assertEqual(docket_format.command_rows(head + "| 테스트 | `pytest -q \\| tee log` |\n"), [("테스트", ["pytest -q | tee log"])])
+        self.assertEqual(docket_format.command_rows(head + "| 테스트 | `pytest -q | tee log` |\n"), [("테스트", ["pytest -q"])])
+        more = "| 할 일 | 설명 | 명령 | 참고 |\n| --- | --- | --- | --- |\n"  # 어느 칸이 명령인지 모르는 줄은 읽지 않는다
+        self.assertEqual(docket_format.command_rows(more + "| 테스트 | `x|y` | `pytest` | - |\n| 빌드 | 가 | `make` |\n"), [("빌드", ["make"])])
 
     def test_doc_states(self):
         self.assertEqual([docket_format.doc_state(t) for t, _ in DOC_STATES], [w for _, w in DOC_STATES])
@@ -769,6 +784,8 @@ class TimeSplit(CardBase):
                            ("make app; python tools/test.py One", part), ("for i in 1 2; do python tools/test.py; done", full), ("python 'tools/test.py", full)):
             with self.subTest(text):
                 self.assertEqual(docket_time.command_kind(text, rules, scripts, self.proj)[0], want)
+        rules = docket_time.command_rules("| 할 일 | 명령 |\n| --- | --- |\n| 테스트 | `pytest -q \\| tee log` |\n| 빌드 | `make app` |\n", {})
+        self.assertEqual([docket_time.command_kind(t, rules, scripts, self.proj)[0] for t in ("pytest -q | tee log", "make app | tee log")], [full, build])
 
 
 class JobCommand(CardBase):

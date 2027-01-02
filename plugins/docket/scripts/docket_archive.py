@@ -153,10 +153,18 @@ class Archive:
         if table and "계획" in table[0] and "상태" in table[0]:
             plan, state = table[0].index("계획"), table[0].index("상태")
             lines = self.read(self.road).split("\n")
-            rows = [(n, c, [lines[n][a:b] for a, b in c]) for n, c in table[1] if len(c) > max(plan, state)]
-            hit = [r for r in rows if any(resolved(self.road, t) == self.phase for t in LINK.findall(r[2][plan]))]
+            keys = {self.name.casefold(), re.sub(r"^phase-", "", os.path.basename(self.phase)[:-3]).casefold()}
+            every = [(n, c, [lines[n][a:b] for a, b in c]) for n, c in table[1] if c]
+            rows = [r for r in every if len(r[1]) == len(table[0])]
+
+            def links(text):
+                return any(resolved(self.road, t) == self.phase for t in LINK.findall(text))
+            hit = [r for r in rows if links(r[2][plan])]
+            for n, c, cells in [] if hit else every:  # 칸이 밀린 줄을 고치면 다른 칸을 덮어쓴다
+                if len(c) != len(table[0]) and (cells[0].casefold() in keys or links(lines[n])):
+                    self.blocks.append(f"단계 목록 {self.road}:{n + 1}의 칸이 {len(c)}개 (머리는 {len(table[0])}개. 칸 안의 |는 \\|로 적을 것)")
+                    return None
             if not hit:  # 아직 링크가 없는 줄은 단계의 이름으로 찾는다
-                keys = {self.name.casefold(), re.sub(r"^phase-", "", os.path.basename(self.phase)[:-3]).casefold()}
                 hit = [r for r in rows if r[2][0].casefold() in keys and not LINK.search(r[2][plan])]
             for n, spans, cells in hit:
                 new = {state: "완료"}

@@ -182,8 +182,10 @@ def history(text):
 
 
 def cell_spans(line):
-    """표 한 줄의 칸마다 앞뒤 공백을 뺀 (시작, 끝). 줄 안의 코드에 든 `|`는 칸을 나누지 않는다."""
-    bars = [m.start() for m in re.finditer(r"(?<!\\)\|", INLINE.sub(lambda m: "x" * len(m.group()), line))]
+    """표 한 줄의 칸마다 앞뒤 공백을 뺀 (시작, 끝). 나누는 기준은 table_cells와 같다: `\\|`가 아닌 `|`는 줄 안의 코드에 있어도 칸을 나누고, 줄 끝의 `|`는 없어도 된다."""
+    bars = [m.start() for m in re.finditer(r"(?<!\\)\|", line)]
+    if bars and line[bars[-1] + 1:].strip():
+        bars.append(len(line))
     return [(b - len(line[a + 1:b].lstrip()), a + 1 + len(line[a + 1:b].rstrip()) if line[a + 1:b].strip() else b) for a, b in zip(bars, bars[1:])]
 
 
@@ -203,19 +205,20 @@ def phase_rows(text):
 
 
 def command_rows(text):
-    """기술 스택 문서에서 `명령` 칸이 있는 표의 줄: [(첫 칸의 글, [명령])]. 명령은 칸에 든 줄 안의 코드이고, 코드가 없으면 칸의 글이다."""
-    out, at, rows = [], None, 0
+    """기술 스택 문서에서 `명령` 칸이 있는 표의 줄: [(첫 칸의 글, [명령])]. 명령은 칸에 든 줄 안의 코드이고, 코드가 없으면 칸의 글이다. `\\|`는 명령의 `|`다."""
+    out, at, rows, count = [], None, 0, 0
     for _, line in plain_lines(text):
         if not line.startswith("|"):
             at = None
             continue
-        cells = [line[a:b] for a, b in cell_spans(line)]
+        cells = [line[a:b].replace("\\|", "|") for a, b in cell_spans(line)]
         if at is None:
             at, rows = cells.index("명령") if "명령" in cells[1:] else -1, 0
+            count = len(cells)
             continue
         rows += 1
-        if at > 0 and rows > 1 and len(cells) > at:
-            out.append((cells[0], [m.group().strip("`").strip() for m in INLINE.finditer(cells[at])] or [cells[at]]))
+        if at > 0 and rows > 1 and at < len(cells) and (len(cells) <= count or at == count - 1):  # 칸이 밀렸으면 명령 칸이 마지막일 때만 믿는다
+            out.append((cells[0], [m.group().strip("`").strip() for m in INLINE.finditer(cells[at])] or [cells[at].strip("` ")]))  # 칸이 밀려 여는 표시만 남은 코드
     return out
 
 

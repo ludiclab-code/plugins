@@ -717,8 +717,20 @@ class ArchivePhase(Base):
         os.remove(os.path.join(self.proj, "docs", "plan", "roadmap.md"))
         self.refused("1", "단계 목록 docs/plan/roadmap.md이 없음")
         write(self.proj, {"docs/plan/roadmap.md": roadmap((1, "없음", "보류 (준비 중)")).replace("된다", "`a|b`가 된다")})
+        self.refused("1", "칸이 6개")  # 칸이 밀려 다른 칸을 고치게 된다
+        write(self.proj, {"docs/plan/roadmap.md": roadmap(("처음", "phase-1.md", "진행")).replace("된다", "a | b가 된다")})  # 이름이 달라도 링크로 안다
+        self.refused("1", "칸이 6개")
+        text = roadmap((1, "phase-1.md", "진행")).replace("이름 1", "a|b").rstrip()
+        write(self.proj, {"docs/plan/roadmap.md": text.rstrip("|") + "\n"})  # 줄 끝의 `|`가 없어도 밀린 것을 안다
+        self.refused("1", "칸이 6개")
+        other = roadmap((2, "phase-2.md", "대기")).split("\n")[-2].replace("된다", "a | b가 된다")  # 다른 단계의 줄은 막지 않는다
+        mention = other.replace("이름 2", "[앞](phase-1.md) 뒤")
+        write(self.proj, {"docs/plan/roadmap.md": roadmap((1, "phase-1.md", "진행")) + mention + "\n"})
+        self.assertEqual(self.archive("1")[0], 0)
+        write(self.proj, {"docs/plan/roadmap.md": roadmap((1, "없음", "보류 (준비 중)")).replace("된다", "`a\\|b`가 된다") + other + "\n"})
         self.assertEqual(self.archive("1", "--apply")[0], 0)
-        self.assertIn("| 1 | 이름 1: 목표 | `a|b`가 된다 | [phase-1.md](../archive/plan/phase-1.md) | 완료 |", self.read("docs/plan/roadmap.md"))
+        self.assertIn(other, self.read("docs/plan/roadmap.md"))
+        self.assertIn("| 1 | 이름 1: 목표 | `a\\|b`가 된다 | [phase-1.md](../archive/plan/phase-1.md) | 완료 |", self.read("docs/plan/roadmap.md"))
 
     def test_track(self):
         """이름 붙은 트랙은 단계 목록에 줄이 없어도 된다."""
@@ -900,6 +912,9 @@ class CardFiles(Base):
         })
         self.assertEqual(len(lines()), 1)
         self.assertIn("단계 1의 상태 값 '시작'", lines()[0])
+        write(self.proj, {"docs/plan/roadmap.md": roadmap(("0", "../archive/plan/phase-0.md", "완료"), ("1", "phase-1.md", "대기")).replace("된다", "`a|b`", 1).replace("된다", "`a\\|b`")})
+        self.assertEqual(len(lines()), 1, lines())
+        self.assertIn("단계 0의 칸이 6개", lines()[0])
         os.remove(os.path.join(self.proj, "docs", "plan", "roadmap.md"))
         self.assertEqual(len(lines()), 1)
         self.assertIn("/docket:adopt", lines()[0])

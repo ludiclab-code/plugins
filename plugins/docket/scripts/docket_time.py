@@ -43,7 +43,7 @@ LIMITS = {THINK: 1800, "도구": 1800, "명령": 600, "에이전트": 7200, WAIT
 
 SHELLS = ("sh", "bash", "zsh", "dash", "powershell", "pwsh", "cmd")
 WRAPPERS = ("time", "nice", "env", "sudo", "exec", "nohup", "winpty", "export", "then", "do", "else", "if", "while", "until", "!", "{", "npx", "call", "start")
-READERS = ("echo", "printf", "print", "grep", "rg", "cat", "head", "tail", "ls", "git", "sed", "awk", "find", "type", "write-output", "write-host", "select-string", "get-content")
+READERS = ("echo", "printf", "print", "grep", "rg", "cat", "head", "tail", "ls", "git", "sed", "awk", "find", "type", "write-output", "write-host", "select-string", "get-content", "tee", "tee-object")
 SELECT = re.compile(r"(?i:-run|--(?:test|tests|filter|grep|only|package|case|suite|name|project|target|last-failed|lf|testnamepattern|testpathpattern|gtest_filter)(?:-.*)?)(?:=.*)?$|-[kmtpRLE]$")
 SWITCH = re.compile(r"-[a-zA-Z]$|-v+$|--(?:no-.*|verbose|quiet|locked|release|watch|silent|ci|offline|force|all|json|color|nocapture|runInBand|coverage|failfast|bail)$")
 PLACE = re.compile(r"config|dir|root|out|report|log|cache", re.I)  # 파일이나 폴더를 값으로 받지만 대상을 좁히지 않는 선택 값

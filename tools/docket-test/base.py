@@ -230,6 +230,14 @@ PHASE_FILES = [  # (.docket.json의 paths, 단계 파일, 보관한 단계 파�
     ({"phases": ["docs/plan/phase-*.md", "docs/archive/plan/phase-*.md"]}, ["docs/plan/phase-2.md"], ["docs/archive/plan/phase-1.md"], ["docs/plan/roadmap.md"]),  # 보관 폴더에도 맞는 값
     ({}, ["docs/plan/phase-1.md"], ["docs/archive/old/phase-9.md", "docs/archive/plan/phase-0.md"], ["docs/plan/roadmap.md", "docs/plan/first.md", "docs/archive/plan/first.md"]),
 ]
+TABLE_ROWS = [  # (표의 줄, 칸). `\\|`가 아닌 `|`는 줄 안의 코드에 있어도 칸을 나눈다 (GitHub와 같음)
+    ("| 1 | 가 | 완료 |", ["1", "가", "완료"]),
+    ("| 1 | `a|b` 가 | 완료 |", ["1", "`a", "b` 가", "완료"]),
+    ("| 1 | `a\\|b` 가 | 완료 |", ["1", "`a|b` 가", "완료"]),
+    ("| 1 | a \\| b |  |", ["1", "a | b", ""]),
+    ("| 1 | a|b | 완료", ["1", "a", "b", "완료"]),  # 줄 끝의 `|`가 없어도 된다
+    ("| 1 | 가 |  ", ["1", "가"]),
+]
 DOC_STATES = [  # (문서의 글, 머리말의 상태 또는 None)
     ("# 단계 2\n\n- 리비전: 1.0   - 상태: 초안   - 최근 개정: 2026-01-01\n", "초안"),
     ("# 단계 2\n\n- 리비전: 1.0   - 상태: 확정\n", "확정"),

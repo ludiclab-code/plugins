@@ -10,7 +10,7 @@ from pathlib import Path
 from unittest import mock
 
 import board_view
-from base import BATCH_LINES, BoardFiles, DOC_STATES, FIELDS, HERE, LIST_LINES, MARKERS, MOCKUPS, NEXT_PHASES, PHASE_FILES, STATE_WORDS, WITH_RECORD, board_page, docket_format, next_cases, next_phase_files
+from base import BATCH_LINES, BoardFiles, DOC_STATES, FIELDS, HERE, LIST_LINES, MARKERS, MOCKUPS, NEXT_PHASES, PHASE_FILES, STATE_WORDS, TABLE_ROWS, WITH_RECORD, board_page, docket_format, next_cases, next_phase_files
 from docket_paths import Layout
 from docket_shot import find_browser
 
@@ -742,6 +742,10 @@ class BoardTables(unittest.TestCase):
             with self.subTest(paths):
                 files = {"docs/.docket.json": json.dumps({"paths": paths}), **{p: "# 글\n" for p in phases + old + others}}
                 self.assertEqual(read_project(files, [], "[P.phases.map(h => h.path), P.old]"), [phases, old])
+
+    def test_table_rows(self):
+        got = run_node(cut("const splitRow =", "\n") + "console.log(JSON.stringify(%s.map(splitRow)));" % json.dumps([r[0] for r in TABLE_ROWS]))
+        self.assertEqual(got, [r[1] for r in TABLE_ROWS])
 
     def test_doc_states(self):
         got = run_node(cut("const docState =", "\n}") + "}\nconsole.log(JSON.stringify(%s.map(docState)));" % json.dumps([t for t, _ in DOC_STATES]))

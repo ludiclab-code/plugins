@@ -261,7 +261,10 @@ class Check:
         at = names.index("상태")
         for n, spans in table[1]:
             c = [strip_code(lines[n][a:b]).strip() for a, b in spans]
-            st = re.split(r"[\s(]", c[at], maxsplit=1)[0] if len(c) > at else ""
+            if len(c) != len(names):
+                self.add("단계 목록", road, f"단계 {c[0] if c else ''}의 칸이 {len(c)}개 (머리는 {len(names)}개. 칸 안의 |는 \\|로 적을 것)")
+                continue
+            st = re.split(r"[\s(]", c[at], maxsplit=1)[0]
             if st not in PHASE_STATES:
                 self.add("단계 목록", road, f"단계 {c[0] if c else ''}의 상태 값 '{st}' (대기/진행/보류/완료)")
 

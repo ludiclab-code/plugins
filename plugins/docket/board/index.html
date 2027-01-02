@@ -409,7 +409,7 @@ function isOldPhase(L, p) { // 보관한 단계 파일 (docket_paths.py의 is_ar
 const docState = text => { // 문서 머리말의 상태 (docket_format.py의 doc_state). 앞의 여덟 줄에서 첫 절 앞까지만 보고, 없으면 null
   return text.split(/\r?\n/).slice(0, 8).join("\n").split(/^#{2,}\s/m)[0].match(/- 상태: (\S+(?: → \S+)?)/)?.[1] ?? null;
 }
-const splitRow = l => l.replace(/\\\|/g, "\u0003").split("|").slice(1, -1).map(x => x.trim().replace(/\u0003/g, "|")); // 표 한 줄의 칸. `\|`는 칸을 나누지 않는 글자다
+const splitRow = l => l.replace(/\\\|/g, "\u0003").replace(/\|\s*$/, "").split("|").slice(1).map(x => x.trim().replace(/\u0003/g, "|")); // 표 한 줄의 칸. `\|`는 칸을 나누지 않는 글자이고, 줄 끝의 `|`는 없어도 된다
 function table(text, name) { // "## 이름" 아래 첫 표를 {머리글: 값}으로 읽는다
   const rows = (sections(text)[name] || (name ? [] : text.split(/\r?\n/))).filter(l => l.startsWith("|")).map(splitRow);
   return rows.slice(2).filter(r => r.some(Boolean) && !r.some(x => x.startsWith("{{"))).map(r => Object.fromEntries(rows[0].map((h, i) => [h, r[i] || ""])));
