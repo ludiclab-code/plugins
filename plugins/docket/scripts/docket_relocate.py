@@ -133,7 +133,7 @@ class Move:
 
         text = map_links(text, link)
 
-        frozen = f.startswith((self.arc, self.lay.dir_of("log"), self.lay.dir_of("decisions"))) or self.lay.is_record(f)
+        frozen = self.lay.is_frozen(f)
         if not frozen:
             def word(m):
                 nonlocal words

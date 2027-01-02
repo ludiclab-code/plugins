@@ -26,14 +26,13 @@ from collections import Counter
 from datetime import datetime, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from docket_format import DONE_STATES, JOBS, RUN, card_field, command_rows, plain_lines, split_run  # noqa: E402
+from docket_format import DONE_STATES, JOBS, RUN, STAMPS, card_field, command_rows, plain_lines, split_run  # noqa: E402
 from docket_files import NotUtf8, doc_files, open_repo, read_text, stop_not_utf8, take_root  # noqa: E402
 
 USAGE = "사용법: docket.sh time [단계 번호나 트랙 이름 | 문서개정 | 구조점검 | 묶음검증 | 단계정리] [--root 폴더]"
 FORMAT = "%Y-%m-%d %H:%M"
 FULL, PART, BUILD, REVIEW, OTHER, THINK, WAIT, UNKNOWN = KINDS = (
     "전체 시험", "일부 시험", "빌드", "리뷰", "그 밖의 명령", "생각하고 쓰기", "기다림", "알 수 없음")
-STAMPS = ("시작", "다시 시작", "멈춘 때", "끝", "걸린 시간", "시간 나눔", "쉰 때")
 
 # 이보다 훨씬 길면 PC가 잠든 것으로 보는 시간 (초). 명령은 제 시간 제한을 쓴다
 LIMITS = {THINK: 1800, "도구": 1800, "명령": 600, "에이전트": 7200, WAIT: 10800}

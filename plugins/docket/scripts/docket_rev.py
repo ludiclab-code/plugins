@@ -19,7 +19,7 @@ import sys
 from datetime import date
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from docket_format import LINK, history, link_path, link_text, map_links, moved_link, revision_head  # noqa: E402
+from docket_format import LINK, history, link_target, link_text, map_links, moved_link, revision_head  # noqa: E402
 from docket_files import CannotWrite, NotUtf8, git, no_repo, open_repo, read_text, stop_not_utf8, take_root, write_files  # noqa: E402
 
 USAGE = "사용법: docket.sh rev <문서> '<바뀐 내용>' '<이유 ID>' [--major] [--root 폴더]"
@@ -114,11 +114,9 @@ def older_line(line, link):
 
 def archive_file(root, lay, rel, linked):
     """이력을 보관할 파일. 문서가 이미 다른 보관 파일을 가리키면 이력이 둘로 나뉘지 않게 그 파일을 쓴다."""
-    old = link_path(linked) if linked else None
-    if old:
-        path = os.path.normpath(os.path.join(os.path.dirname(rel), old)).replace("\\", "/")
-        if path.startswith(lay.dir_of("archive")) and os.path.isfile(os.path.join(root, path)):
-            return path
+    path = link_target(rel, linked) if linked else None
+    if path and path.startswith(lay.dir_of("archive")) and os.path.isfile(os.path.join(root, path)):
+        return path
     name = rel[len("docs/"):] if rel.startswith("docs/") else rel
     return f"{lay.dir_of('archive')}changelog/{name[:-3].replace('/', '-')}.changelog.md"
 
@@ -192,7 +190,7 @@ def revise(root, lay, rel, what, why, major):
         if link_at is None:
             doc.add(last, [*entry, "", f"이전 이력: {link}"])
         else:
-            if not linked or os.path.normpath(os.path.join(os.path.dirname(rel), link_path(linked) or "")) != os.path.normpath(arc):
+            if not linked or link_target(rel, linked) != os.path.normpath(arc).replace("\\", "/"):
                 doc.put(link_at, older_line(plain_lines[link_at], link))
             if entry:
                 doc.add(last, entry)

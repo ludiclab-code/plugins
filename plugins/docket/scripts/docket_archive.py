@@ -20,7 +20,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from docket_format import (  # noqa: E402
-    HISTORY_ROW, LINK, RUN, archived_task, card_field, checkbox_task, doc_state, heading_task, join_run, link_path, link_text, list_item, map_links, moved_link, phase_rows,
+    HISTORY_ROW, LINK, RUN, archived_task, card_field, checkbox_task, doc_state, heading_task, join_run, link_target, link_text, list_item, map_links, moved_link, phase_rows,
     plain_lines, split_run, state_word)
 from docket_files import CannotWrite, NotUtf8, doc_files, git, move_files, no_repo, open_repo, read_text, remove_empty, stop_not_utf8, take_root, top_docs  # noqa: E402
 
@@ -30,12 +30,6 @@ USAGE = "사용법: docket.sh archive <단계 번호나 트랙 이름> [--apply]
 def relative(path, doc):
     """doc에서 path로 가는 링크 주소."""
     return link_text(os.path.relpath(path, os.path.dirname(doc) or ".").replace("\\", "/"), "")
-
-
-def resolved(doc, target):
-    """doc의 링크가 가리키는 저장소 기준 경로. 밖의 주소면 None."""
-    path = link_path(target)
-    return os.path.normpath(os.path.join(os.path.dirname(doc), path)).replace("\\", "/") if path else None
 
 
 def is_named(phase):
@@ -105,7 +99,7 @@ class Archive:
                 body.append(head[1])
             if not item:
                 continue
-            to = resolved(self.phase, item[1]) or ""
+            to = link_target(self.phase, item[1]) or ""
             if not to.startswith(self.folder):
                 if item[3] == "완료":
                     other.append(item[0])
@@ -158,7 +152,7 @@ class Archive:
             rows = [r for r in every if len(r[1]) == len(table[0])]
 
             def links(text):
-                return any(resolved(self.road, t) == self.phase for t in LINK.findall(text))
+                return any(link_target(self.road, t) == self.phase for t in LINK.findall(text))
             hit = [r for r in rows if links(r[2][plan])]
             for n, c, cells in [] if hit else every:  # 칸이 밀린 줄을 고치면 다른 칸을 덮어쓴다
                 if len(c) != len(table[0]) and (cells[0].casefold() in keys or links(lines[n])):
@@ -201,7 +195,7 @@ class Archive:
             self.blocks.append(why)
 
     def frozen(self, f):
-        return f.startswith((self.lay.dir_of("archive"), self.lay.dir_of("log"), self.lay.dir_of("decisions"))) or self.lay.is_record(f) or f in self.map
+        return self.lay.is_frozen(f) or f in self.map
 
     def edits(self):
         """({경로: 새 글}, 고친 링크 수, 글로 적힌 옛 경로의 자리)."""

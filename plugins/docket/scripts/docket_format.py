@@ -14,6 +14,7 @@ MOCKUP_STATES = ("필요", "초안", "확정")
 OPEN_MOCKUPS = ("필요", "초안")  # 카드를 시작할 수 없는 시안 상태
 
 JOBS = ("문서 개정", "구조 점검", "묶음 검증", "단계 정리")
+STAMPS = ("시작", "다시 시작", "멈춘 때", "끝", "걸린 시간", "시간 나눔", "쉰 때")  # 카드의 시간 필드. 카드에 적는 순서다
 JOB_RE = re.compile(r"^(" + "|".join(JOBS) + r")(?:\s*\(([^)]*)\))?$")
 RUN = "- 진행 중:"
 
@@ -100,6 +101,12 @@ def map_links(text, change):
     return "".join(out) + REWRITE.sub(put, text[at:])
 
 
+def link_target(doc, target):
+    """doc의 링크가 가리키는 저장소 기준 경로. 밖의 주소와 같은 문서의 절이면 None."""
+    path = link_path(target)
+    return None if path is None else os.path.normpath(os.path.join(os.path.dirname(doc), path)).replace("\\", "/")
+
+
 def moved_link(target, old, new, moved=lambda path: None):
     """문서가 old에서 new로 옮겨 갈 때 같은 곳을 가리키는 링크 주소. 경로는 모두 저장소 기준이다.
 
@@ -107,7 +114,7 @@ def moved_link(target, old, new, moved=lambda path: None):
     path = link_path(target)
     if path is None or re.match(r"/|[a-zA-Z]:", path):
         return target
-    full = os.path.normpath(os.path.join(os.path.dirname(old), path)).replace("\\", "/")
+    full = link_target(old, target)
     to = moved(full) or full
     if to == full and os.path.dirname(old) == os.path.dirname(new):  # 돌아가는 모양의 링크도 적힌 그대로 둔다
         return target

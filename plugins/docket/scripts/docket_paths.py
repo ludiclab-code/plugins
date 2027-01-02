@@ -210,6 +210,10 @@ class Layout:
                 return True
         return False
 
+    def is_frozen(self, path):
+        """지난 일의 기록이라 링크만 고치고 본문은 고치지 않는 문서: 보관, 일지, 결정, 기록 전용."""
+        return path.startswith((self.dir_of("archive"), self.dir_of("log"), self.dir_of("decisions"))) or self.is_record(path)
+
     def is_archived_phase(self, path):
         """보관한 단계 파일. 단계 파일의 이름으로 알아보고, `*.md`나 `README.md`처럼 이름으로 가릴 수 없으면 든 폴더의 이름(plan이나 원래 폴더)도 본다."""
         if not path.startswith(self.dir_of("archive")) or self.is_record(path):
