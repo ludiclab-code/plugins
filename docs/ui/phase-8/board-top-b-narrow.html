@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="docket-size" content="600x900"><title>board-top-b-narrow</title>
+<!-- (나) 좁은 창: 찾기 칸은 맨 위로 올렸을 때만 보인다 -->
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#151517);--side:light-dark(#f4f4f5,#1b1b1e);--card:light-dark(#fff,#26262a);--ink:light-dark(#1b1b1f,#ececef);--dim:light-dark(#62626b,#a3a3ad);--line:light-dark(#dfdfe3,#36363c);--on:light-dark(#fff,#151517);--wait:light-dark(#5f6b7c,#a5afbe);--run:light-dark(#1461d2,#73aeff);--check:light-dark(#a35200,#f7b550);--stop:light-dark(#cc2a1e,#ff8177);--done:light-dark(#157a3a,#63d18d);--fn:light-dark(#6a3fd0,#b69cff)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;height:100vh;overflow:hidden;background:var(--bg);color:var(--ink);font:15px/1.55 "Noto Sans KR","Segoe UI","Malgun Gothic",sans-serif;word-break:keep-all}
+h1,h2,p{margin:0}button,.in{font:inherit;font-weight:500;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:8px;min-height:44px;padding:0 14px}
+.in{display:flex;align-items:center;flex:1;color:var(--dim);font-size:16px;font-weight:400}.dim{color:var(--dim)}.small{font-size:13px}.no{color:var(--run);font-weight:700}
+.projs{position:fixed;inset:0 auto 0 0;width:236px;background:var(--side);border-right:1px solid var(--line);padding:18px 12px}.projs .t{padding:0 10px 12px;font-weight:700}.projs .p{display:flex;gap:10px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:8px;min-height:44px;padding:0 10px;font-weight:700}.av{display:grid;place-items:center;width:28px;height:28px;border-radius:7px;background:var(--run);color:var(--on)}
+.page{position:fixed;inset:0 0 0 236px;overflow:hidden}
+/* 고정되는 위쪽 */
+.top{position:absolute;z-index:2;inset:0 0 auto 0;background:var(--bg);padding:22px 26px 12px;border-bottom:1px solid var(--line);box-shadow:0 4px 14px #0000001f}
+.r{display:flex;gap:8px;align-items:center}.r h1{font-size:26px;line-height:1.2;margin-right:auto}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin-top:16px}.now{display:grid;grid-template-columns:repeat(3,1fr);gap:24px}.now small{display:block;font-size:13px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.now b{font-size:17px}
+.bar{display:block;height:10px;border-radius:5px;margin-top:16px;background:linear-gradient(90deg,var(--done) 83.3%,color-mix(in srgb,var(--wait) 22%,transparent) 0)}.sums{display:flex;gap:18px;margin-top:10px;font-size:14px}.sums :last-child{margin-left:auto}
+.ctl{display:flex;gap:20px;margin-top:18px}.tabs{display:flex;flex:none;background:var(--side);border:1px solid var(--line);border-radius:10px;padding:3px}.tabs span{display:grid;place-items:center;min-height:38px;padding:0 14px;border-radius:7px;color:var(--dim);font-weight:500}.tabs .on{background:var(--card);color:var(--ink);font-weight:700;box-shadow:0 1px 3px #0003}
+/* 접힌 요약 한 줄 */
+.fold .top{padding-top:10px;padding-bottom:10px}.fold .top .r{gap:14px;white-space:nowrap}.fold h1{font-size:18px;margin:0}.fold .r .bar{flex:0 0 120px;height:6px;margin:0}.fold .r .nx{flex:1;overflow:hidden;text-overflow:ellipsis}.fold .top button{min-height:36px;font-size:14px;padding:0 12px}.fold .ctl{margin-top:8px}
+/* 스크롤되는 내용 */
+.work{position:absolute;inset:109px 26px 0;display:grid;grid-template-columns:200px 1fr;gap:14px}.rail{border-right:1px solid var(--line);padding:14px 14px 0 0;font-size:14px}.rail p{padding:7px 9px;font-weight:500}.rail .on{border-left:3px solid var(--run);background:color-mix(in srgb,var(--run) 13%,transparent);font-weight:700;border-radius:0 7px 7px 0}.rail small{display:block;color:var(--dim);font-weight:400}
+.cols{display:grid;grid-template-columns:1.9fr .9fr 1.9fr 1.9fr;gap:12px;align-items:start}.col{--c:var(--wait);background:color-mix(in srgb,var(--c) 9%,var(--bg));border:1px solid color-mix(in srgb,var(--c) 26%,var(--bg));border-top:0;border-radius:0 0 12px 12px;padding:0 10px 10px}.col.e{height:0;border:0;padding:0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:9px;padding:11px 12px;margin-bottom:8px;line-height:1.45}.card small{display:block;color:var(--dim);font-size:13px;font-weight:600}.card b{display:block;font-weight:500;margin:4px 0 9px}.card i{font-style:normal;font-size:13px;padding:2px 8px;border-radius:6px;color:var(--dim);background:color-mix(in srgb,var(--dim) 13%,transparent);margin-right:5px}.card .f{color:var(--fn);background:color-mix(in srgb,var(--fn) 13%,transparent)}.cut{margin-top:-58px}
+.cmd{position:absolute;z-index:2;inset:auto 0 0;background:var(--side);border-top:1px solid var(--line);padding:10px 26px 14px}.cmd .r+.r{margin-top:8px}.cmd .r:first-child button{min-height:36px;font-size:14px;padding:0 11px}.cmd .s{margin-right:auto;font-size:14px;color:var(--dim)}.main{background:var(--run);border-color:var(--run);color:var(--on);font-weight:600}
+/* 좁은 창 */
+.slim .projs{display:none}.slim .page{left:0}.slim .top,.slim .cmd{padding-inline:16px}.slim .tabs{width:100%}.slim .tabs span{flex:1;padding:0 6px}.slim .work{inset-inline:16px;display:block}
+</style></head>
+<body class="fold slim"><div class="projs"><div class="t">Docket 보드</div><div class="p"><span class="av">D</span>Docket</div></div>
+<div class="page"><div class="top"><div class="r"><h1>Docket</h1><span class="no">단계 8</span><i class="bar"></i><b>10/12</b><span class="nx"><span class="dim">다음</span> <span class="no">T-085</span></span><button>새로 읽기</button></div>
+<div class="ctl"><div class="tabs"><span class=on>보드</span><span>목록</span><span>시안</span><span>현황</span><span>문서</span><span>피드백</span><span>터미널</span></div></div></div>
+<div class="work"><div class="col" style="--c:var(--done)"><div class="card cut"><small>T-088</small><b>시험과 빌드 스크립트를 처음부터 빠르게 만들게 하는 지침</b><i class="f">기능</i><i>크기 M</i><i>17분</i></div>
+<div class="card"><small>T-082</small><b>시험과 빌드를 빠르게 하는 스킬 만들기</b><i class="f">기능</i><i>크기 L</i><i>41분</i></div>
+<div class="card"><small>T-087</small><b>단계 정리의 드문 경우를 돌려 보고 고치기</b><i class="f">기능</i><i>크기 M</i><i>25분</i></div>
+<div class="card"><small>T-081</small><b>걸린 시간을 카드에 남기기</b><i class="f">기능</i><i>크기 M</i><i>22분</i></div>
+<div class="card"><small>T-080</small><b>파일을 다루는 코드 모으기</b><i class="f">기능</i><i>크기 M</i><i>18분</i></div>
+<div class="card"><small>T-079</small><b>상태를 바꾸는 명령 합치기</b><i class="f">기능</i><i>크기 S</i><i>9분</i></div>
+<div class="card"><small>T-078</small><b>보드 화면 시험 나누기</b><i class="f">기능</i><i>크기 S</i><i>12분</i></div>
+</div></div>
+<div class="cmd"><div class="r"><span class="s">명령을 보내면 Claude Code를 엽니다.</span><button>이어서 진행</button><button>현황</button></div><div class="r"><span class="in">명령이나 할 말을 쓰고 Enter</span><button class="main">보내기</button></div></div></div></body></html>
