@@ -327,6 +327,7 @@ class SharedTables(Base):
             with self.subTest(marker):
                 lay = Layout(marker)
                 self.assertEqual([p for p in records + others if lay.is_record(p)], records)
+                self.assertEqual([p for p in records + others if lay.is_doc(p)], [p for p in records + others if p in records or p.startswith("docs/")])
                 self.assertTrue(re.fullmatch(lay.task_pattern, tid))
                 self.assertFalse(re.fullmatch(lay.task_pattern, no))
                 self.assertEqual(lay.pending_verify, pending)

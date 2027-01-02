@@ -373,7 +373,7 @@ const idsRe = id => new RegExp("(?<![A-Za-z0-9-])(?:" + id + ")(?![A-Za-z0-9])",
 function batchItem(id, l) { // 묶음 줄: [묶음 ID, [작업 ID], 느린 검증, 상태 낱말]. 상태가 없으면 묶음 줄이 아니다
   const m = l.match(/^- 묶음 (B\d+) \(([^)]*)\):\s*(.*?)\s*—\s*([^\s,(—]+)[^—]*$/); return m && [m[1], m[2].match(idsRe(id)) || [], m[3], m[4]];
 }
-const usable = id => { try { return !/^\(\?[a-zA-Z]+\)/.test(id) && new RegExp("(?:" + id + ")|").exec("").length === 1; } catch { return false; } }; // 다른 정규식에 끼워 쓰므로 번호 묶음은 쓸 수 없다
+const usable = id => { try { return !/^\(\?[a-zA-Z]+\)/.test(id) && !/(?<![\\[])\[\^?\][^\]]*$/.test(id) && !!new RegExp(id) && new RegExp("(?:" + id + ")|").exec("").length === 1; } catch { return false; } }; // 다른 정규식에 끼워 쓰므로 번호 묶음은 쓸 수 없다. []와 [^]는 Python에서 닫지 않은 대괄호다
 const int = (v, d) => typeof v === "number" || typeof v === "boolean" ? Math.trunc(v) : typeof v === "string" && /^\s*[+-]?\d+\s*$/.test(v) ? +v : d;
 function layout(mark) {
   const none = v => !v || (typeof v === "object" && !Object.keys(v).length); // 스크립트(Python)는 빈 배열과 객체도 없는 값으로 본다
@@ -384,16 +384,16 @@ function layout(mark) {
   const id = own && usable(own) ? own : quoted(typeof pre === "string" ? pre : "T-") + "\\d{3,}[a-z]?";
   return {plan, status: dir("status", "docs/STATUS.md"), log: dir("log", "docs/log"), feedback: dir("feedback", "docs/feedback"), archive: dir("archive", "docs/archive"),
     overview: dir("overview", "docs/overview.md"), prd: dir("prd", "docs/prd.md"), tech: dir("techStack", "docs/tech-stack.md"), spec: dir("spec", "docs/spec"), adr: dir("decisions", "docs/decisions"), talk: dir("interview", "docs/interview"), check: dir("checklist", "docs/checklist.md"), guide: dir("reviewGuide", "docs/review-guide.md"), ui: dir("ui", "docs/ui"),
-    phases: arr(p.phases).length ? arr(p.phases) : [plan + "/phase-*.md"], records: arr(p.records), id, bad,
+    phases: arr(p.phases).length ? arr(p.phases) : [plan + "/phase-*.md"], records: arr(p.records).filter(r => !/^[*\/]*\*[*\/]*$/.test(r)), id, bad, // 모든 파일이 맞는 기록 값(*, **)은 쓰지 않는다
     every: mark.limits?.structureReviewEvery > 0 ? +mark.limits.structureReviewEvery : 8, pending: int(mark.limits?.pendingVerify, 5)};
 }
 const PLAN_DOCS = ["roadmap.md", "backlog.md", "debt.md"]; // 계획 폴더에 단계 파일과 함께 있는 문서 (docket_paths.py의 PLAN_DOCS)
-const isRecord = (L, p) => L.records.some(r => r.endsWith("/") ? p.startsWith(r) : globRe(r, true).test(p));
-
-const isPlanDoc = (L, p) => dirOf(p) === L.plan && PLAN_DOCS.includes(p.split("/").pop());
-function isOldPhase(L, p) { // 보관한 단계 파일 (docket_paths.py의 is_archived_phase). `*.md`처럼 이름으로 가릴 수 없으면 든 폴더의 이름도 본다
+const isRecord = (L, p) => L.records.some(r => p.startsWith(r.replace(/\/+$/, "") + "/") || !r.endsWith("/") && globRe(r, true).test(p)); // 폴더 값은 끝의 /가 없어도 폴더다
+const isReadme = (L, p) => p.split("/").pop() === "README.md" && !L.phases.some(g => g.endsWith("/README.md") && globRe(g).test(p)); // 폴더 설명. paths.phases가 이 이름을 바로 적었을 때만 단계다
+const isPlanDoc = (L, p) => dirOf(p) === L.plan && PLAN_DOCS.includes(p.split("/").pop()) || isReadme(L, p);
+function isOldPhase(L, p) { // 보관한 단계 파일 (docket_paths.py의 is_archived_phase). `*.md`처럼 이름으로 가릴 수 없으면 든 폴더의 이름도 본다. README.md는 그 이름을 바로 적었을 때만이다
   const at = dirOf(p).split("/").pop(), name = p.split("/").pop(); if (isRecord(L, p) || PLAN_DOCS.includes(name)) return false;
-  return L.phases.some(g => { const n = g.split("/").pop(); return globRe(n).test(name) && (n !== "*.md" || ["plan", dirOf(g).split("/").pop()].includes(at)); });
+  return L.phases.some(g => { const n = g.split("/").pop(); return (name !== "README.md" || n === name) && globRe(n).test(name) && (!["*.md", "README.md"].includes(n) || ["plan", dirOf(g).split("/").pop()].includes(at)); });
 }
 const docState = text => { // 문서 머리말의 상태 (docket_format.py의 doc_state). 앞의 여덟 줄에서 첫 절 앞까지만 보고, 없으면 null
   return text.split(/\r?\n/).slice(0, 8).join("\n").split(/^#{2,}\s/m)[0].match(/- 상태: (\S+(?: → \S+)?)/)?.[1] ?? null;

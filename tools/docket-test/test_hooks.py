@@ -80,7 +80,7 @@ class SessionStart(Base):
 class BadMarker(Base):
     """.docket.json의 값이 잘못되어도 훅은 기본값으로 동작하고, 명령은 어느 값인지 알리고 멈춘다."""
     STOP = (({"taskPattern": "T-(\\d+"}, "taskPattern"), ({"taskPattern": "(?i)T-\\d+"}, "taskPattern"),
-            ({"taskPattern": "(T|P)-\\d+"}, "taskPattern"), ({"paths": ["docs/STATUS.md"]}, "paths"),
+            ({"taskPattern": "(T|P)-\\d+"}, "taskPattern"), ({"taskPattern": "P-[0-9"}, "taskPattern"), ({"paths": ["docs/STATUS.md"]}, "paths"),
             ({"taskPrefix": 7}, "taskPrefix"), ("{ 깨짐", "JSON"))
     NOTE = {"paths": {"ui": 3, "phases": {}}, "limits": {"docLines": "많이", "pendingVerify": "많이"}}, (
         "paths.ui", "paths.phases", "limits.docLines", "limits.pendingVerify")
@@ -107,7 +107,7 @@ class BadMarker(Base):
         # 네 명령이 같은 검사(report_problems)를 쓰므로 값은 card로 모두 보고, 나머지는 값 하나로 본다
         card_args = ["card", "T-002", "진행", "--root", self.proj]
         others = (["precheck", self.proj], ["job", "구조점검", "시작", "--root", self.proj], ["relocate", self.proj, "--apply"])
-        for value, name, args in [(v, n, card_args) for v, n in self.STOP] + [(*self.STOP[-1], a) for a in others]:
+        for value, name, args in [(v, n, card_args) for v, n in self.STOP] + [(*self.STOP[-1], a) for a in others] + [({"taskPattern": "P-[0-9"}, "P-[0-9", others[1])]:
             with self.subTest(value=value, command=args[0]):
                 self.put(value)
                 before = self.read("docs/.docket.json")
@@ -129,6 +129,12 @@ class BadMarker(Base):
         out, err = run(["precheck", self.proj])[1:]
         self.assertIn("문서 사전 점검", out)
         self.assertNotIn("Traceback", err)
+
+    def test_record_of_everything(self):
+        """모든 파일이 맞는 기록 문서 값은 쓰지 않고 precheck가 알린다."""
+        self.put({"paths": {"records": ["**", "old/"]}})
+        out, err = run(["precheck", self.proj])[1:]
+        self.assertIn("paths.records: 모든 파일이 맞는 값은 쓰지 않음 (**)", out + err)
 
     def test_bom_is_fine(self):
         with open(os.path.join(self.proj, "docs", ".docket.json"), "w", encoding="utf-8-sig") as f:

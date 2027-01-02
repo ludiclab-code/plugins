@@ -966,6 +966,21 @@ class CardFiles(Base):
 class RelocateOtherNames(Base):
     """표준 이름이나 자리로 바꿀 수 없는 단계 파일이 있으면 아무것도 옮기지 않는다."""
 
+    def test_readme_named(self):
+        """`paths.phases`에 바로 적은 README.md는 단계이므로, 옮기면 단계가 아니게 되는 것을 알리고 멈춘다."""
+        self.stopped({"plan": "docs/tasks/", "phases": ["docs/tasks/phase*.md", "docs/tasks/README.md"]}, ["docs/tasks/phase1.md", "docs/tasks/README.md"], "docs/tasks/README.md")
+
+    def test_record_folder(self):
+        """기록 문서 폴더는 끝의 `/`가 있든 없든 함께 옮겨지고, 값도 새 폴더를 가리킨다."""
+        for value in ("docs/tasks/phase9-old", "docs/tasks/phase9-old/"):
+            with self.subTest(value):
+                root = self.repo({"plan": "docs/tasks/", "records": [value]}, ["docs/tasks/phase9-old/a.md", "docs/tasks/phase9-old/b/c.md"])
+                code, out, err = run(["relocate", root, "--apply"])
+                self.assertEqual((code, err), (0, ""), out)
+                with open(os.path.join(root, "docs", ".docket.json"), encoding="utf-8") as f:
+                    self.assertEqual(json.load(f)["paths"]["records"], ["docs/archive/plan/phase-9-old/"])
+                self.assertTrue(os.path.isfile(os.path.join(root, "docs/archive/plan/phase-9-old/b/c.md")))
+
     def repo(self, paths, files):
         root = os.path.join(self.tmp, "other")
         shutil.rmtree(root, ignore_errors=True)

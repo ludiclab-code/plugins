@@ -182,6 +182,10 @@ MARKERS = [  # (.docket.json, 기록으로 볼 문서, 기록이 아닌 문서, 
     ({}, [], ["docs/a.md"], "T-001a", "T-01", 5, []),
     ({"paths": {"records": ["docs/old*", "./docs/x/", "docs\\y.md", "docs/[!a]?.md"]}}, ["docs/old/a/b.md", "docs/x/a.md", "docs/y.md", "docs/b1.md"],
      ["docs/a1.md", "docs/new.md"], "T-001", "P-001", 5, []),  # *는 폴더도 넘는다
+    ({"paths": {"records": ["old-notes", "docs/x//", "docs/[가]"]}}, ["old-notes/a.md", "old-notes/b/c.md", "docs/x/a.md", "docs/[가]/a.md"],
+     ["old-notes.md", "old-notes2/a.md", "my/old-notes/a.md", "docs/가/a.md"], "T-001", "", 5, []),  # 폴더 값은 끝의 /가 없어도 폴더다
+    ({"paths": {"records": ["notes/*.md", "log?/"]}}, ["notes/a.md", "notes/b/c.md"], ["notes/a.py", "notes.md", "my/notes/a.md", "log1/a.md"], "T-001", "", 5, []),
+    ({"paths": {"records": ["*", "./**", "**/*", "*/", "old/*"]}}, ["old/a.md"], ["src/a.py", "docs/a.md", "a.md"], "T-001", "", 5, []),  # 모든 파일이 맞는 값은 쓰지 않는다
     ({"paths": {"records": "docs/a.md"}}, ["docs/a.md"], ["docs/a.md.md"], "T-001", "", 5, []),
     ({"limits": {"pendingVerify": 0}}, [], [], "T-001", "", 0, []),
     ({"limits": {"pendingVerify": "7"}}, [], [], "T-001", "", 7, []),
@@ -191,6 +195,11 @@ MARKERS = [  # (.docket.json, 기록으로 볼 문서, 기록이 아닌 문서, 
     ({"taskPattern": r"(P\d+|TRK)-\d+"}, [], [], "T-001", "P3-16", 5, ["taskPattern"]),  # 번호 묶음
     ({"taskPattern": r"(?i)p-\d+"}, [], [], "T-001", "P-1", 5, ["taskPattern"]),
     ({"taskPattern": "P-(?:[0-9]", "taskPrefix": "Q-"}, [], [], "Q-001", "T-001", 5, ["taskPattern"]),
+    ({"taskPattern": "P-[0-9"}, [], [], "T-001", "P-1", 5, ["taskPattern"]),  # 닫지 않은 대괄호: 뒤에 붙이는 식의 괄호가 닫아 버린다
+    ({"taskPattern": "P-[]"}, [], [], "T-001", "P-", 5, ["taskPattern"]),  # JS에서는 빈 묶음이다
+    ({"taskPattern": "P-[^]"}, [], [], "T-001", "P-1", 5, ["taskPattern"]),
+    ({"taskPattern": "P-[[]\\d"}, [], [], "P-[1", "T-001", 5, []),
+    ({"taskPattern": "P-1)|(?:Q-1"}, [], [], "T-001", "Q-1", 5, ["taskPattern"]),
     ({"taskPattern": 7}, [], [], "T-001", "7", 5, ["taskPattern"]),
     ({"taskPrefix": 7}, [], [], "T-001", "7001", 5, ["taskPrefix"]),
     ({"paths": {"plan": " ./docs/plan/ ", "log": ".\\docs\\log\\", "archive": "././docs/old", "status": " docs/now.md", "ui": "  ", "records": "docs/a.md"}},
@@ -201,10 +210,13 @@ MARKERS = [  # (.docket.json, 기록으로 볼 문서, 기록이 아닌 문서, 
 
 PHASE_FILES = [  # (.docket.json의 paths, 단계 파일, 보관한 단계 파일, 단계가 아닌 문서)
     ({"phases": ["docs/plan/*.md"]}, ["docs/plan/first.md", "docs/plan/second.md"], ["docs/archive/plan/zero.md"],
-     ["docs/plan/roadmap.md", "docs/plan/backlog.md", "docs/plan/debt.md", "docs/plan/first/T-001.md", "docs/archive/plan/debt.md", "docs/archive/decisions/0001-a.md",
+     ["docs/plan/roadmap.md", "docs/plan/backlog.md", "docs/plan/debt.md", "docs/plan/README.md", "docs/plan/first/T-001.md", "docs/archive/plan/README.md", "docs/archive/plan/debt.md", "docs/archive/decisions/0001-a.md",
       "docs/archive/feedback/FB-001.md", "docs/archive/changelog/plan-debt.changelog.md"]),
     ({"plan": "docs/tasks/", "phases": ["docs/tasks/*.md"]}, ["docs/tasks/first.md"], ["docs/archive/plan/one.md", "docs/archive/tasks/zero.md"],
-     ["docs/tasks/roadmap.md", "docs/archive/decisions/0001-a.md"]),
+     ["docs/tasks/roadmap.md", "docs/tasks/README.md", "docs/archive/decisions/0001-a.md"]),
+    ({"phases": ["docs/steps/*.md"]}, ["docs/steps/first.md"], [], ["docs/steps/README.md", "docs/plan/README.md"]),  # 계획 폴더가 아니어도 같다
+    ({"phases": ["docs/steps/a/README.md"]}, ["docs/steps/a/README.md"], [], ["docs/steps/b/README.md", "docs/archive/decisions/README.md"]),  # 이름을 바로 적었으면 단계다
+    ({"phases": ["docs/plan/*.md", "docs/track/README.md"]}, ["docs/plan/first.md", "docs/track/README.md"], ["docs/archive/track/README.md"], ["docs/plan/README.md", "docs/archive/decisions/README.md"]),
     ({"phases": ["docs/tasks/step*.md"]}, ["docs/tasks/step1.md"], ["docs/archive/tasks/step0.md"], ["docs/plan/roadmap.md", "docs/tasks/first.md", "docs/archive/decisions/0001-a.md"]),
     ({"phases": ["docs/plan/*.md"], "records": ["docs/plan/old*"]}, ["docs/plan/first.md"], [], ["docs/plan/old1.md", "docs/plan/roadmap.md"]),
     ({}, ["docs/plan/phase-1.md"], ["docs/archive/old/phase-9.md", "docs/archive/plan/phase-0.md"], ["docs/plan/roadmap.md", "docs/plan/first.md", "docs/archive/plan/first.md"]),

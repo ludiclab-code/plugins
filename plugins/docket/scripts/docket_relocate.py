@@ -80,7 +80,7 @@ class Move:
         def phase(lay, f):  # 보관한 것은 단계 폴더 바로 아래만 본다. is_archived_phase는 보관한 조사 문서의 이름(phase2-results.md)도 맞는다
             return lay.is_phase(f) or os.path.dirname(f) + "/" in (self.old_arc, self.new_arc) and lay.is_archived_phase(f)
         after = Layout(self.new_marker())
-        return sorted(f for f in self.files if os.path.basename(f) != "README.md" and phase(self.lay, f) and not self.lay.is_record(f) and not phase(after, self.map.get(f, f)))
+        return sorted(f for f in self.files if phase(self.lay, f) and not self.lay.is_record(f) and not phase(after, self.map.get(f, f)))
 
     def left(self):
         stuck = self.stuck()
@@ -171,11 +171,12 @@ class Move:
                 paths[k] = self.map[v]
         recs = []
         for r in self.lay.records:
-            hit = [f for f in self.map if (f.startswith(r) if r.endswith("/") else Layout({"paths": {"records": [r]}}).is_record(f))]
+            hit = [f for f in self.map if Layout({"paths": {"records": [r]}}).is_record(f)]
+            folder = r.rstrip("/")
             if not hit:
                 recs.append(r)
-            elif r.endswith("/"):
-                recs.append(self.dirs.get(r[:-1], r[:-1]) + "/")
+            elif any(f.startswith(folder + "/") for f in hit):
+                recs.append(self.dirs.get(folder, folder) + "/")
             else:
                 recs += [self.map[f] for f in sorted(hit)]
         if recs:

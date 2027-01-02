@@ -89,6 +89,8 @@ def _as_list(v):
         return [x for x in v if isinstance(x, str) and x.strip()]
     return []
 
+
+EVERYTHING = re.compile(r"[*/]*\*[*/]*")  # 모든 파일이 맞는 glob: *, **, **/*
 PLAN_DOCS = ("roadmap.md", "backlog.md", "debt.md")  # 계획 폴더에 단계 파일과 함께 있는 문서 (conventions §2)
 
 
@@ -122,7 +124,10 @@ class Layout:
         plan = self.paths["plan"]
         plan = plan if plan.endswith("/") else plan + "/"
         self.phases = [_norm(g) for g in _as_list(paths.get("phases"))] or [plan + "phase-*.md"]
-        self.records = [_norm(r) for r in _as_list(paths.get("records"))]
+        records = [_norm(r) for r in _as_list(paths.get("records"))]
+        self.records = [r for r in records if not EVERYTHING.fullmatch(r)]
+        if len(self.records) < len(records):
+            self.notes.append(f"paths.records: 모든 파일이 맞는 값은 쓰지 않음 ({', '.join(r for r in records if EVERYTHING.fullmatch(r))})")
         prefix = marker.get("taskPrefix") or "T-"
         if not isinstance(prefix, str):
             self.problems.append("taskPrefix: 글자가 아님")
@@ -151,6 +156,7 @@ class Layout:
 
     @staticmethod
     def _task_re(pattern):
+        re.compile(pattern)  # 혼자서도 맞아야 한다. 닫지 않은 `[`는 뒤에 붙이는 식의 `]`가 닫아 버린다
         # 다른 정규식 안에 끼워 쓰므로 앞의 플래그와 번호가 매겨지는 묶음은 쓸 수 없다
         if re.match(r"\(\?[a-zA-Z]+\)", pattern):
             raise re.error("(?i) 같은 플래그는 쓸 수 없음")
@@ -178,8 +184,10 @@ class Layout:
         return self._phase_glob(path) and not self.is_card(path) and not self._plan_doc(path)
 
     def _plan_doc(self, path):
-        """계획 폴더의 단계가 아닌 문서. `paths.phases`가 `docs/plan/*.md`처럼 넓으면 이름이 맞는다."""
+        """단계 파일 옆의 단계가 아닌 문서. `paths.phases`가 `docs/plan/*.md`처럼 넓으면 이름이 맞는다."""
         folder, _, name = path.rpartition("/")
+        if name == "README.md":  # 폴더 설명. `paths.phases`가 이 이름을 바로 적었을 때만 단계다
+            return not any(g.endswith("/README.md") and fnmatch.fnmatchcase(path, g) for g in self.phases)
         return name in PLAN_DOCS and folder + "/" == self.dir_of("plan")
 
     @staticmethod
@@ -194,15 +202,12 @@ class Layout:
 
     def is_record(self, path):
         for r in self.records:
-            if r.endswith("/"):
-                if path.startswith(r):
-                    return True
-            elif fnmatch.fnmatchcase(path, r):
+            if path.startswith(r.rstrip("/") + "/") or not r.endswith("/") and fnmatch.fnmatchcase(path, r):  # 폴더 값은 끝의 `/`가 없어도 폴더다
                 return True
         return False
 
     def is_archived_phase(self, path):
-        """보관한 단계 파일. 단계 파일의 이름으로 알아보고, `*.md`처럼 이름으로 가릴 수 없으면 든 폴더의 이름(plan이나 원래 폴더)도 본다."""
+        """보관한 단계 파일. 단계 파일의 이름으로 알아보고, `*.md`나 `README.md`처럼 이름으로 가릴 수 없으면 든 폴더의 이름(plan이나 원래 폴더)도 본다."""
         if not path.startswith(self.dir_of("archive")) or self.is_record(path):
             return False
         folder, name = os.path.split(path)
@@ -210,7 +215,9 @@ class Layout:
             return False
         for g in self.phases:
             home, n = os.path.split(g)
-            if fnmatch.fnmatchcase(name, n) and (n != "*.md" or os.path.basename(folder) in ("plan", os.path.basename(home))):
+            if name == "README.md" and n != name:  # 폴더 설명
+                continue
+            if fnmatch.fnmatchcase(name, n) and (n not in ("*.md", "README.md") or os.path.basename(folder) in ("plan", os.path.basename(home))):
                 return True
         return False
 
@@ -244,7 +251,7 @@ class Layout:
         return {d for d in out if d and d != "/"}
 
     def is_doc(self, path):
-        if path == "CLAUDE.md":
+        if path == "CLAUDE.md" or self.is_record(path):  # 기록 문서는 `docs/` 밖의 별표 값(`notes/*.md`)도 있다
             return True
         for d in self.doc_dirs():
             if path == d or path.startswith(d.rstrip("/") + "/"):  # 폴더 값은 끝의 `/`가 없어도 폴더다 (`design`). 파일을 가리키는 값에는 아래가 없다
