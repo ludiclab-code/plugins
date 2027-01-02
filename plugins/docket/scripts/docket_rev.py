@@ -20,8 +20,8 @@ import sys
 from datetime import date
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from docket_format import LINK, REWRITE, code_spans, history, link_path, link_text, revision_head  # noqa: E402
-from docket_paths import CannotWrite, NotUtf8, open_repo, read_text, stop_not_utf8, take_root, write_files  # noqa: E402
+from docket_format import LINK, history, link_path, link_text, map_links, moved_link, revision_head  # noqa: E402
+from docket_files import CannotWrite, NotUtf8, open_repo, read_text, stop_not_utf8, take_root, write_files  # noqa: E402
 
 USAGE = "사용법: docket.sh rev <문서> '<바뀐 내용>' '<이유 ID>' [--major] [--root 폴더]"
 TABLE = ["| 리비전 | 날짜 | 바뀐 내용 | 이유 |", "| --- | --- | --- | --- |"]
@@ -88,20 +88,8 @@ def row(rev, day, what, why):
 
 def moved_links(line, rel, to):
     """rel에 있던 줄을 to로 옮길 때 상대 링크가 같은 곳을 가리키게 한 글."""
-    def link(m):
-        t = m.group(2)
-        path, (_, sharp, anchor) = link_path(t), t.partition("#")
-        if not t.startswith("#") and (path is None or re.match(r"/|[a-zA-Z]:", path)):
-            return m.group(0)  # 저장소 밖
-        full = os.path.normpath(os.path.join(os.path.dirname(rel), path)) if path else rel
-        new = os.path.relpath(full, os.path.dirname(to)).replace("\\", "/") + ("/" if (path or "").endswith("/") else "")
-        return m.group(1) + link_text(new, t) + sharp + anchor + m.group(3)
-
-    out, at = [], 0
-    for a, b in code_spans(line):
-        out += [REWRITE.sub(link, line[at:a]), line[a:b]]
-        at = b
-    return "".join(out) + REWRITE.sub(link, line[at:])
+    here = link_text(os.path.basename(rel), "")  # `#절`만 적은 링크는 옮기기 전 문서의 절이다
+    return map_links(line, lambda t: moved_link(here + t if t.startswith("#") else t, rel, to))
 
 
 class Lines:

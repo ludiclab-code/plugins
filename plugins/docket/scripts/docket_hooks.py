@@ -15,7 +15,8 @@ import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from docket_paths import Layout, load_marker, marker_path, marker_problems, NotUtf8, read_text  # noqa: E402
+from docket_files import NotUtf8, read_text  # noqa: E402
+from docket_paths import Layout, load_marker, marker_path, marker_problems  # noqa: E402
 
 STATUS_MAX_LINES = 120
 

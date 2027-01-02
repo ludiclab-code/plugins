@@ -13,6 +13,7 @@ from datetime import date
 from unittest import mock
 
 from base import AdoptedBase, Base, CardBase, DOCKET_SH, HERE, PHASE_HEAD, card, docket_format, git, git_init, roadmap, run, spoil, tree, write
+import docket_files
 import docket_paths
 import docket_relocate
 import docket_rev
@@ -427,6 +428,16 @@ class Relocate(AdoptedBase):
         self.assertNotIn("Traceback", err)
         self.assertEqual(tree(self.proj), before)
 
+    def test_untouched_links(self):
+        """옮기지 않는 문서에서 옮기지 않는 곳을 가리키는 링크는, 돌아가는 모양이어도 적힌 그대로 둔다."""
+        text = "# 메모\n\n[가](../docs/README.md), [나](./README.md), [다](../../../issues), [라](../docs/)\n"
+        write(self.proj, {"docs/memo.md": text})
+        git(self.proj, "add", "-A")
+        git(self.proj, "commit", "-qm", "x")
+        code, out, err = run(["relocate", self.proj, "--apply"])
+        self.assertEqual(code, 0, out + err)
+        self.assertEqual(self.read("docs/memo.md"), text)
+
     def stop_at(self, name, at, back=True):
         """os의 name이 at번째에 실패할 때(back이 아니면 그 뒤에도) 옮기기를 돌린 (종료 코드, 오류 글)."""
         real, calls, err = getattr(os, name), [], io.StringIO()
@@ -479,8 +490,8 @@ class Relocate(AdoptedBase):
         before = tree(self.proj)
         move = docket_relocate.Move(self.proj, docket_paths.Layout(self.MARKER))
         move.map = {"docs/tasks/debt.md": "docs/tasks/checklist.md", "docs/tasks/checklist.md": "docs/plan/checklist.md"}
-        with mock.patch.object(os, "rename", os.replace), self.assertRaises(docket_paths.CannotWrite) as e:
-            move.move({})
+        with mock.patch.object(os, "rename", os.replace), self.assertRaises(docket_files.CannotWrite) as e:
+            docket_files.move_files(self.proj, move.map, {})
         self.assertTrue(before)
         self.assertEqual((e.exception.left, tree(self.proj)), ([], before))
 

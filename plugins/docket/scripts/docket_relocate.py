@@ -13,13 +13,12 @@
 import json
 import os
 import re
-import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from docket_format import card_field, code_spans, link_path, link_text, REWRITE  # noqa: E402
-from docket_paths import (  # noqa: E402
-    CannotWrite, DEFAULTS, default_root, load_marker, Layout, marker_path, NotUtf8, open_repo, PLAN_DOCS, put_back, read_text, stop_not_utf8, write_files)
+from docket_format import card_field, map_links, moved_link  # noqa: E402
+from docket_files import CannotWrite, default_root, git, move_files, NotUtf8, open_repo, read_text, stop_not_utf8  # noqa: E402
+from docket_paths import DEFAULTS, Layout, load_marker, marker_path, PLAN_DOCS  # noqa: E402
 
 NEW_PLAN = DEFAULTS["plan"]
 UNDO = "시작할 때 커밋하지 않은 변경이 없었으므로 git stash -u를 하면 옮기기 전으로 돌아갑니다 (git이 무시하는 파일은 직접 되돌리세요)."
@@ -29,11 +28,6 @@ HISTORY = re.compile(r"^\|\s*\d+\.\d+\s*\|")
 def standard(name):
     """phase9.md, phase_9 → phase-9.md, phase-9. 다른 이름은 그대로."""
     return re.sub(r"^phase[_ ]?(?=\d)", "phase-", name)
-
-
-def git(root, *args):
-    r = subprocess.run(["git", "-c", "core.quotepath=off", *args], cwd=root, capture_output=True, text=True, encoding="utf-8", errors="replace")
-    return r.returncode, r.stdout, r.stderr
 
 
 class Move:
@@ -126,34 +120,19 @@ class Move:
     def rewrite(self, f, text):
         """(새 글, 고친 링크 수, 고친 경로 글 수)"""
         new_f = self.map.get(f, f)
-        old_base, new_base = os.path.dirname(f), os.path.dirname(new_f)
         keep, links, words = [], 0, 0
 
         def stash(s):
             keep.append(s)
             return f"\x00{len(keep) - 1}\x00"
 
-        def link(m):
+        def link(t):
             nonlocal links
-            t = m.group(2)
-            path = link_path(t)
-            if path is None or re.match(r"/|[a-zA-Z]:", path):  # 저장소 밖
-                return m.group(1) + stash(t) + m.group(3)
-            _, sharp, anchor = t.partition("#")
-            full = os.path.normpath(os.path.join(old_base, path)).replace("\\", "/")
-            to = self.target(full) or full
-            if to != full or old_base != new_base:
-                new = os.path.relpath(to, new_base or ".").replace("\\", "/") + ("/" if path.endswith("/") else "")
-                if os.path.normpath(new) != os.path.normpath(path):
-                    links += 1
-                    t = link_text(new, t) + sharp + anchor
-            return m.group(1) + stash(t) + m.group(3)
+            new = moved_link(t, f, new_f, self.target)
+            links += new != t
+            return stash(new)
 
-        out, at = [], 0
-        for a, b in code_spans(text):  # 코드 안의 [x](y)는 링크가 아니다
-            out += [REWRITE.sub(link, text[at:a]), text[a:b]]
-            at = b
-        text = "".join(out) + REWRITE.sub(link, text[at:])
+        text = map_links(text, link)
 
         frozen = f.startswith((self.arc, self.lay.dir_of("log"), self.lay.dir_of("decisions"))) or self.lay.is_record(f)
         if not frozen:
@@ -213,45 +192,6 @@ class Move:
             out += [":".join(x.split(":", 2)[:2]) for x in txt.splitlines()]
         return sorted(set(out))
 
-    def move(self, new):
-        """글을 쓰고 파일을 옮긴다. 실패하면 모두 되돌린 뒤 CannotWrite. git이 무시하는 파일도 옮기므로 git에 맡기지 않는다."""
-        old = {}
-        for f in new:
-            with open(os.path.join(self.root, f), "rb") as h:
-                old[f] = h.read()
-        write_files(self.root, new)
-        moved, made = [], []  # 옮긴 것, 새로 만든 폴더
-        try:
-            for a, b in self.map.items():
-                d = os.path.dirname(os.path.join(self.root, b))
-                while not os.path.isdir(d):
-                    made.append(d)
-                    d = os.path.dirname(d)
-                os.makedirs(os.path.dirname(os.path.join(self.root, b)), exist_ok=True)
-                src, dst = os.path.join(self.root, a), os.path.join(self.root, b)
-                if os.path.lexists(dst) and not os.path.samefile(src, dst):  # 이름의 대소문자만 바꾸는 것은 된다
-                    raise FileExistsError(17, f"{b}에 다른 파일이 있음")
-                os.rename(src, dst)
-                moved.append((a, b))
-        except OSError as e:
-            left = []
-            for x, y in reversed(moved):
-                try:
-                    os.rename(os.path.join(self.root, y), os.path.join(self.root, x))
-                except OSError:
-                    left.append(y)
-            for d in sorted(made, key=len, reverse=True):
-                try:
-                    os.rmdir(d)
-                except OSError:
-                    pass
-            for f, data in old.items():  # 옮긴 자리에 남은 파일은 새 글이 그 자리와 맞으므로 둔다
-                path = os.path.realpath(os.path.join(self.root, f))
-                if data != new[f] and os.path.exists(path) and not put_back(path, data):
-                    left.append(f)
-            raise CannotWrite(f"{a} 파일을 옮길 수 없어 멈췄습니다 ({e.strerror or e}). " + (
-                f"되돌리지 못한 파일: {', '.join(left)}. git status로 확인하세요." if left else "아무것도 바꾸지 않았습니다."), left) from None
-
     def run(self, apply):
         if not self.map and not self.stuck():
             print("단계 문서가 모두 표준 위치에 있습니다. 옮길 것이 없습니다.")
@@ -290,7 +230,7 @@ class Move:
         marker = os.path.relpath(self.marker_file, self.root).replace("\\", "/")
         data = self.new_marker()
         new = {f: text.encode("utf-8") for f, text in edits.items()}
-        self.move({**new, marker: (json.dumps(data, ensure_ascii=False, indent=2) + "\n").encode("utf-8")})
+        move_files(self.root, self.map, {**new, marker: (json.dumps(data, ensure_ascii=False, indent=2) + "\n").encode("utf-8")})
         for d in sorted({os.path.dirname(a) for a in self.map}, key=len, reverse=True):
             try:
                 os.rmdir(os.path.join(self.root, d))  # 빈 폴더만 지워진다

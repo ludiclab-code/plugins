@@ -3,6 +3,7 @@
 docket_card.py, docket_precheck.py, docket_job.py, docket_time.py, docket_relocate.py, docket_rev.py가 함께 쓴다 (ADR-0001). 글을 받아
 값을 돌려주며, 파일을 읽거나 쓰지 않는다. lay는 docket_paths.py의 Layout이다. 형식은 conventions §4, §6, §9, §16에 있다. 표준 라이브러리만 쓴다.
 """
+import os
 import re
 from urllib.parse import unquote
 
@@ -61,7 +62,7 @@ def strip_code(text):
 # 링크
 
 LINK = re.compile(r"\[[^\]]*\]\(([^)\s]+)\)")
-REWRITE = re.compile(r"(\]\()([^)\s]+)(\))")  # 링크의 주소만 고쳐 쓸 때 (relocate). LINK와 달리 글은 보지 않는다. 글에 `]`가 들었거나 앞이 코드라 잘렸어도 고친다
+REWRITE = re.compile(r"(\]\()([^)\s]+)(\))")  # 링크의 주소만 고쳐 쓸 때 (map_links). LINK와 달리 글은 보지 않는다. 글에 `]`가 들었거나 앞이 코드라 잘렸어도 고친다
 
 
 def link_path(target):
@@ -85,6 +86,36 @@ def link_text(path, was):
     old = was.split("#")[0]
     keep = {c for c in "()<>?" if c in old} | ({"%"} if link_path(was) == old and link_path(path) == path else set())  # 풀 것이 없는 `%`는 글자 그대로다
     return re.sub(r"[%#?()<>:\s\x00-\x1f]", lambda m: m.group() if m.group() in keep else "".join(f"%{b:02X}" for b in m.group().encode("utf-8")), path)
+
+
+def map_links(text, change):
+    """코드 밖에 있는 링크의 주소를 change(주소)의 답으로 바꾼 글. 코드 안의 [x](y)는 링크가 아니다."""
+    def put(m):
+        return m.group(1) + change(m.group(2)) + m.group(3)
+
+    out, at = [], 0
+    for a, b in code_spans(text):
+        out += [REWRITE.sub(put, text[at:a]), text[a:b]]
+        at = b
+    return "".join(out) + REWRITE.sub(put, text[at:])
+
+
+def moved_link(target, old, new, moved=lambda path: None):
+    """문서가 old에서 new로 옮겨 갈 때 같은 곳을 가리키는 링크 주소. 경로는 모두 저장소 기준이다.
+
+    moved(경로)는 링크가 가리키는 파일이나 폴더의 새 자리이고, 옮기지 않으면 None. 고칠 것이 없거나 저장소 밖의 주소면 그대로 준다."""
+    path = link_path(target)
+    if path is None or re.match(r"/|[a-zA-Z]:", path):
+        return target
+    full = os.path.normpath(os.path.join(os.path.dirname(old), path)).replace("\\", "/")
+    to = moved(full) or full
+    if to == full and os.path.dirname(old) == os.path.dirname(new):  # 돌아가는 모양의 링크도 적힌 그대로 둔다
+        return target
+    to = os.path.relpath(to, os.path.dirname(new) or ".").replace("\\", "/")
+    if to == os.path.normpath(path).replace("\\", "/"):
+        return target
+    _, sharp, anchor = target.partition("#")
+    return link_text(to + ("/" if path.endswith("/") else ""), target) + sharp + anchor
 
 
 # 문서 머리말

@@ -10,7 +10,7 @@ from unittest import mock
 
 from base import BATCH_LINES, DOC_STATES, FIELDS, LIST_LINES, MARKERS, MOCKUPS, NEXT_PHASES, PHASE_FILES, STATE_WORDS, WITH_RECORD, Base, CardBase, PHASE_HEAD, card, docket_format, next_cases, next_phase_files, roadmap, run, spoil, tree, write
 import docket_card
-import docket_paths
+import docket_files
 from docket_paths import Layout
 
 
@@ -420,7 +420,7 @@ class CardWrites(CardBase):
         files, calls = docket_card.Files(self.proj), []
         for rel in self.RELS:
             files.set(rel, files.read(rel) + "새 줄\n")
-        owner = os if name == "replace" else docket_paths
+        owner = os if name == "replace" else docket_files
         real = getattr(owner, name)
 
         def call(*args):
@@ -428,7 +428,7 @@ class CardWrites(CardBase):
             if len(calls) == fail_at or (len(calls) > fail_at and not back):
                 raise PermissionError(13, "Permission denied")
             return real(*args)
-        with mock.patch.object(owner, name, call), self.assertRaises(docket_paths.CannotWrite) as e:
+        with mock.patch.object(owner, name, call), self.assertRaises(docket_files.CannotWrite) as e:
             files.save()
         return str(e.exception)
 
@@ -446,7 +446,7 @@ class CardWrites(CardBase):
         self.assertEqual(set(tree(self.proj)), names)
 
     def test_two_names_for_one_file(self):
-        docket_paths.write_files(self.proj, {"docs/STATUS.md": b"1\n", "docs/../docs/STATUS.md": b"2\n"})
+        docket_files.write_files(self.proj, {"docs/STATUS.md": b"1\n", "docs/../docs/STATUS.md": b"2\n"})
         self.assertEqual(self.read("docs/STATUS.md"), "2\n")
 
     def test_linked_document(self):

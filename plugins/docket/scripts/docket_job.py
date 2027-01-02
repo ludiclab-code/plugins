@@ -15,7 +15,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from docket_format import JOBS, RUN, join_run, split_run  # noqa: E402
-from docket_paths import CannotWrite, NotUtf8, open_repo, read_text, stop_not_utf8, take_root, write_files  # noqa: E402
+from docket_files import CannotWrite, NotUtf8, open_repo, read_text, stop_not_utf8, take_root, write_files  # noqa: E402
 
 USAGE = "사용법: docket.sh job <문서개정|구조점검|묶음검증|단계정리> <시작 [대상]|끝> [--root 폴더]"
 

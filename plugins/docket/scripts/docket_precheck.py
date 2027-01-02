@@ -19,7 +19,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from docket_format import (  # noqa: E402
     BATCH_STATES, CARD_STATES, DONE_STATES, MOCKUP_STATES, OPEN_MOCKUPS, archived_task, batch_item, card_fields, checkbox_task, doc_state,
     LINK, field_items, heading_task, link_path, list_item, mockups, plain_lines, state_word, strip_code)
-from docket_paths import default_root, NotUtf8, open_repo, read_text  # noqa: E402
+from docket_files import default_root, NotUtf8, open_repo, read_text  # noqa: E402
 
 DOC_STATES = {"초안", "검토됨", "확정"}
 ADR_STATES = {"제안", "채택"}

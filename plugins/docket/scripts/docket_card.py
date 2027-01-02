@@ -29,7 +29,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from docket_format import (  # noqa: E402
     CARD_STATES, DONE_STATES, RUN, batch_lines, card_field, doc_state, is_done, join_run, list_lines, merged_ids, must_revise, open_mockups,
     phase_tasks, split_run, state_word)
-from docket_paths import CannotWrite, NotUtf8, open_repo, read_text, stop_not_utf8, take_root, write_files  # noqa: E402
+from docket_files import CannotWrite, NotUtf8, open_repo, read_text, stop_not_utf8, take_root, write_files  # noqa: E402
 from docket_time import stamp_card  # noqa: E402
 
 USAGE = "사용법: docket.sh card <작업 ID> <대기|진행|검증대기|완료|막힘> [막힘 이유] [--root 폴더]"
@@ -75,7 +75,7 @@ class Files:
         self.new[rel] = text
 
     def save(self):
-        """모두 쓰거나 아무것도 바꾸지 않는다 (docket_paths.py의 write_files)."""
+        """모두 쓰거나 아무것도 바꾸지 않는다 (docket_files.py의 write_files)."""
         new = {}
         for rel, text in self.new.items():
             with open(self.path(rel), "rb") as f:
