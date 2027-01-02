@@ -1,7 +1,7 @@
 # Docket 플러그인 아키텍처
 
-- 리비전: 2.35   - 상태: 확정   - 최근 개정: 2027-01-02
-- 근거: [overview.md](../docket/overview.md), [tech-stack.md](../tech-stack.md), 보관한 [제작 계획](../archive/docket/plan.md) 6~8절·11절, [ADR-0001](../decisions/0001-format-reading-module.md), [ADR-0003](../decisions/0003-file-module.md), `plugins/docket/`의 코드(0.9.8)
+- 리비전: 2.36   - 상태: 확정   - 최근 개정: 2027-01-02
+- 근거: [overview.md](../docket/overview.md), [tech-stack.md](../tech-stack.md), 보관한 [제작 계획](../archive/docket/plan.md) 6~8절·11절, [ADR-0001](../decisions/0001-format-reading-module.md), [ADR-0003](../decisions/0003-file-module.md), `plugins/docket/`의 코드(0.9.9)
 - 표기: [가정] 아직 확인 안 됨(확인 방법 적음), [미정] 아직 안 정함
 
 이 문서는 플러그인이 지금 어떻게 짜여 있는지만 적는다. Docket을 쓰는 프로젝트가 따르는 규칙(문서 형식, ID, 작업 카드, 커밋, 리뷰, 상태값)은 [conventions.md](../../plugins/docket/reference/conventions.md)가 원본이며 여기에 되풀이하지 않는다. 사용법은 [플러그인 README](../../plugins/docket/README.md)에 있다.
@@ -73,7 +73,7 @@ flowchart LR
 | `archive` | `docket_archive.py` | 끝난 단계 파일과 카드 폴더를 보관 폴더로 옮기고, 일지 링크, 단계 목록, 링크를 맞춤 |
 | `relocate` | `docket_relocate.py` | 단계 문서를 표준 위치로 옮기고 링크를 고침 |
 | `shot` | `docket_shot.py` | 시안 이미지와 비교 이미지 |
-| (직접 부르지 않음) | `docket_paths.py` | `.docket.json` 읽기, 문서 위치와 작업 ID 규칙(단계 파일, 보관한 단계 파일, 카드, 기록 문서를 알아보기) |
+| (직접 부르지 않음) | `docket_paths.py` | `.docket.json` 읽기, 문서 위치와 작업 ID 규칙(단계 파일, 보관한 단계 파일, 카드, 기록 문서를 알아보고, 번호나 이름으로 단계 파일을 찾기) |
 | (직접 부르지 않음) | `docket_files.py` | 명령이 저장소를 여는 절차(`open_repo`: 저장소인지와 설정값을 확인하고 종료 코드를 정함), 글을 읽고(`read_text`) 안전하게 쓰고(`write_files`) 파일을 옮기는(`move_files`) 함수, 옮긴 뒤의 빈 폴더 지우기, git 부르기 |
 | (직접 부르지 않음) | `docket_format.py` | 작업·묶음·시안 상태값과 문서 형식 읽기 (문서 머리말의 상태와 리비전, 변경 이력 표, 카드 필드, 시안 줄, 목록 줄, 묶음 줄, 옛 형식의 작업, 합친 작업, 단계 목록의 표, 기술 스택 문서의 명령 표, 코드 거르기, 링크와 링크가 가리키는 경로, 문서를 옮길 때의 링크 주소, STATUS의 `고칠 문서`와 `진행 중`). 글을 받아 값을 돌려주며 파일을 읽거나 쓰지 않음 |
 | `time` | `docket_time.py` | 카드의 시작·끝 시각, 걸린 시간과 그 나눔(`card`가 불러 씀). 단계의 시간을 모아 보임, 지금 하는 특수 작업에 걸린 시간 |
@@ -150,10 +150,10 @@ plugins/                     저장소 루트 = 마켓플레이스 ludiclab
 
 | 리비전 | 날짜 | 바뀐 내용 | 이유 |
 | --- | --- | --- | --- |
-| 2.31 | 2027-01-02 | `rev` 명령과 변경 이력 표 읽기를 더함 | T-079 |
 | 2.32 | 2027-01-02 | 파일을 다루는 모듈 `docket_files.py`를 적음 | T-089, ADR-0003 |
 | 2.33 | 2027-01-02 | `archive` 명령과 단계 목록 읽기를 더함 | T-080 |
 | 2.34 | 2027-01-02 | 시간을 나누어 적고 모아 보는 `time` 명령 | T-081 |
 | 2.35 | 2027-01-02 | 스킬 `speed`를 더해 18개 | T-082 |
+| 2.36 | 2027-01-02 | 코드 버전과 단계 찾기의 설명을 지금에 맞춤 | 구조 점검 2027-01-02 |
 
 이전 이력: [spec-architecture.changelog.md](../archive/changelog/spec-architecture.changelog.md)
