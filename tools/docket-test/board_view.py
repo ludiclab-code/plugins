@@ -1,12 +1,12 @@
 """보드 화면을 설치한 앱 없이 찍고, 보드를 고치기 전후의 화면이 같은지 비교한다.
 
-사용법: python tools/docket-test/board_view.py shot <저장소> <출력.png> [--tab 목록] [--card T-001] [--press <버튼 글자>]…
+사용법: python tools/docket-test/board_view.py shot <저장소> <출력.png> [--tab 목록] [--card T-001] [--press <버튼 글자>]… [--scroll 600]
                                                     [--size 1400x900] [--board <index.html>]
         python tools/docket-test/board_view.py compare <저장소> <이전 index.html> <이후 index.html> [--out <폴더>]
 
 - 보드 파일은 고치지 않는다. 임시 사본 앞에 가짜 앱 창(파일, git, 터미널)을, 뒤에 버튼을 누르는 코드를 붙여 브라우저로 연다.
 - shot: 탭을 열고, 카드를 열고, --press의 버튼을 차례로 누른 뒤의 화면을 찍는다. 버튼이 Claude Code에 보내려던 명령은
-  적기만 하고 실행하지 않는다.
+  적기만 하고 실행하지 않는다. --scroll을 주면 그만큼(픽셀) 내린 모습을 찍는다. 끝보다 크면 맨 아래다.
 - compare: 전체 화면, 탭, 단계, 카드, 완료 열의 기록마다 HTML을 비교한다. 스타일은 화면 하나로 세어 글자를 비교한다.
   --out을 주면 다른 화면의 HTML을 전후로 나누어 그 폴더에 쓴다. 다른 때에는 아무 파일도 남기지 않는다.
 - 보지 못하는 것: 대화가 진행 중일 때의 화면, 설치한 앱의 창과 권한, 실제 터미널, 문서 탭에서 처음 열리는 것 말고 다른 문서,
@@ -80,6 +80,7 @@ DRIVE = r"""
   const wait = ms => new Promise(r => setTimeout(r, ms)); let moved = 0; new MutationObserver(() => { moved++; }).observe(document, {subtree: true, childList: true, attributes: true, characterData: true});
   const still = async () => { for (let i = 0, calm = 0; i < 400 && calm < 3; i++) { const was = moved; await wait(20); calm = moved === was ? calm + 1 : 0; } };
   const tick = () => VIEW.ticks.forEach(f => f()), rest = async () => { await still(); tick(); await still(); tick(); await still(); }; // 두 번째에 앞에서 읽은 것이 그려진다
+  const drawn = async () => { await still(); dispatchEvent(new Event("scroll")); await still(); }; // scroll 이벤트는 화면을 그릴 때 나오는데, 시간을 앞당겨 돌리면 그리지 않는 때가 있다
   const press = async b => { b.click(); await still(); };
   const NATIVE = /is not (a function|defined|iterable|a constructor)|Cannot (read|set|access|destructure)|before initialization|Assignment to constant/;
   const alarm = () => { for (const e of all("[role=alert],#st")) if (NATIVE.test(e.textContent) && !VIEW.errors.includes(e.textContent.trim())) VIEW.errors.push(e.textContent.trim()); }; // 보드가 잡아서 글로 보인 오류
@@ -110,6 +111,8 @@ DRIVE = r"""
         const n = VIEW.sent.length; await press(b); for (let i = 0; i < 30 && VIEW.sent.length === n; i++) { tick(); await wait(200); } await still();
         if (VIEW.sent.length === n && (b.dataset.run || b.dataset.commit || b.dataset.say)) out.bad = `버튼 "${p}"을(를) 눌렀지만 명령이 나가지 않았습니다. 상태 줄: ${$("#st").innerText.trim()}`; }
       await rest();
+      if (VIEW.job.scroll) { scrollTo(0, VIEW.job.scroll); await drawn(); }
+      if (VIEW.job.probe) out.probe = await (0, eval)("async (press, still, resize) => {" + VIEW.job.probe + "}")(press, drawn, async (...size) => { parent.postMessage({size}, "*"); for (let i = 0; i < 100 && (innerWidth !== size[0] || innerHeight !== size[1]); i++) await wait(20); dispatchEvent(new Event("resize")); await drawn(); }); // 시험이 화면의 자리를 재는 코드
       alarm();
     }
   } catch (e) { VIEW.errors.push(String(e.stack || e)); }
@@ -120,7 +123,8 @@ DRIVE = r"""
 # 창에서 바로 찍으면 창 테두리만큼 작게 배치되므로 docket_shot처럼 틀 안에 넣는다
 FRAME = """<!DOCTYPE html><html><head><meta charset="utf-8"></head><body style="margin:0"><pre id="out" hidden></pre>
 <iframe style="display:block;border:0;width:%dpx;height:%dpx"></iframe><script>
-addEventListener("message", e => { const u = new TextEncoder().encode(e.data), s = []; for (let i = 0; i < u.length; i += 8192) s.push(String.fromCharCode(...u.subarray(i, i + 8192)));
+addEventListener("message", e => { if (e.data.size) { [f.style.width, f.style.height] = e.data.size.map(n => n + "px"); return; }
+  const u = new TextEncoder().encode(e.data), s = []; for (let i = 0; i < u.length; i += 8192) s.push(String.fromCharCode(...u.subarray(i, i + 8192)));
   document.getElementById("out").textContent = "@@" + btoa(s.join("")) + "@@"; });
 const f = document.querySelector("iframe"); f.getBoundingClientRect(); f.src = "board.html";</script></body></html>"""
 
@@ -229,7 +233,7 @@ def shot(browser, a):
     if os.path.exists(a.png):
         os.remove(a.png)
     try:
-        seen = show(browser, a.board, read_repo(a.repo), {"kind": "shot", "tab": a.tab, "card": a.card, "presses": a.press}, a.size, a.png)
+        seen = show(browser, a.board, read_repo(a.repo), {"kind": "shot", "tab": a.tab, "card": a.card, "presses": a.press, "scroll": a.scroll}, a.size, a.png)
     except CannotSee:
         if os.path.exists(a.png):
             os.remove(a.png)
@@ -286,6 +290,7 @@ def main(argv):
     s.add_argument("--tab", default="")
     s.add_argument("--card", default="")
     s.add_argument("--press", action="append", default=[])
+    s.add_argument("--scroll", type=int, default=0)
     s.add_argument("--size", default="1400x900")
     s.add_argument("--board", default=BOARD)
     c = sub.add_parser("compare")

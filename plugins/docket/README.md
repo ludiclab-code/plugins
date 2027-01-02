@@ -238,6 +238,7 @@ This is for the artifact; the [local app](#the-local-app-windows) follows the pl
 | `터미널` (terminal) | That project's Claude Code screen. You rarely need it |
 
 - The phase list is on the left of the board, list and mockups tabs, grouped into in progress, waiting, on hold, backlog and done. Choose a phase to see its cards, or its goal and done criteria if it has no cards yet. In a narrow window it moves above the cards. It is read from `docs/plan/roadmap.md` and `backlog.md`; if there is no list, a `단계 목록 맞추기` (build the phase list) button appears.
+- When you scroll down, the tabs stay at the top and the summary folds into one line: the current phase, the number done, and the task in progress or next. Scroll back to the top to unfold it. In a narrow window, the search box shows only at the top.
 - Each project remembers the tab you last used in it.
 - The screen changes within seconds when documents change.
 - A card with a mockup shows it as an image, next to the comparison with the built screen when there is one. Click an image to see it large. A card marked `시안 필요` (mockup needed) has a `시안 만들기` (make) button; one marked `시안 확인` (to check) has `시안 확정하기` (approve) and `시안 고치기` (change), which puts the command into the input line so you can add what to change. Until the mockup is approved these take the place of the start buttons. Images over 10 MB and files outside the project folder are not shown.
@@ -539,6 +540,7 @@ Claude Code를 다시 시작하거나 `/reload-plugins`를 실행하면 `/docket
   - 단계는 파일이 바뀜, 코드 리뷰의 시작과 끝, 커밋을 기다리는 카드처럼 확실한 신호로만 넘어간다. 진행률(%)이나 남은 시간은 보이지 않는다.
   - 문서, Claude Code의 대화 기록, Git에서 읽으므로 토큰을 쓰지 않는다. 좁은 창에서는 단계와 지금 하는 일만 보인다.
 - 카드의 상태가 바뀌면 다른 열로 옮겨 가는 모습이 짧게 보인다. 컴퓨터 설정에서 움직임을 줄였으면 바로 바뀐다.
+- 아래로 내려도 탭은 위에 남고, 요약은 한 줄(지금 단계, 끝난 수, 진행 중이거나 다음인 작업)로 접힌다. 맨 위로 올리면 요약이 다시 펼쳐진다. 창이 좁으면 찾기 칸은 맨 위로 올렸을 때 보인다.
 - 화면 탭은 프로젝트마다 마지막에 고른 것을 따로 기억한다.
 - 끝낸 작업은 커밋할 때까지 `완료`로 가지 않는다. 일반 작업은 `진행` 열에서 `커밋` 단계로 `커밋하기` 버튼과 함께, 검증한 작업은 `진행` 열의 묶음 카드에 남는다.
 - 문서 개정(분홍), 구조 점검(보라), 묶음 검증(주황), 단계 정리(청록)는 아이콘이 붙은 **특수 카드**로 나온다. 작업이 아니므로 개수와 진행률에는 넣지 않는다.

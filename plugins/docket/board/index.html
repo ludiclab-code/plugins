@@ -53,7 +53,16 @@ a{color:var(--run)}
 .bar i{display:block;background:var(--c)}
 .sums{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:10px;font-size:14px}.sums span{display:inline-flex;align-items:center;gap:6px}.sums .nil{opacity:.6}
 #head{margin-top:16px}#prog{margin-top:8px}
-.ctl{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;margin-block:18px 14px}
+.ctl{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;padding:18px 0 10px;margin-bottom:4px;position:sticky;top:36px;z-index:3}#msg{margin-bottom:0}
+/* 위쪽 고정: 큰 요약은 내용과 함께 올라가고 탭 줄은 남는다. 그 위를 한 줄 요약(#mini)이 덮는다. #mini는 탭 줄에 붙은 층이라 높이를 차지하지 않고, 나타날 때 내용이 밀리지 않는다.
+   --top은 고정된 부분의 높이다(pin이 적는다). 그 아래에 붙거나 옮겨 가는 것은 모두 이 값을 쓴다 */
+#view :is(button,a,input,summary,[tabindex]){scroll-margin:var(--top,0px) 0 calc(var(--bh,0px) + 12px)}#view .dtx :is(button,a,input,summary,[tabindex]){scroll-margin-top:calc(var(--top,0px) + 64px)}#rail button{scroll-margin-bottom:calc(var(--bh,0px) + 12px)}#view #toc>div button{scroll-margin:0}/* 화면 전체(html)에 여백을 주면 고정된 탭에 초점이 갈 때 내용이 튄다 */
+#mini{visibility:hidden;position:absolute;inset:-36px calc(-1*max(2vw,16px)) auto;height:46px;padding:10px max(2vw,16px) 0;display:flex;gap:14px;align-items:center;white-space:nowrap;background:var(--bg)}
+.pin #mini{visibility:visible}#mname{font-size:18px;max-width:30%}#mname,#mini .nm,#mini p{overflow:hidden;text-overflow:ellipsis}#mini .no{color:var(--run);font-weight:700}#mini .bar{flex:none;width:120px;height:6px;margin:0}
+#minfo{flex:1;overflow:hidden;padding-block:6px;display:flex;gap:14px;align-items:center}#minfo>*{flex:none}#minfo>.nm{flex:0 1 auto}#minfo>.nx{flex:1 1 auto;display:flex;gap:6px}#minfo .nx>.dim{flex:none}#mini .lnk{text-decoration:none}#mini .acts{flex:none;flex-wrap:nowrap}#mini .acts button{min-height:36px;font-size:14px;padding:0 12px}
+.pin #ctl::before{content:"";position:absolute;z-index:-1;inset:0 calc(-1*max(2vw,16px));background:var(--bg);border-bottom:1px solid var(--line);box-shadow:0 4px 14px #0000001f}
+/* 찾기 칸이 탭 아래로 내려간 좁은 창에서는 탭만 남긴다. 찾기 칸을 쓰는 동안에는 함께 보인다 */
+.pin #ctl.wrap{pointer-events:none}.pin #ctl.wrap :is(#tabs,#mini){pointer-events:auto}.pin #ctl.wrap .tools:not(:focus-within){opacity:0}.pin #ctl.wrap .tools:focus-within{pointer-events:auto}.pin #ctl.wrap:not(:has(.tools:focus-within))::before{bottom:auto;height:calc(var(--top) - 36px)}
 #tabs{display:flex;background:var(--side);border:1px solid var(--line);border-radius:10px;padding:3px}
 #tabs button{border:0;background:none;min-height:38px;padding:0 14px;border-radius:7px;color:var(--dim)}
 #tabs [aria-selected=true]{background:var(--card);color:var(--ink);font-weight:700;box-shadow:0 1px 3px #0003}
@@ -64,7 +73,7 @@ input[type=checkbox]{min-height:0;width:18px;height:18px;accent-color:var(--run)
 /* 보드 */
 .board{display:grid;grid-template-columns:var(--cols);gap:12px;overflow-x:auto;padding-bottom:12px;align-items:start}
 .work.two{display:grid;grid-template-columns:232px minmax(0,1fr);gap:20px;align-items:start}#view{min-width:0}
-#rail{position:sticky;top:14px;max-height:calc(100dvh - var(--bh,20px) - 30px);overflow-y:auto;border-right:1px solid var(--line);padding:0 14px 8px 0}/* 카드와 구분: 상자 없이 목록과 세로선으로 */
+#rail{position:sticky;top:calc(var(--top,0px) + 14px);max-height:calc(100dvh - var(--bh,20px) - var(--top,0px) - 30px);overflow-y:auto;border-right:1px solid var(--line);padding:0 14px 8px 0}/* 카드와 구분: 상자 없이 목록과 세로선으로 */
 #rail h2{font-size:15px;font-weight:700;margin:0;padding:9px 9px 6px}
 #rail h3{font-size:12px;font-weight:600;color:var(--c,var(--dim));margin:12px 8px 4px;display:flex;justify-content:space-between}#rail section:first-of-type h3{margin-top:8px}
 #rail button{display:block;width:100%;min-height:0;text-align:start;border:0;border-inline-start:3px solid transparent;background:none;border-radius:0 7px 7px 0;padding:7px 9px;font-size:14px;font-weight:500;line-height:1.4}
@@ -73,7 +82,7 @@ input[type=checkbox]{min-height:0;width:18px;height:18px;accent-color:var(--run)
 #rail .fix{border-top:1px solid var(--line);margin-top:10px;padding:8px 9px;font-size:13px;color:var(--dim)}#rail .fix p{margin:0 0 6px}#rail .fix button{text-align:center;background:var(--card);border:1px solid var(--line);border-radius:8px}
 #rail .su{display:block;font-size:12px;font-weight:400;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#rail .bar{height:5px;margin-top:6px}#rail .s-wait .no,#rail .s-wait .nm{font-weight:500}
 @media(max-width:1320px){.work.two{grid-template-columns:200px minmax(0,1fr);gap:14px}}
-@media(max-width:1100px){.work.two{grid-template-columns:minmax(0,1fr)}#rail{position:static;max-height:none;display:flex;gap:4px;overflow-x:auto;padding:0 0 10px;border-right:0;border-bottom:1px solid var(--line)}#rail h2{flex:none;padding:7px 4px 0 0}#rail>button{flex:none;width:auto}#rail section{display:flex;gap:4px;align-items:flex-start;flex:none}#rail h3,#rail section:first-of-type h3{margin:9px 4px 0 10px;white-space:nowrap;gap:5px}#rail section button{width:172px;flex:none}#rail .fix{flex:none;width:240px;border-top:0;margin-top:0}}
+@media(max-width:1100px){.work.two{grid-template-columns:minmax(0,1fr)}#rail button{scroll-margin:var(--top,0px) 0 calc(var(--bh,0px) + 12px)}#rail{position:static;max-height:none;display:flex;gap:4px;overflow-x:auto;padding:0 0 10px;border-right:0;border-bottom:1px solid var(--line)}#rail h2{flex:none;padding:7px 4px 0 0}#rail>button{flex:none;width:auto}#rail section{display:flex;gap:4px;align-items:flex-start;flex:none}#rail h3,#rail section:first-of-type h3{margin:9px 4px 0 10px;white-space:nowrap;gap:5px}#rail section button{width:172px;flex:none}#rail .fix{flex:none;width:240px;border-top:0;margin-top:0}}
 .backlog{border-top:1px solid var(--line);padding:12px 18px}.backlog h3{margin:0 0 4px}.backlog p{margin:2px 0;font-size:14px}.backlog.on{background:color-mix(in srgb,var(--c) 9%,transparent)}
 .col{background:color-mix(in srgb,var(--c) 9%,var(--bg));border:1px solid color-mix(in srgb,var(--c) 26%,var(--bg));border-radius:12px;padding:10px}
 .col>h2{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:700;color:var(--c);margin-bottom:12px}
@@ -100,10 +109,10 @@ input[type=checkbox]{min-height:0;width:18px;height:18px;accent-color:var(--run)
 .live>.go{width:100%;margin-top:12px;background:var(--c);color:var(--on);border:0;font-weight:700}
 .col.slim{padding-inline:7px}.col.slim>h2{gap:5px;font-size:14px}.col.slim>h2 span{padding:0 7px}
 /* 카드가 다른 열로 옮겨 가는 연출. 움직일 때만 이름을 붙인다 (hop) */
-html.hop{view-transition-name:none}html.hop #cmd{view-transition-name:cmdbar}
+html.hop{view-transition-name:none}html.hop #cmd{view-transition-name:cmdbar}html.hop .pin #ctl{view-transition-name:tabbar}
 ::view-transition{pointer-events:none}
 ::view-transition-group(*){animation-duration:.45s;animation-timing-function:cubic-bezier(.3,.7,.2,1)}
-::view-transition-group(.vc),::view-transition-group(.vk){overflow:clip;border-radius:11px}::view-transition-group(.vk){background:var(--card);box-shadow:0 1px 3px #0003}::view-transition-group(.mv){box-shadow:0 8px 26px #00000047;z-index:5}::view-transition-group(cmdbar){z-index:9}
+::view-transition-group(.vc),::view-transition-group(.vk){overflow:clip;border-radius:11px}::view-transition-group(.vk){background:var(--card);box-shadow:0 1px 3px #0003}::view-transition-group(.mv){box-shadow:0 8px 26px #00000047;z-index:5}::view-transition-group(cmdbar),::view-transition-group(tabbar){z-index:9}
 ::view-transition-old(.vc),::view-transition-new(.vc),::view-transition-old(.vk),::view-transition-new(.vk){width:auto;height:auto;object-fit:none;object-position:0 0}
 ::view-transition-image-pair(.mv){isolation:auto}::view-transition-old(.mv){animation:vout .22s .06s both}::view-transition-new(.mv){animation:vin .26s .06s both}
 @keyframes vout{to{opacity:0}}@keyframes vin{from{opacity:0}}
@@ -148,9 +157,9 @@ tr:last-child td{border:0}tbody tr:hover{background:light-dark(#00000006,#ffffff
 th{font-size:13px;color:var(--dim);font-weight:500}td:not(:nth-child(2)){white-space:nowrap}td button{min-height:32px;border:0;padding:0;background:none;font-weight:600;color:var(--run);text-align:start}
 /* 문서 */
 #rail.dl{display:block}#rail .gr{display:flex;gap:6px;font-size:12px;font-weight:600;color:var(--dim);margin-top:10px}#rail .gr .ct{margin-inline-start:auto}#rail.dl .su b{color:var(--check);font-weight:600}#rail.dl button[aria-current]{--c:var(--run)}
-#doc{padding:0;outline:0}.dbar{position:sticky;top:0;z-index:2;display:flex;gap:8px;align-items:center;padding:8px 12px 8px 24px;background:var(--card);border-bottom:1px solid var(--line);border-radius:12px 12px 0 0}.dbar>b{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.dbar button,.dbar summary{min-height:36px;padding:0 12px;font-size:14px}
-#toc{position:relative}#toc summary{display:flex;align-items:center;list-style:none;cursor:pointer;border:1px solid var(--line);border-radius:8px;font-weight:500}#toc summary::-webkit-details-marker{display:none}#toc>div{position:absolute;right:0;top:42px;width:min(420px,86vw);max-height:min(60vh,520px);overflow-y:auto;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:6px;box-shadow:0 8px 30px #0004}#toc button{display:block;width:100%;text-align:start;border:0;background:none;padding:7px 10px;line-height:1.4;font-weight:600}#toc button:hover{background:color-mix(in srgb,var(--dim) 12%,transparent)}#toc .l3{padding-inline-start:26px;font-weight:400;color:var(--dim)}
-.dtx{padding:8px 24px 40px;max-width:920px;line-height:1.7}.dtx>*{margin-block:12px}.dtx :is(h1,h2,h3,h4){line-height:1.35;scroll-margin-top:64px}.dtx h1{font-size:24px}.dtx h2{font-size:20px;margin-top:34px;padding-bottom:6px;border-bottom:1px solid var(--line)}.dtx h3{font-size:17px;margin-top:26px}.dtx h4{font-size:15px;margin-top:20px}
+#doc{padding:0;outline:0}.dbar{position:sticky;top:var(--top,0px);z-index:2;display:flex;gap:8px;align-items:center;padding:8px 12px 8px 24px;background:var(--card);border-bottom:1px solid var(--line);border-radius:12px 12px 0 0}.dbar>b{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.dbar button,.dbar summary{min-height:36px;padding:0 12px;font-size:14px}
+#toc{position:relative}#toc summary{display:flex;align-items:center;list-style:none;cursor:pointer;border:1px solid var(--line);border-radius:8px;font-weight:500}#toc summary::-webkit-details-marker{display:none}#toc>div{position:absolute;right:0;top:42px;width:min(420px,86vw);max-height:min(60vh,520px,calc(100dvh - var(--bh,0px) - var(--top,0px) - 70px));overflow-y:auto;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:6px;box-shadow:0 8px 30px #0004}#toc button{display:block;width:100%;text-align:start;border:0;background:none;padding:7px 10px;line-height:1.4;font-weight:600}#toc button:hover{background:color-mix(in srgb,var(--dim) 12%,transparent)}#toc .l3{padding-inline-start:26px;font-weight:400;color:var(--dim)}
+.dtx{padding:8px 24px 40px;max-width:920px;line-height:1.7}.dtx>*{margin-block:12px}.dtx :is(h1,h2,h3,h4){line-height:1.35;scroll-margin-top:calc(var(--top,0px) + 64px)}.dtx h1{font-size:24px}.dtx h2{font-size:20px;margin-top:34px;padding-bottom:6px;border-bottom:1px solid var(--line)}.dtx h3{font-size:17px;margin-top:26px}.dtx h4{font-size:15px;margin-top:20px}
 .dtx :is(ul,ol){padding-inline-start:24px}.dtx li{margin-block:5px}.dtx li>:is(ul,ol){margin-block:4px}.dtx pre{background:var(--side);border:1px solid var(--line);border-radius:8px;padding:12px 14px;font-size:13px;overflow-x:auto;white-space:pre}.dtx blockquote{margin-inline:0;padding-inline-start:14px;border-inline-start:3px solid var(--line);color:var(--dim)}
 .dtx .tb{overflow-x:auto;border:1px solid var(--line);border-radius:8px}.dtx :is(td,th):nth-child(n){white-space:normal;padding:8px 12px;vertical-align:top;font-size:14px;min-width:5.5em}.dtx td .lnk,.dtx li .lnk,.dtx p .lnk{all:unset;cursor:pointer;color:var(--run);text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1px}.dtx .lnk:focus-visible{outline:3px solid var(--run)}
 @media(max-width:1100px){#rail.dl{max-height:38vh;overflow-y:auto}#rail.dl section{display:block}#rail.dl button{width:100%}#rail.dl h3{margin:10px 8px 4px;white-space:nowrap}.dbar{padding-inline-start:16px}.dtx{padding-inline:16px}}
@@ -186,7 +195,8 @@ dl div{padding:11px 16px;border-top:1px solid var(--line)}dl div:first-child{bor
 #dirs button{width:100%;border:0;border-radius:0;border-bottom:1px solid var(--line);text-align:start;display:flex;justify-content:space-between;gap:12px;align-items:center}#dirs li{margin:0}
 .path{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}.path input{flex:1 1 260px}
 @media(max-width:860px){body.has{display:block}#cmd{left:0}.projs{position:static;height:auto;flex-direction:row;flex-wrap:nowrap;overflow-x:auto;border:0;border-bottom:1px solid var(--line);padding:10px 16px}.projs .ttl{display:none}.projs button{flex:none}.projs #pick{margin:0}.projs .nm{white-space:nowrap}.page{padding-top:16px}}
-@media(max-width:600px){.board{grid-template-columns:minmax(0,1fr)}.live [data-hist],.live .foot{display:none}.x{display:none}#tabs{width:100%}#tabs button{flex:1;padding:0 6px}td,th{padding-inline-start:14px}}
+@media(max-width:800px),(min-width:861px) and (max-width:1020px){#mini .opt{display:none}#minfo{flex:1 0 auto}#minfo>.nm{max-width:8em}}/* 자리가 모자라면 단계와 작업의 이름을 빼고 번호만 보이며, 프로젝트 이름이 먼저 줄어든다. 861px부터는 왼쪽 프로젝트 목록이 자리를 차지한다 */
+@media(max-width:600px){#mini [data-as=close]{display:none}.board{grid-template-columns:minmax(0,1fr)}.live [data-hist],.live .foot{display:none}.x{display:none}#tabs{width:100%}#tabs button{flex:1;padding:0 6px}td,th{padding-inline-start:14px}}
 </style>
 </head>
 <body>
@@ -198,7 +208,8 @@ dl div{padding:11px 16px;border-top:1px solid var(--line)}dl div:first-child{bor
   <div id="head" hidden><div class="panel"><div class="now" id="now"></div><div id="bar"></div></div><p class="small dim" id="prog"></p></div>
 </header>
 <main><div id="msg" class="msg" role="alert" hidden></div>
-  <div class="ctl" id="ctl" hidden><div role="tablist" id="tabs" aria-label="보기"></div>
+  <div id="edge"></div>
+  <div class="ctl" id="ctl" hidden><div id="mini"><b id="mname"></b><div id="minfo"></div><div class="acts"><button data-as="reload">새로 읽기</button><button data-as="close">목록에서 빼기</button></div></div><div role="tablist" id="tabs" aria-label="보기"></div>
   <div class="tools" id="tools">
     <input type="search" id="q" placeholder="작업 번호나 이름 찾기" aria-label="작업 찾기"><select id="bt" aria-label="묶음"></select>
     <label id="arcl"><input type="checkbox" id="arc"> 끝난 단계도 보기</label></div></div>
@@ -781,14 +792,16 @@ const cells = l => l.map(([k, v]) => `<div><b>${k}</b>${v}</div>`).join("");
 let early = ""; // 화면에 보인 카드 전 요약. 명령의 상태는 파일을 다시 읽지 않아도 바뀐다
 const earlyNow = () => (cur ? [cur] : [...projs.values()]).filter(o => o.p?.stages.length).map(o => cells(before(o.p))).join("");
 function digest(p) { // 전체 화면과 프로젝트 화면이 함께 쓰는 요약. 카드에서 바로 읽고, 카드로 알 수 없을 때만 STATUS의 글을 쓴다
-  if (p.stages.length) return {now: cells(before(p)), bar: ""};
+  if (p.stages.length) return {now: cells(before(p)), bar: "", mini: `<span class="nm dim">${esc(plain(p.status.stage))}</span>`};
   const s = p.status, base = dirOf(p.L.status), h = p.cur, cs = h ? h.cards : [], n = x => cs.filter(c => c.state === x).length, here = p === P;
-  const line = c => { const t = `<span class="no">${esc(c.id)}</span> ${md(c.name)}`; return `<p>${here ? `<button class="lnk" data-card="${esc(c.id)}" data-phase="${esc(c.phase.path)}">${t}</button>` : t}</p>`; }, text = v => `<p>${md(v || "없음", base)}</p>`;
+  const line = (c, cut) => { const t = `<span class="no">${esc(c.id)}</span>${cut ? `<span class="opt"> ${md(c.name)}</span>` : ` ${md(c.name)}`}`; return `<p>${here ? `<button class="lnk" data-card="${esc(c.id)}" data-phase="${esc(c.phase.path)}">${t}</button>` : t}</p>`; }, text = v => `<p>${md(v || "없음", base)}</p>`;
   const open = live(p), run = open.filter(c => c.state === "진행");
   const next = nextOf(p);
   const row = h && p.road.find(r => (r["계획"] || "").includes(h.path.split("/").pop())), t = h ? parts(h.title) : {}, goal = bare(row?.["목표"] || "").replace(/^[^:：]*[:：]\s*/, "");
   const now = !cs.length ? text(s.stage) : `<p class="big">${t.no ? `<span class="no">단계 ${esc(t.no)}</span> ` : ""}${esc(plain(t.name))}</p>${goal && goal !== plain(t.name) ? `<small title="${esc(goal)}">${esc(goal)}</small>` : ""}${cs.some(c => c.state !== "완료") ? `<small title="${esc(PACE[h.flow])}">진행 방식: ${h.flow}${h.stops ? ` · 멈출 곳: ${esc(plain(h.stops))}` : ""}</small>` : ""}`;
-  return {now: cells([["지금 단계", now], ["진행 중", run.length || p.job ? run.map(line).join("") + (p.job ? `<p>${esc(named(p.job))}</p>` : "") : text("")], ["다음 작업", next ? line(next) : text(open.some(c => isNext(s.next, c)) ? n("검증대기") ? "검증대기 작업의 " + JOBS.verify.t : "" : s.next)]]),
+  const doing = run[0] || next, mini = (cs.length ? `<span class="nm">${t.no ? `<span class="no">단계 ${esc(t.no)}</span><span class="opt"> ${esc(plain(t.name))}</span>` : esc(plain(t.name))}</span>${meter("div", cs)}<b>${n("완료")}/${cs.length}</b>` : `<span class="nm">${esc(plain(s.stage))}</span>`) // 스크롤했을 때의 한 줄. 하고 있는 작업이 있으면 그것을, 없으면 다음 작업을 보인다
+    + (doing ? `<div class="nx"><span class="dim">${run[0] ? "진행 중" : "다음"}</span>${line(doing, true)}</div>` : "");
+  return {mini, now: cells([["지금 단계", now], ["진행 중", run.length || p.job ? run.map(c => line(c)).join("") + (p.job ? `<p>${esc(named(p.job))}</p>` : "") : text("")], ["다음 작업", next ? line(next) : text(open.some(c => isNext(s.next, c)) ? n("검증대기") ? "검증대기 작업의 " + JOBS.verify.t : "" : s.next)]]),
     bar: cs.length ? `${meter("div", cs)}<div class="sums">${["완료", "검증대기", "진행", "막힘", "대기"].map(x => `<span${n(x) ? "" : ` class="nil"`}>${ico(x)}${x} <b>${n(x)}</b></span>`).join("")}<span class="all">전체 <b>${cs.length}</b></span></div>` : ""};
 }
 const count = (p, x) => live(p).filter(c => c.state === x).length;
@@ -816,7 +829,7 @@ function show(force = false) {
   if (still || !old || !p || tab !== "board" || drawn !== cur.root + "|board" || planned()) return draw();
   const was = cols(old), t = document.createElement("template"), keep = P; let l = []; P = p; P.track = track(P); try { t.innerHTML = body(); l = moves(was, cols(t.content)); } catch { } P = keep;
   if (!l.length && !force) return draw();
-  const gone = new Map(l.map((x, i) => [x[0], i])), num = new Map(), css = [], seen = e => { const b = e.getBoundingClientRect(); return b.width && b.bottom > 0 && b.top < innerHeight - ($("cmd").hidden ? 0 : $("cmd").offsetHeight); };
+  const gone = new Map(l.map((x, i) => [x[0], i])), num = new Map(), css = [], seen = e => { const b = e.getBoundingClientRect(); return b.width && b.bottom > (document.body.classList.contains("pin") ? high() : 0) && b.top < innerHeight - ($("cmd").hidden ? 0 : $("cmd").offsetHeight); };
   const name = first => { const b = $("view").querySelector(".board"); if (!b) return; for (const c of b.querySelectorAll(".col")) { c.style.viewTransitionName = "vc" + STATES.indexOf(c.dataset.col); c.style.viewTransitionClass = "vc"; }
     for (const e of b.querySelectorAll("[data-card]")) { const k = e.dataset.phase + "|" + e.dataset.card, x = e.closest(".live") || e, i = gone.get(k); if (first ? !seen(x) : !num.has(k) && i === undefined) continue; if (!num.has(k)) num.set(k, num.size); x.style.viewTransitionName = "vk" + num.get(k); x.style.viewTransitionClass = i === undefined ? "vk" : "vk mv";
       if (!first && i) css.push(`::view-transition-group(vk${num.get(k)}){animation-delay:${i * 70}ms}`); if (!first && i !== undefined && l[i][2] === "완료") { e.classList.add("fin"); const h = P.phases.find(h => h.path === e.dataset.phase); if (h?.cards.every(c => c.state === "완료" && !c.commit)) e.closest(".col").querySelector("h2").classList.add("fin"); } } };
@@ -829,14 +842,14 @@ function draw(own = false) {
   if (hopping && !own) hopping.skipTransition();
   bar();
   P = cur?.p || null; say(P ? cur.err || (P.L.bad.length ? `docs/.docket.json의 ${P.L.bad.join(", ")} 값이 틀려 기본값으로 읽었습니다. 고칠 때까지 Docket 명령도 멈춥니다. taskPattern의 묶음은 ( ) 대신 (?: )로 적으세요.` : "") : ""); $("acts").hidden = false; $("close").hidden = !cur; $("reload").hidden = !host?.files; $("inst").hidden = !canInstall;
-  $("name").textContent = cur ? label(cur) : "전체 프로젝트"; $("head").hidden = !P;
+  $("name").textContent = $("mname").textContent = cur ? label(cur) : "전체 프로젝트"; $("head").hidden = !P; $("mini").querySelector("[data-as=reload]").hidden = $("reload").hidden; if (!P) $("minfo").innerHTML = "";
   $("ctl").hidden = !P && !cur?.fresh; $("tools").hidden = !P || !(tab === "board" || tab === "list") || !P.phases.length; $("view").style.marginTop = P ? "" : "18px";
   const key = (cur ? cur.root : "*") + "|" + tab, again = drawn === key, x = drawn === key && $("view").querySelector(".board")?.scrollLeft; drawn = key;
   if (!cur || !P) rail();
   if (!cur) { $("view").innerHTML = overview(); return; }
   if (!P && cur.fresh) { if (tab !== "term" || !able()) tab = "board"; $("tabs").innerHTML = [["board", "시작"], ["term", "터미널"]].filter(([k]) => k !== "term" || able()).map(tabBtn).join(""); const f = document.activeElement?.id === "idea"; $("view").innerHTML = tab === "board" ? newborn(cur.fresh) : ""; if (f) $("idea")?.focus(); bar(); return; }
   if (!P) { $("view").innerHTML = `<div class="box">${cur.err ? `<p class="msg" role="alert">${esc(cur.err)}</p><p class="dim">${esc(cur.d.live ? cur.root : "")}</p>` : `<p>읽는 중입니다.</p>`}</div>`; return; }
-  const g = digest(P); $("now").innerHTML = g.now; $("bar").hidden = !g.bar; $("bar").innerHTML = g.bar;
+  const g = digest(P); $("minfo").innerHTML = g.mini; $("now").innerHTML = g.now; $("bar").hidden = !g.bar; $("bar").innerHTML = g.bar;
   $("prog").textContent = [`${P.at.toLocaleTimeString("ko-KR")}에 읽음${P.d.live ? "" : " (한 번 읽은 내용이라 저절로 갱신되지 않음. 새로 읽으려면 프로젝트 추가에서 같은 폴더를 다시 고르세요)"}`].filter(Boolean).join(" · ");
   const tabs = TABS.filter(([k]) => k === "term" ? able() : k !== "shots" || P.phases.some(h => h.cards.some(sketched))); if (!tabs.some(([k]) => k === tab)) tab = "board";
   $("tabs").innerHTML = tabs.map(tabBtn).join("");
@@ -1182,7 +1195,7 @@ async function showDoc(o) {
   const all = docList(); for (const c of el.querySelectorAll(".dtx code")) { // 본문에 이름만 적힌 문서도 누르면 열리게 한다. 이름이 같은 문서가 여럿이면 두지 않는다
     const n = c.textContent; if (!/^[^\s*<>{}]+\.md$/.test(n) || c.closest("button,a")) continue; const u = join(dirOf(path), n), l = all.filter(d => d.path === u || d.path === n || d.path === "docs/" + n), m = l.length ? l : all.filter(d => d.path.endsWith("/" + n));
     if (m.length !== 1 || m[0].path === path) continue; const b = document.createElement("button"); b.className = "lnk"; b.dataset.open = m[0].path; c.replaceWith(b); b.append(c); }
-  if (keep) scrollTo(0, y); else { const top = $("ctl").getBoundingClientRect().top + scrollY; scrollTo(0, o.ui.back ?? Math.min(scrollY, top)); } o.ui.back = null;
+  if (keep) scrollTo(0, y); else { scrollTo(0, o.ui.back ?? Math.min(scrollY, $("edge").getBoundingClientRect().top + scrollY - STUCK + 1)); } o.ui.back = null; // 새로 연 문서는 탭 줄이 막 고정되는 자리에서 시작한다
 }
 function openDoc(path) { // 다른 탭이나 카드에서 눌러도 문서 탭에서 연다. 뒤로 가기는 보던 곳으로 돌아간다
   const u = cur.ui; if (tab !== "docs" || u.doc !== path) (u.hist ||= []).push({tab, doc: u.doc, y: scrollY}); if (u.hist?.length > 50) u.hist.shift();
@@ -1218,7 +1231,14 @@ function bar() {
 function fill(text) { const l = $("line"); l.focus(); l.select(); if (!document.execCommand("insertText", false, text)) l.value = text; cur.ui.line = l.value; status(); } // Ctrl+Z로 되돌릴 수 있게 넣는다
 async function stopTerm(o) { const t = o.t; if (t?.live) { t.live = false; t.ask = null; t.work = false; t.q = ""; t.note = "멈췄습니다. 대화는 이어서 열 수 있습니다."; await t.p.kill().catch(() => {}); strip(); } }
 function sure(b, live, text) { if (!live || b.dataset.sure) return true; const was = b.textContent; b.dataset.sure = 1; b.textContent = text; setTimeout(() => { if (b.isConnected) { delete b.dataset.sure; b.textContent = was; } }, 4000); return false; }
-const seen = new ResizeObserver(() => { document.body.style.setProperty("--bh", $("cmd").offsetHeight + "px"); if (cur?.t && !$("term").classList.contains("off")) refit(cur.t); }); seen.observe($("term")); seen.observe($("cmd"));
+/* 위쪽 고정. STUCK은 #ctl이 멈추는 자리(CSS의 top)다. 탭 줄 위 18px과 아래 10px의 여백까지가 고정된 부분이다 */
+const STUCK = 36, high = () => $("ctl").hidden ? 0 : STUCK + 18 + $("tabs").offsetHeight + 10;
+function pin() {
+  const c = $("ctl"), t = $("tools"), on = !c.hidden && $("edge").getBoundingClientRect().top < STUCK;
+  c.classList.toggle("wrap", !t.hidden && t.offsetTop > $("tabs").offsetTop + 20); document.documentElement.style.setProperty("--top", high() + "px"); document.body.classList.toggle("pin", on);
+}
+addEventListener("scroll", pin, {passive: true}); const sized = new ResizeObserver(pin); for (const k of ["ctl", "tools", "tabs", "work", "head", "msg"]) sized.observe($(k));
+const seen = new ResizeObserver(() => { document.documentElement.style.setProperty("--bh", $("cmd").offsetHeight + "px"); if (cur?.t && !$("term").classList.contains("off")) refit(cur.t); }); seen.observe($("term")); seen.observe($("cmd"));
 addEventListener("toggle", e => { const d = e.target.dataset?.crit; if (d && cur) { if (e.target.open) cur.ui.crit = d; else if (cur.ui.crit === d) cur.ui.crit = ""; } }, true);
 addEventListener("input", e => { if (e.target.id === "idea" && cur) cur.ui.idea = e.target.value; });
 $("line").oninput = () => { if (cur) { cur.ui.line = $("line").value; if (able()) status(); } };
@@ -1427,9 +1447,9 @@ addEventListener("click", async e => {
   else if (b.id === "stop") { if (sure(b, true, "하던 일이 멈춥니다. 한 번 더")) stopTerm(cur).then(bar); }
   else if (b.id === "fresh") { if (sure(b, cur.t?.live, "지금 대화를 닫습니다. 한 번 더")) { const o = cur; await stopTerm(o); begin(o, true); } }
   else if (b.id === "qdrop") { cur.t.q = ""; bar(); }
-  else if (b.id === "close") { if (!sure(b, cur.t?.live, "하던 일이 멈춥니다. 한 번 더")) return; await stopTerm(cur); cur.t?.box.remove(); projs.delete(cur.root); save(); select("*"); }
+  else if ((s.as || b.id) === "close") { if (!sure(b, cur.t?.live, "하던 일이 멈춥니다. 한 번 더")) return; await stopTerm(cur); cur.t?.box.remove(); projs.delete(cur.root); save(); select("*"); }
   else if (b.id === "perm") host.manage().then(start, x => say(why(x)));
-  else if (b.id === "reload") (cur ? [cur] : [...projs.values()]).forEach(o => o.d.live && refresh(o));
+  else if ((s.as || b.id) === "reload") (cur ? [cur] : [...projs.values()]).forEach(o => o.d.live && refresh(o));
   else if (b.id === "shut") $("dlg").close();
   else if (b.id === "more") { cur.ui.done = 1e9; draw(); }
   else if (b.id === "copy") navigator.clipboard.writeText(s.cmd).then(() => b.textContent = "복사했습니다", () => b.textContent = s.cmd);

@@ -9,6 +9,8 @@
 | board-top-a: (가) 이름, 요약, 탭을 모두 고정 | [HTML](board-top-a.html) · [PNG](board-top-a.png) | T-085 | 2027-01-02 |
 | board-top-b: (나) 요약을 한 줄로 접고 이름과 탭을 고정 | [HTML](board-top-b.html) · [PNG](board-top-b.png) | T-085 | 2027-01-02 |
 | board-top-b-narrow: (나)의 좁은 창 | [HTML](board-top-b-narrow.html) · [PNG](board-top-b-narrow.png) | T-085 | 2027-01-02 |
+| board-top-b: 시안과 구현 비교 | [PNG](board-top-b-compare-T-085.png) · [구현](board-top-b-built-T-085.png) | T-085 | 2027-01-02 |
+| board-top-b-narrow: 시안과 구현 비교 | [PNG](board-top-b-narrow-compare-T-085.png) · [구현](board-top-b-narrow-built-T-085.png) | T-085 | 2027-01-02 |
 
 ## 새 디자인 값
 

@@ -1,6 +1,6 @@
 # Docket 플러그인 기술 스택
 
-- 리비전: 1.16   - 상태: 확정   - 최근 개정: 2027-01-02
+- 리비전: 1.17   - 상태: 확정   - 최근 개정: 2027-01-02
 - 근거: [제작 계획](archive/docket/plan.md) 6.3절·8.4절, [README.md](../README.md) 개발 중 시험, `plugins/docket/`의 코드
 - 표기: [가정] 아직 확인 안 됨(확인 방법 적음), [미정] 아직 안 정함
 
@@ -40,7 +40,7 @@
 | 앱 빌드 | `cargo build --release --manifest-path apps/docket-board/Cargo.toml` (처음에는 7분쯤. 결과는 `apps/docket-board/target/release/docket-board.exe`) |
 | 앱의 라이선스 고지 | `apps/docket-board/`에서 `cargo about generate --locked --fail about.hbs -o <출력.txt>` (`cargo install cargo-about --version 0.9.3 --features cli --locked`로 받음. `about.toml`에 없는 라이선스가 있으면 실패) |
 | 저장소의 보드를 앱에서 열기 | 디버그 빌드(`cargo build`)에서 환경 변수 `DOCKET_BOARD`에 `plugins/docket/board/index.html`의 전체 경로를 넣고 실행 ([앱의 README](../apps/docket-board/README.md)의 "실제 앱에서 확인하기") |
-| 보드 화면 찍기 | `python tools/docket-test/board_view.py shot <저장소> <출력.png> [--tab 목록] [--card T-001] [--press <버튼 글자>]` (Edge, Chrome, Chromium 중 하나가 필요. 버튼이 보내려던 명령은 적기만 하고 실행하지 않는다) |
+| 보드 화면 찍기 | `python tools/docket-test/board_view.py shot <저장소> <출력.png> [--tab 목록] [--card T-001] [--press <버튼 글자>] [--scroll 600]` (Edge, Chrome, Chromium 중 하나가 필요. 버튼이 보내려던 명령은 적기만 하고 실행하지 않는다) |
 | 보드를 고치기 전후 비교 | `python tools/docket-test/board_view.py compare <저장소> <이전 index.html> <이후 index.html> [--out <폴더>]` (같으면 종료 코드 0, 다르거나 화면에 오류가 나면 1, 확인하지 못하면 2) |
 | 문서 사전 점검 | `sh plugins/docket/scripts/docket.sh precheck` |
 | 스킬 시험 (Claude 사용량이 듦) | `python tools/docket-test/run_turns.py <대본.txt> <연습 저장소> <결과.txt>` (대본은 `tools/docket-test/scripts/`) |
@@ -65,10 +65,10 @@
 
 | 리비전 | 날짜 | 바뀐 내용 | 이유 |
 | --- | --- | --- | --- |
-| 1.12 | 2026-12-28 | 앱의 릴리스와 라이선스 고지를 적음 | T-071 |
 | 1.13 | 2026-12-29 | 앱의 릴리스를 플러그인보다 먼저 공개하는 경우를 적음 | 단계 6 정리 |
 | 1.14 | 2026-12-29 | 앱의 버전을 플러그인 버전에 맞춤 | D-013 |
 | 1.15 | 2027-01-01 | 전체 테스트의 시간을 고침 | 단계 7 정리 |
 | 1.16 | 2027-01-02 | 전체 시험의 시간을 지금에 맞춤 | T-078 |
+| 1.17 | 2027-01-02 | 보드 화면 찍기에 `--scroll` | T-085 |
 
 이전 이력: [tech-stack.changelog.md](archive/changelog/tech-stack.changelog.md)
