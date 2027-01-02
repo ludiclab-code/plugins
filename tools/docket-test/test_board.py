@@ -374,6 +374,41 @@ class BoardPhases(unittest.TestCase):
                 files["docs/STATUS.md"] = files["docs/STATUS.md"].replace("/docket:plan", f"{want} 이름 (/docket:next)" if want else "phase-1 작업 끝 → /docket:phase-end")
                 self.assertEqual(read_project(files, [], "nextOf(p)?.id || null"), want)
 
+    def test_named_in_other_phase(self):
+        """STATUS가 다른 단계의 카드를 적었어도, 지금 단계에 할 카드나 하고 있는 카드가 있거나 그 단계가 확정이 아니면 그 카드를 다음 작업으로 보이지 않는다.
+
+        막힌 카드가 있거나 모두 끝난 단계에서도 card와 달리 보이지 않는다. 막힌 것을 풀거나 단계를 정리하는 일이 먼저다."""
+        for one, state, want in ((["대기"], "확정", "T-101"), (["진행"], "확정", None), (["막힘(이유)"], "확정", None), (["완료"], "확정", None), (["검증대기"], "초안", None), (["검증대기"], "확정", "T-201")):
+            with self.subTest(one=one, state=state):
+                files = {**self.project([(1, "phase-1.md", "진행"), (2, "phase-2.md", "대기")], "개발 단계 1 (phase-1.md)"), **next_phase_files(("확정", one), (state, ["대기"]))}
+                files["docs/STATUS.md"] = files["docs/STATUS.md"].replace("/docket:plan", "T-201 이름 (/docket:next)")
+                self.assertEqual(read_project(files, [], "nextOf(p)?.id || null"), want)
+
+    def test_named_before_commit(self):
+        """방금 끝내 커밋을 기다리는 카드(state는 `진행`, commit은 새 상태)는 커밋한 것으로 보고 고른다."""
+        for state, want in (("검증대기", "T-201"), ("완료", None)):
+            with self.subTest(state):
+                files = {**self.project([(1, "phase-1.md", "진행"), (2, "phase-2.md", "대기")], "개발 단계 1 (phase-1.md)"), **next_phase_files(("확정", ["완료", state]), ("확정", ["대기"]))}
+                files["docs/STATUS.md"] = files["docs/STATUS.md"].replace("/docket:plan", "T-201 이름 (/docket:next)")
+                wait = f"(Object.assign(p.cur.cards[1], {{state: '진행', commit: '{state}'}}), nextOf(p)?.id || null)"
+                self.assertEqual(read_project(files, [], wait), want)
+
+    def test_ids_with_same_start(self):
+        """자릿수를 정해 둔 taskPattern에서도 옛 체크박스 줄의 `T-0141`을 `T-014`로 읽지 않는다."""
+        files = self.project([(1, "phase-1.md", "진행")], "개발 단계 1")
+        files["docs/.docket.json"] = json.dumps({"taskPattern": r"T-\d{3}"})
+        files["docs/plan/phase-1.md"] = "# 단계 1: 이름\n\n- [ ] **T-0141 다른 것**\n- [ ] **T-014 이름**\n- [ ] **T-015이름**\n"
+        self.assertEqual(read_project(files, [], "p.cur.cards.map(c => [c.id, c.name])"), [["T-014", "이름"], ["T-015", "이름"]])
+
+    def test_digest_names_next(self):
+        """요약의 `다음 작업`은 검증대기인 T-014와 STATUS가 적은 T-0141을 가린다."""
+        more = cut("function digest(p)", "\nconst count") + """const cells = l => l.find(x => x[0] === "다음 작업")[1], md = x => x, esc = md, meter = () => "", ico = meter, PACE = {};"""
+        for named, want in (("T-014 일 묶음 검증", "검증대기 작업의 묶음 검증"), ("T-0141 다른 일", "T-0141 다른 일")):
+            with self.subTest(named):
+                files = {k.replace("T-001", "T-014"): v.replace("T-001", "T-014") for k, v in self.project([(1, "phase-1.md", "진행")], "개발 단계 1", self.phase(1, "검증대기")).items()}
+                files["docs/STATUS.md"] = files["docs/STATUS.md"].replace("/docket:plan", named)
+                self.assertEqual(read_project(files, [], "digest(p).now", more), f"<p>{want}</p>")
+
     def test_last_finished_phase(self):
         """끝난 단계가 여럿이고 다음 단계가 초안이면 마지막에 끝난 단계가 지금 단계다."""
         files = self.project([(n, f"phase-{n}.md", "진행") for n in (1, 2, 3)], "개발", self.phase(1, "완료"), self.phase(2, "완료"), self.phase(3, "대기"))

@@ -364,10 +364,10 @@ function listItem(id, l) { // 목록 줄: [ID, 링크, 이름, 상태 낱말]. �
 /* 글에서 작업 ID를 찾는 식은 쓰는 곳마다 앞뒤를 다르게 본다. 고칠 때는 함께 본다
    - idsRe: 글 속의 ID를 모두. 앞에 영숫자나 -, 뒤에 영숫자가 붙으면 다른 낱말이다 (docket_format.py와 같게). logOf는 같은 경계로 정해진 ID 하나만 찾는다
    - redo의 must: 앞은 idsRe와 같고, 뒤에는 "전에"가 바로 와야 한다
-   - readPhase의 headRe·boxRe, readLogs의 head: 줄의 정해진 자리에서 시작하므로 뒤만 본다
-   - listItem과 readPhase의 oldRe: listItem은 [ID]의 괄호가 경계다. oldRe(옛 형식의 `**ID 이름**`)는 뒤를 보지 않는다
+   - readPhase의 oldRe·headRe·boxRe, readLogs의 head: 줄의 정해진 자리에서 시작하므로 뒤만 본다
+   - listItem: [ID]의 괄호가 경계다
    - advised: 명령에 붙일 ID라 뒤에 -가 이어져도 받지 않는다. 긴 이름을 잘라 보내지 않게
-   - isNext: STATUS의 글이 카드의 ID로 시작하는지. 뒤에 영숫자, _, -가 오면 다른 ID다. digest의 startsWith는 같은 글을 보지만 뒤를 보지 않는다
+   - isNext: STATUS의 글이 카드의 ID로 시작하는지. 뒤에 영숫자, _, -가 오면 다른 ID다
    - readPhase의 full: 파일 이름 전체가 ID인지 */
 const idsRe = id => new RegExp("(?<![A-Za-z0-9-])(?:" + id + ")(?![A-Za-z0-9])", "g"), quoted = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); // quoted: 정규식에 글자 그대로 넣는다
 function batchItem(id, l) { // 묶음 줄: [묶음 ID, [작업 ID], 느린 검증, 상태 낱말]. 상태가 없으면 묶음 줄이 아니다
@@ -409,7 +409,7 @@ function readState(c) { // 카드 파일의 상태. odd: card가 다음 작업�
 }
 async function readPhase(d, L, path, archived) {
   const text = await d.read(path), lines = text.split(/\r?\n/), ph = {path, archived, title: (lines[0] || path).replace(/^#\s*/, ""), state: docState(text), cards: [], batches: [], marks: [], loose: [], extra: [], flow: "카드마다", stops: ""}; // marks: 단계 파일에 적힌 작업 [ID, 끝났는지, 앞의 것을 덮는지], loose: 목록에 없는 카드, extra: 그 파일
-  const oldRe = new RegExp("^- \\[([ xX])\\] \\*\\*(" + L.id + ")\\s*(.*?)\\*\\*"), idRe = idsRe(L.id);
+  const oldRe = new RegExp("^- \\[([ xX])\\] \\*\\*(" + L.id + ")(?![A-Za-z0-9])\\s*(.*?)\\*\\*"), idRe = idsRe(L.id);
   const headRe = new RegExp("^(#{1,4})\\s+(" + L.id + ")(?![A-Za-z0-9])"), boxRe = new RegExp("^\\s*- \\[([ xX])\\]\\s+\\**(" + L.id + ")(?![A-Za-z0-9])"), code = coded(lines); let sec = "";
   lines.forEach((l, n) => {
     if (code[n]) return;
@@ -549,7 +549,11 @@ function waits(c, p = P) { // 아직 끝나지 않은 선행 작업 (docket_card
 }
 const settled = h => !h.state || h.state === "확정" || h.cards.some(c => c.state === "진행"); // 카드를 시작해도 되는 단계. 머리말에 상태가 없는 옛 단계 파일은 확정한 것으로 본다 (docket_card.py의 next_task)
 const isNext = (next, c) => next.startsWith(c.id) && !/[\w-]/.test(next[c.id.length] || ""); // STATUS의 다음 작업이 이 카드인가
-function nextOf(p) { const n = p.status.next, wait = (p.cur?.cards || []).filter(c => c.state === "대기" && !c.odd); return wait.find(c => isNext(n, c)) || (wait.length && settled(p.cur) ? wait.find(c => waits(c, p).every(i => p.cur.cards.some(x => x.id === i && x.state === "진행"))) : undefined); } // 지금 하는 작업은 끝난 것으로 보고 그다음을 고른다. 모두 기다리면 없다
+function nextOf(p) { // 지금 하는 작업은 끝난 것으로 보고 그다음을 고른다. 모두 기다리면 없다
+  const n = p.status.next, all = p.cur?.cards || [], ready = c => c.state === "대기" && !c.odd, now = c => c.commit || c.state, wait = all.filter(ready);
+  return wait.find(c => isNext(n, c)) || (wait.length && settled(p.cur) ? wait.find(c => waits(c, p).every(i => all.some(x => x.id === i && x.state === "진행"))) : undefined)
+    || (all.some(c => now(c) !== "완료") && all.every(c => ["완료", "검증대기"].includes(now(c)) || ready(c)) ? live(p).find(c => ready(c) && settled(c.phase) && isNext(n, c)) : undefined); // 지금 단계에 검증대기나 기다리는 카드만 남았으면 STATUS가 적은 다른 단계의 카드. now: 커밋을 기다리는 카드는 커밋한 것으로 본다
+}
 const kind = c => { const k = word(field(c, "종류")); return k ? tag(k, k === "정리" ? "h2" : "h4") : ""; };
 const took = c => { const v = field(c, "걸린 시간"), [d, h] = (field(c, "다시 시작") || field(c, "시작")).split(" "), t = new Date(), today = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`; return c.state === "진행" ? h ? `${d === today ? "" : d.slice(5).replace("-", "/") + " "}${h} 시작` : "" : v.split(" (")[0]; }; // docket_time.py가 카드에 적은 값
 const size = c => { const k = word(field(c, "크기")); return k ? tag("크기 " + k) : ""; };
@@ -784,7 +788,7 @@ function digest(p) { // 전체 화면과 프로젝트 화면이 함께 쓰는 �
   const next = nextOf(p);
   const row = h && p.road.find(r => (r["계획"] || "").includes(h.path.split("/").pop())), t = h ? parts(h.title) : {}, goal = bare(row?.["목표"] || "").replace(/^[^:：]*[:：]\s*/, "");
   const now = !cs.length ? text(s.stage) : `<p class="big">${t.no ? `<span class="no">단계 ${esc(t.no)}</span> ` : ""}${esc(plain(t.name))}</p>${goal && goal !== plain(t.name) ? `<small title="${esc(goal)}">${esc(goal)}</small>` : ""}${cs.some(c => c.state !== "완료") ? `<small title="${esc(PACE[h.flow])}">진행 방식: ${h.flow}${h.stops ? ` · 멈출 곳: ${esc(plain(h.stops))}` : ""}</small>` : ""}`;
-  return {now: cells([["지금 단계", now], ["진행 중", run.length || p.job ? run.map(line).join("") + (p.job ? `<p>${esc(named(p.job))}</p>` : "") : text("")], ["다음 작업", next ? line(next) : text(open.some(c => s.next.startsWith(c.id)) ? n("검증대기") ? "검증대기 작업의 " + JOBS.verify.t : "" : s.next)]]),
+  return {now: cells([["지금 단계", now], ["진행 중", run.length || p.job ? run.map(line).join("") + (p.job ? `<p>${esc(named(p.job))}</p>` : "") : text("")], ["다음 작업", next ? line(next) : text(open.some(c => isNext(s.next, c)) ? n("검증대기") ? "검증대기 작업의 " + JOBS.verify.t : "" : s.next)]]),
     bar: cs.length ? `${meter("div", cs)}<div class="sums">${["완료", "검증대기", "진행", "막힘", "대기"].map(x => `<span${n(x) ? "" : ` class="nil"`}>${ico(x)}${x} <b>${n(x)}</b></span>`).join("")}<span class="all">전체 <b>${cs.length}</b></span></div>` : ""};
 }
 const count = (p, x) => live(p).filter(c => c.state === x).length;
