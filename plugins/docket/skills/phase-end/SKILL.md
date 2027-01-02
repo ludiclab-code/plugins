@@ -73,7 +73,7 @@ Move each such rule into the spec section or checklist item where it belongs (wi
 ## 6. Status and records
 
 1. Documents reviewed in step 1 and approved stay or become `확정`; documents still `검토됨` or `초안` are listed for the user.
-2. Append to `log/YYYY-MM.md` an entry `## 단계 N 정리 — YYYY-MM-DD` with: 문서 리뷰 (R-n, fixed / deferred with reasons), 구조 점검 (the date of the review and its cards, or skipped with the reason), 회고 (the three parts), 옮긴 제약, archive (what moved), 링크 검사 (evidence), 다음 단계.
+2. Append to `log/YYYY-MM.md` an entry `## 단계 N 정리 — YYYY-MM-DD` with: 문서 리뷰 (R-n, fixed / deferred with reasons), 구조 점검 (the date of the review and its cards, or skipped with the reason), 회고 (the three parts), 옮긴 제약, archive (what moved), 링크 검사 (evidence), 다음 단계, and the two lines that `sh "${CLAUDE_PLUGIN_ROOT}/scripts/docket.sh" time 단계정리` prints (걸린 시간, 시간 나눔; leave them out if it cannot tell the time).
 3. Update `docs/STATUS.md`: 단계 `단계 N 완료 → 다음은 단계 N+1 계획`, 다음 작업 `/docket:plan` (단계 N+1), 최근 결정. Leave 진행 중 as it is until the commit. If this was the last phase in the roadmap, say so and suggest what comes next (release, feedback round).
 4. List the files (including moves) and propose the commit `DOC: 단계 N 정리` with exactly those. Only after the user says yes: run `sh "${CLAUDE_PLUGIN_ROOT}/scripts/docket.sh" job 단계정리 끝` (it sets 진행 중 back to `없음`), then commit. Do not push.
 5. Tell the user the next step, with the clear hint (conventions §14): `/docket:plan` for phase N+1.

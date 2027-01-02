@@ -214,6 +214,26 @@ class Layout:
                 return True
         return False
 
+    @staticmethod
+    def find_phase(phases, archived, name):
+        """이름에 맞는 (단계 파일들, 보관한 단계 파일들). 둘 중 하나만 찬다.
+
+        파일 이름이나 `phase-<이름>`을 열린 것과 보관한 것에서 먼저 찾고, 번호로 끝나기만 하는 이름(step1, phase-ble-1)은 그다음에 본다."""
+        key = re.sub(r"^단계\s*", "", name.strip()).replace("\\", "/").casefold()
+        key = key[:-3] if key.endswith(".md") else key
+        number = re.compile(r"(?:.*\D)?0*" + str(int(key))) if re.fullmatch(r"[0-9]+", key) else None
+
+        def stem(p):
+            return os.path.basename(p)[:-3].casefold()
+        exact = (lambda p: p[:-3].casefold() == key, lambda p: stem(p) == key, lambda p: stem(p) == "phase-" + key)
+        for tiers in (exact, (lambda p: number and number.fullmatch(stem(p)),)):
+            for at, group in enumerate((phases, archived)):
+                for fits in tiers:
+                    hit = [p for p in group if fits(p)]
+                    if hit:
+                        return ([], hit) if at else (hit, [])
+        return [], []
+
     def doc_dirs(self):
         """문서로 보는 폴더·파일 접두어 (코드와 문서를 가를 때 씀)."""
         out = {"docs/"}

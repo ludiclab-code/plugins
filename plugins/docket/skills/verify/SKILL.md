@@ -61,7 +61,10 @@ A card with a mockup comparison is `PASS` only when every one of its `시안` li
    - 확인하지 않음: <이번에 보지 못한 환경·입력과 이유, 없으면 없음>
    - 고침: T-013 고침 — <요약> (리뷰 R-1 수정)
    - 다음 작업에 영향: <없음 — 확인 범위, 또는 카드와 할 일>
+   - 걸린 시간: <아래 명령이 보인 두 줄 그대로>
+   - 시간 나눔: <…>
    ```
+   The last two lines come from `sh "${CLAUDE_PLUGIN_ROOT}/scripts/docket.sh" time 묶음검증`; leave them out if it cannot tell the time.
 3. STATUS: add one 최근 작업 row for the batch (keep the newest 5), and 막힌 것 if a card was blocked. Then mark the end: `sh "${CLAUDE_PLUGIN_ROOT}/scripts/docket.sh" job 묶음검증 끝`.
 4. List the files (card files, phase file, STATUS, log; with a mockup comparison also the `-built-` and `-compare-` images, the mockup folder's README, a changed mockup's HTML and PNG, and the UI spec and docs map if the approval changed them) and propose `DOC: 묶음 검증 <단계> <B1> (<작업 범위>)`. Commit only after the user says yes. Do not push. A `고침` commit was made separately in step 3.
 

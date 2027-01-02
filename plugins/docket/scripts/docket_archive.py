@@ -22,7 +22,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from docket_format import (  # noqa: E402
     HISTORY_ROW, LINK, RUN, archived_task, card_field, checkbox_task, doc_state, heading_task, join_run, link_path, link_text, list_item, map_links, moved_link, phase_rows,
     plain_lines, split_run, state_word)
-from docket_files import CannotWrite, NotUtf8, git, move_files, open_repo, read_text, remove_empty, stop_not_utf8, take_root, top_docs  # noqa: E402
+from docket_files import CannotWrite, NotUtf8, doc_files, git, move_files, open_repo, read_text, remove_empty, stop_not_utf8, take_root, top_docs  # noqa: E402
 
 USAGE = "사용법: docket.sh archive <단계 번호나 트랙 이름> [--apply] [--root 폴더]"
 
@@ -36,35 +36,6 @@ def resolved(doc, target):
     """doc의 링크가 가리키는 저장소 기준 경로. 밖의 주소면 None."""
     path = link_path(target)
     return os.path.normpath(os.path.join(os.path.dirname(doc), path)).replace("\\", "/") if path else None
-
-
-def doc_files(root, lay):
-    """문서 폴더의 모든 파일 (저장소 기준 경로)."""
-    out = set()
-    for d in lay.doc_dirs():
-        for dp, _, names in os.walk(os.path.join(root, d)):
-            out.update(os.path.relpath(os.path.join(dp, n), root).replace("\\", "/") for n in names)
-    return sorted(out)
-
-
-def find_phase(phases, archived, name):
-    """이름에 맞는 (단계 파일들, 보관한 단계 파일들). 둘 중 하나만 찬다.
-
-    파일 이름이나 `phase-<이름>`을 열린 것과 보관한 것에서 먼저 찾고, 번호로 끝나기만 하는 이름(step1, phase-ble-1)은 그다음에 본다."""
-    key = re.sub(r"^단계\s*", "", name.strip()).replace("\\", "/").casefold()
-    key = key[:-3] if key.endswith(".md") else key
-    number = re.compile(r"(?:.*\D)?0*" + str(int(key))) if re.fullmatch(r"[0-9]+", key) else None
-
-    def stem(p):
-        return os.path.basename(p)[:-3].casefold()
-    exact = (lambda p: p[:-3].casefold() == key, lambda p: stem(p) == key, lambda p: stem(p) == "phase-" + key)
-    for tiers in (exact, (lambda p: number and number.fullmatch(stem(p)),)):
-        for at, group in enumerate((phases, archived)):
-            for fits in tiers:
-                hit = [p for p in group if fits(p)]
-                if hit:
-                    return ([], hit) if at else (hit, [])
-    return [], []
 
 
 def is_named(phase):
@@ -310,8 +281,8 @@ def main(argv):
         return code
     files = doc_files(root, lay)
     arc = lay.dir_of("archive")
-    hit, done = find_phase([f for f in files if lay.is_phase(f) and not f.startswith(arc)],
-                           [f for f in files if lay.is_archived_phase(f) and os.path.dirname(f) + "/" == arc + "plan/"], args[0])
+    hit, done = lay.find_phase([f for f in files if lay.is_phase(f) and not f.startswith(arc)],
+                               [f for f in files if lay.is_archived_phase(f) and os.path.dirname(f) + "/" == arc + "plan/"], args[0])
     if done:
         print(f"Docket archive: 이미 보관된 단계입니다: {', '.join(done)}")
         todo = [x for x in (add_command(root, lay, f) for f in done) if x]

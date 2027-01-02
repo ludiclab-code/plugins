@@ -328,10 +328,10 @@ def change(root, lay, tid, state, reason):
     # 새 글을 모두 구한 뒤 한꺼번에 쓴다. 구하는 도중에 멈추면 아무것도 바뀌지 않는다
     word = f"막힘({reason})" if state == "막힘" else state
     text = re.sub(r"^- 상태:.*$", lambda m: "- 상태: " + word, text, count=1, flags=re.M)
-    text, spent = stamp_card(text, old, state, root, tid)
+    text, spent, told = stamp_card(text, old, state, root, lay, tid)
     files.set(card_rel, text)
     files.set(phase, put_word(files.read(phase), n, span, state))
-    changed, notes = [f"{card_rel}: 상태 {word}"] + ([f"{card_rel}: {spent}"] if spent else []) + [f"{phase}: 목록 줄 — {state}"], []
+    changed, notes = [f"{card_rel}: 상태 {word}"] + [f"{card_rel}: {x}" for x in spent] + [f"{phase}: 목록 줄 — {state}"], told
     new_batches(files, lay, phase, tid, state, changed, notes)
     waiting = pending(files, lay, phases)
     limit = lay.pending_verify

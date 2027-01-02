@@ -1,4 +1,4 @@
-"""Docket 문서 형식 읽기: 작업·묶음·시안 상태값, 문서 머리말의 상태와 리비전, 변경 이력, 카드 필드, 시안 줄, 목록 줄, 묶음 줄, 옛 형식의 작업, 단계 목록, 코드 거르기, 링크, STATUS의 고칠 문서와 진행 중 값.
+"""Docket 문서 형식 읽기: 작업·묶음·시안 상태값, 문서 머리말의 상태와 리비전, 변경 이력, 카드 필드, 시안 줄, 목록 줄, 묶음 줄, 옛 형식의 작업, 단계 목록, 명령 표, 코드 거르기, 링크, STATUS의 고칠 문서와 진행 중 값.
 
 docket_card.py, docket_precheck.py, docket_job.py, docket_time.py, docket_relocate.py, docket_rev.py, docket_archive.py가 함께 쓴다 (ADR-0001). 글을 받아
 값을 돌려주며, 파일을 읽거나 쓰지 않는다. lay는 docket_paths.py의 Layout이다. 형식은 conventions §4, §6, §9, §16에 있다. 표준 라이브러리만 쓴다.
@@ -181,14 +181,16 @@ def history(text):
     return rows, table[-1][0], older[0], link.group(1) if link else None
 
 
+def cell_spans(line):
+    """표 한 줄의 칸마다 앞뒤 공백을 뺀 (시작, 끝). 줄 안의 코드에 든 `|`는 칸을 나누지 않는다."""
+    bars = [m.start() for m in re.finditer(r"(?<!\\)\|", INLINE.sub(lambda m: "x" * len(m.group()), line))]
+    return [(b - len(line[a + 1:b].lstrip()), a + 1 + len(line[a + 1:b].rstrip()) if line[a + 1:b].strip() else b) for a, b in zip(bars, bars[1:])]
+
+
 def phase_rows(text):
     """단계 목록의 `## 단계` 표 (conventions §6): ([칸 이름], [(줄 번호, [칸마다 (시작, 끝)])]). 절이나 줄이 없으면 None.
 
-    줄 안의 코드에 든 `|`는 칸을 나누지 않는다. 자리는 앞뒤 공백을 뺀 것이고, 그 줄의 글에서 센다."""
-    def spans(line):
-        bars = [m.start() for m in re.finditer(r"(?<!\\)\|", INLINE.sub(lambda m: "x" * len(m.group()), line))]
-        return [(b - len(line[a + 1:b].lstrip()), a + 1 + len(line[a + 1:b].rstrip()) if line[a + 1:b].strip() else b) for a, b in zip(bars, bars[1:])]
-
+    자리는 그 줄의 글에서 센다."""
     out, on = [], False
     for n, line in plain_lines(text):
         if line.startswith("## "):
@@ -197,7 +199,24 @@ def phase_rows(text):
             out.append((n, line))
     if len(out) < 3:
         return None
-    return [out[0][1][a:b] for a, b in spans(out[0][1])], [(n, spans(line)) for n, line in out[2:]]
+    return [out[0][1][a:b] for a, b in cell_spans(out[0][1])], [(n, cell_spans(line)) for n, line in out[2:]]
+
+
+def command_rows(text):
+    """기술 스택 문서에서 `명령` 칸이 있는 표의 줄: [(첫 칸의 글, [명령])]. 명령은 칸에 든 줄 안의 코드이고, 코드가 없으면 칸의 글이다."""
+    out, at, rows = [], None, 0
+    for _, line in plain_lines(text):
+        if not line.startswith("|"):
+            at = None
+            continue
+        cells = [line[a:b] for a, b in cell_spans(line)]
+        if at is None:
+            at, rows = cells.index("명령") if "명령" in cells[1:] else -1, 0
+            continue
+        rows += 1
+        if at > 0 and rows > 1 and len(cells) > at:
+            out.append((cells[0], [m.group().strip("`").strip() for m in INLINE.finditer(cells[at])] or [cells[at]]))
+    return out
 
 
 # 카드 파일

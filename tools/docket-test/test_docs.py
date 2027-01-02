@@ -747,7 +747,7 @@ class ArchivePhase(Base):
                  ("BLE", ["phase-ble.md"], ["phase-ble.md"]), ("7", ["phase-07.md"], ["phase-07.md"])]
         for name, files, want in cases:
             with self.subTest(name=name, files=files):
-                self.assertEqual(docket_archive.find_phase(["docs/plan/" + f for f in files], [], name)[0], ["docs/plan/" + f for f in want])
+                self.assertEqual(docket_paths.Layout.find_phase(["docs/plan/" + f for f in files], [], name)[0], ["docs/plan/" + f for f in want])
 
     def test_other_names(self):
         """표준이 아닌 단계 파일의 이름과 폴더에서도 된다 (공용 표 PHASE_FILES)."""

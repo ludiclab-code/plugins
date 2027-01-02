@@ -135,6 +135,15 @@ def move_files(root, moves, new):
             f"되돌리지 못한 파일: {', '.join(left)}. git status로 확인하세요." if left else "아무것도 바꾸지 않았습니다."), left) from None
 
 
+def doc_files(root, lay):
+    """문서 폴더의 모든 파일 (저장소 기준 경로)."""
+    out = set()
+    for d in lay.doc_dirs():
+        for dp, _, names in os.walk(os.path.join(root, d)):
+            out.update(os.path.relpath(os.path.join(dp, n), root).replace("\\", "/") for n in names)
+    return sorted(out)
+
+
 def remove_empty(root, moves):
     """파일을 옮긴 뒤 비게 된 폴더를 지운다. 무엇이든 남아 있는 폴더는 지워지지 않는다."""
     dirs = set()

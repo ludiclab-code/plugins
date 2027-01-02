@@ -5,12 +5,13 @@ import re
 import shutil
 import stat
 import unittest
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from unittest import mock
 
 from base import BATCH_LINES, DOC_STATES, FIELDS, LIST_LINES, MARKERS, MOCKUPS, NEXT_PHASES, PHASE_FILES, STATE_WORDS, WITH_RECORD, Base, CardBase, PHASE_HEAD, card, docket_format, next_cases, next_phase_files, roadmap, run, spoil, tree, write
 import docket_card
 import docket_files
+import docket_time
 from docket_paths import Layout
 
 
@@ -498,6 +499,275 @@ class JobNotUtf8(CardBase):
         self.assertIn("Docket job: docs/STATUS.md 파일이 UTF-8이 아니어서", err)
         self.assertNotIn("Traceback", err)
         self.assertEqual(tree(self.proj), before)
+
+class TimeSplit(CardBase):
+    """시간 나눔 (conventions §6): 값을 아는 가짜 대화 기록으로 종류, 횟수, 뺀 시간을 본다."""
+    TECH = ("# 기술 스택\n\n## 명령\n\n| 할 일 | 명령 |\n| --- | --- |\n| 형식 검사 | `lint .` |\n| 빌드 | `make app` |\n"
+            "| 전체 테스트 | `python tools/test.py -j 8` (예: `-j 6`) |\n| 시험 일부 | `python tools/one.py <이름>` |\n| 웹 테스트 / 실행 | `npm test`, `npm run dev` |\n"
+            "| 화면 만들기 / 화면 시험 | `sim <폴더>`, `sim --check` |\n| 서버 시험 | `python -m pytest tests` |\n| 기기 시험 (하나만 할 때는 선택 값) | `dev test` (하나만: `--unit`) |\n")
+    REL = "docs/plan/phase-1/T-002.md"
+    NOW = datetime(2026, 5, 2, 12, 0)
+
+    def setUp(self):
+        super().setUp()
+        write(self.proj, {"docs/tech-stack.md": self.TECH, "package.json": '{"scripts": {"test": "vitest run", "dev": "vite"}}'})
+        self.conf = os.path.join(self.tmp, "conf")
+        env = mock.patch.dict(os.environ, {"CLAUDE_CONFIG_DIR": self.conf, "CLAUDE_CODE_SESSION_ID": ""})
+        env.start()
+        self.addCleanup(env.stop)
+        self.lay = docket_files.open_repo(self.proj, "시험")[1]
+        self.rows, self.at, self.n = [], self.NOW - timedelta(hours=1), 0
+
+    # 대화 만들기: 초를 주면 그만큼 지난 뒤의 줄이다
+    def put(self, seconds, kind, content, **more):
+        self.at += timedelta(seconds=seconds)
+        self.rows.append({"type": kind, "timestamp": self.at.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.000Z"), "message": {"content": content}, **more})
+
+    def use(self, think, took, name="Bash", said="ok", **given):
+        """think초 생각하고 도구를 써서 took초 뒤에 답을 받음. 도구의 ID를 돌려준다."""
+        self.n += 1
+        self.put(think, "assistant", [{"type": "tool_use", "id": f"u{self.n}", "name": name, "input": given}])
+        self.put(took, "user", [{"type": "tool_result", "tool_use_id": f"u{self.n}", "content": said}])
+        return f"u{self.n}"
+
+    def told(self, seconds, task):
+        self.put(seconds, "user", f"<task-notification>\n<task-id>{task}</task-id>\n</task-notification>", promptSource="system", origin={"kind": "task-notification"})
+
+    def save(self, name="a"):
+        folder = os.path.join(self.conf, "projects", re.sub(r"[^A-Za-z0-9]", "-", os.path.abspath(self.proj)))
+        os.makedirs(folder, exist_ok=True)
+        with open(os.path.join(folder, name + ".jsonl"), "w", encoding="utf-8") as f:
+            f.writelines(json.dumps(r, ensure_ascii=False) + "\n" for r in self.rows)
+
+    def finish(self, text=None, new="완료", hours=1):
+        """(걸린 시간, 시간 나눔, 알린 것, 카드의 글)"""
+        began = (self.NOW - timedelta(hours=hours)).strftime("%Y-%m-%d %H:%M")
+        text = text or card("T-002", "할 일", "진행").replace("- 상태: 진행\n", f"- 상태: 진행\n- 시작: {began}\n")
+        text, _, notes = docket_time.stamp_card(text, "진행", new, self.proj, self.lay, "T-002", self.NOW)
+        return docket_format.card_field(text, "걸린 시간"), docket_format.card_field(text, "시간 나눔"), notes, text
+
+    def test_kinds(self):
+        self.put(0, "user", "T-002 해줘")
+        self.use(60, 300, command="cd x && python tools/test.py -j 4 2>&1 | tail -3", timeout=600000)
+        self.use(60, 60, command="python tools/test.py Cards")
+        self.use(0, 60, command="python tools/one.py Cards")
+        self.use(60, 120, command="make app")
+        self.use(0, 60, command="lint .")
+        self.use(60, 0, "Agent", "Async agent launched successfully.\nagentId: a1 (internal)", subagent_type="docket:code-reviewer", run_in_background=True)
+        self.put(60, "assistant", "기다립니다")
+        self.put(240, "user", '<agent-message from="a1">\n지적 없음', isMeta=True, promptSource="system", origin={"kind": "peer"})
+        self.use(60, 300, command="python tools/test.py -j 8")
+        self.put(60, "assistant", "끝")
+        self.save()
+        spent, split, notes, text = self.finish()
+        self.assertEqual(spent, "26분 (답 기다림 34분 제외)")
+        self.assertEqual(split, "전체 시험 10분(2번), 일부 시험 2분(2번), 빌드 2분, 리뷰 4분, 그 밖의 명령 1분, 생각하고 쓰기 7분")
+        self.assertEqual(notes, ["전체 시험 한 번에 가장 오래 걸린 시간: 5분"])
+        self.assertNotIn("test.py", text.split("- 종류")[0])
+
+    def test_waiting_for_background(self):
+        """뒤에서 돌린 시험을 기다린 시간은 그 시험의 시간이고, 겹친 시간은 한 번만 센다."""
+        self.put(0, "user", "T-002 해줘")
+        self.use(0, 0, said="Command running in background with ID: b1. Output is", command="python tools/test.py -j 8", run_in_background=True)
+        self.use(60, 120, command="make app")  # 시험과 겹침
+        self.use(0, 180, command="while ! grep -q done b1.output; do sleep 5; done")
+        self.told(0, "b1")
+        self.use(0, 300, command="for i in 1 2; do sleep 60; done")  # 무엇을 기다리는지 모름
+        self.save()
+        spent, split, notes, _ = self.finish()
+        self.assertEqual(split, "전체 시험 3분(1번), 빌드 2분, 생각하고 쓰기 1분, 기다림 5분")
+        self.assertEqual(notes, ["전체 시험 한 번에 가장 오래 걸린 시간: 6분"])
+
+    def test_notice_while_working(self):
+        """일하는 도중에 온 알림(attachment)으로도 뒤에서 돌던 시험이 끝난 때를 안다."""
+        self.put(0, "user", "T-002 해줘")
+        self.use(0, 0, said="Command running in background with ID: b1. Output is", command="python tools/test.py", run_in_background=True)
+        self.put(120, "attachment", "", attachment={"type": "queued_command", "prompt": "<task-notification>\n<task-id>b1</task-id>"})
+        self.use(60, 60, command="make app")
+        self.save()
+        self.assertEqual(self.finish()[1:3], ("전체 시험 0분(1번), 빌드 1분, 생각하고 쓰기 3분", ["전체 시험 한 번에 가장 오래 걸린 시간: 2분"]))
+
+    def test_scripts(self):
+        """스크립트를 부르면 그 안의 명령으로 가린다: 대화에서 만든 것, 고친 것, 지금 있는 파일."""
+        write(self.proj, {"run.py": "import subprocess, sys\n# make app\nsubprocess.run([sys.executable, 'tools/test.py', '-j', '2'])\n",
+                          "edit.py": "text = 'python tools/test.py'\nprint(text)\n"})
+        self.put(0, "user", "T-002 해줘")
+        self.use(0, 60, command="cat > /tmp/a.sh <<'E'\npython tools/test.py One\nE\nbash /tmp/a.sh")
+        self.use(0, 60, command='powershell.exe -NoProfile -File "$(cygpath -w /tmp/a.sh)" | tail -2')
+        self.use(0, 0, "Write", file_path="C:\\x\\b.ps1", content='cmd /c "make app > out.txt 2>&1"')
+        self.use(0, 60, "PowerShell", command="& C:\\x\\b.ps1")
+        self.use(0, 0, "Edit", file_path="C:\\x\\b.ps1", old_string="make app", new_string="lint .")
+        self.use(0, 60, "PowerShell", command="& C:\\x\\b.ps1")
+        self.use(0, 60, command="python run.py")
+        self.use(0, 60, command="python edit.py")
+        self.save()
+        _, split, notes, _ = self.finish()
+        self.assertEqual(split, "전체 시험 1분(1번), 일부 시험 2분(2번), 빌드 1분, 그 밖의 명령 2분")
+
+    def test_same_command(self):
+        self.put(0, "user", "T-002 해줘")
+        for _ in range(3):
+            self.use(0, 60, command="python tools/test.py Cards")
+        self.save()
+        self.assertEqual(self.finish()[2], ["같은 시험 명령을 가장 많이 되풀이한 횟수: 3번"])
+
+    def test_asleep(self):
+        """명령의 시간 제한을 훨씬 넘긴 구간은 제한까지만 세고, 뺀 만큼을 알린다."""
+        self.at = self.NOW - timedelta(hours=9)
+        self.put(0, "user", "T-002 해줘")
+        self.use(60, 8 * 3600, command="make app", timeout=600000)
+        self.save()
+        spent, split, _, _ = self.finish(hours=9)
+        self.assertEqual(spent, "11분 (답 기다림 59분, 잠든 시간 7시간 50분 제외)")
+        self.assertEqual(split, "빌드 10분, 생각하고 쓰기 1분")
+
+    def test_stopped_and_resumed(self):
+        """막힌 동안은 빼고, 그 구간을 카드에 적는다. 나눔은 앞에 적은 것에 더한다."""
+        self.put(0, "user", "T-002 해줘")
+        self.use(0, 600, command="make app")
+        self.save()
+        _, _, _, text = self.finish(new="막힘")
+        self.assertIn("- 멈춘 때: 2026-05-02 12:00\n- 걸린 시간: 10분", text)
+        text, _, _ = docket_time.stamp_card(text, "막힘", "진행", self.proj, self.lay, "T-002", self.NOW + timedelta(hours=2))
+        self.assertIn("- 쉰 때: 2026-05-02 12:00 ~ 2026-05-02 14:00", text)
+        self.assertNotIn("멈춘 때", text)
+        self.at = self.NOW + timedelta(minutes=30)  # 막힌 동안 다른 카드를 함
+        self.use(0, 1200, command="make app")
+        self.at = self.NOW + timedelta(hours=2)
+        self.put(0, "user", "계속")
+        self.use(300, 300, command="python tools/test.py")
+        self.save()
+        text, _, _ = docket_time.stamp_card(text, "진행", "완료", self.proj, self.lay, "T-002", self.at)
+        self.assertEqual(docket_format.card_field(text, "걸린 시간"), "20분 (답 기다림 50분 제외)")
+        self.assertEqual(docket_format.card_field(text, "시간 나눔"), "전체 시험 5분(1번), 빌드 10분, 생각하고 쓰기 5분")
+        write(self.proj, {self.REL: text, "docs/plan/phase-1.md": self.read("docs/plan/phase-1.md").replace("추가 — 대기", "추가 — 완료")})
+        before = tree(self.proj)
+        code, out, err = run(["time", "1", "--root", self.proj])
+        self.assertEqual((code, tree(self.proj)), (0, before), err)
+        self.assertIn("phase-1 — 카드 1개, 걸린 시간 20분", out)
+        self.assertNotIn("다시 잰 카드", out)
+
+    def test_report_again(self):
+        """나눔이 적히지 않은 카드는 대화 기록으로 다시 재고, 그사이에 한 다른 카드의 시간은 뺀다."""
+        day = self.NOW.strftime("%Y-%m-%d ")
+        lines = lambda a, b: f"- 상태: 완료\n- 시작: {day}{a}\n- 끝: {day}{b}\n- 걸린 시간: 1분\n"
+        write(self.proj, {self.REL: card("T-002", "할 일", "완료").replace("- 상태: 완료\n", lines("11:00", "11:59")),
+                          "docs/plan/phase-1/T-003.md": card("T-003", "지우기", "완료").replace("- 상태: 완료\n", lines("11:20", "11:29"))})
+        self.put(0, "user", "T-002와 T-003 해줘")
+        for minute, took in ((5, 300), (20, 300), (40, 600)):
+            self.at = self.NOW - timedelta(minutes=60 - minute)
+            self.put(0, "user", "계속")
+            self.use(0, took, command="python tools/test.py -j 2")
+        self.save()
+        code, out, err = run(["time", "--root", self.proj])
+        self.assertEqual(code, 0, err)
+        self.assertIn("카드 2개, 걸린 시간 20분\n- 전체 시험 20분(3번), 100%\n- 오래 걸린 카드: T-002 15분, T-003 5분\n- 시험 명령: 20분, 3번 — python tools/test.py -j 2", out.replace("\r\n", "\n"))
+        self.assertIn("다시 잰 카드: T-002, T-003", out)
+        self.assertEqual(run(["time", "9", "--root", self.proj])[0], 1)
+        self.assertEqual(run(["time", "1", "2", "--root", self.proj])[0], 2)
+
+    def test_no_transcript(self):
+        """대화 기록이 없거나 읽지 못하면 알리고, 상태는 바꾼다."""
+        self.assertEqual(self.finish()[:3], ("1시간 (답 기다림 포함)", None, ["대화 기록을 찾지 못해 시간을 나누지 못함"]))
+        self.save()
+        os.makedirs(os.path.join(self.conf, "projects", re.sub(r"[^A-Za-z0-9]", "-", os.path.abspath(self.proj)), "b.jsonl"))  # 열 수 없는 기록
+        self.assertEqual(self.finish()[2], ["대화 기록 1개를 읽지 못해 시간을 나누지 못함"])
+        code, out, err = self.card_cmd("T-002", "진행")
+        self.assertEqual((code, self.card_cmd("T-002", "완료")[0]), (0, 0), err)
+
+    def test_special_job(self):
+        self.assertEqual(run(["job", "구조점검", "시작", "--root", self.proj])[0], 0)
+        self.at = datetime.now() - timedelta(minutes=40)
+        for state in ("시작", "끝", "시작"):  # 마지막 끝 뒤의 시작부터 센다
+            self.use(0, 0, command=f'sh "x/docket.sh" job 구조점검 {state}')
+            self.use(0, 300, command="make app")
+        self.put(300, "user", "답")
+        self.save()
+        code, out, err = run(["time", "구조점검", "--root", self.proj])
+        self.assertEqual(code, 0, err)
+        self.assertRegex(out, r"^- 걸린 시간: 5분 \(답 기다림 (24|25|26)분 제외\)\r?\n- 시간 나눔: 빌드 5분\r?\n$")
+        self.assertEqual(run(["time", "문서개정", "--root", self.proj])[0], 1)
+        shutil.rmtree(self.conf)
+        code, out, err = run(["time", "구조점검", "--root", self.proj])
+        self.assertEqual((code, out), (1, ""))
+        self.assertIn("시작한 때를 찾지 못해", err)
+
+    def test_special_job_marks(self):
+        """함께 부른 끝, 거절된 시작, 다른 저장소의 시작, 끝 없이 지워진 문서 개정은 시작한 때를 바꾸지 않는다."""
+        job = 'sh "x/docket.sh" job 문서개정 '
+        self.assertEqual(run(["job", "문서개정", "시작", "--root", self.proj])[0], 0)
+        self.at = datetime.now() - timedelta(minutes=50)
+        self.use(0, 0, command=job + '시작 "T-002 전"')
+        self.use(0, 300, command="sh x/docket.sh card T-002 진행")
+        self.use(0, 0, command=job + "시작", said="Docket job: 구조 점검이(가) 진행 중이라 시작하지 않았습니다.")
+        self.use(0, 300, command=job + "시작 --root /other")
+        self.use(0, 0, command=job + "시작")
+        self.use(0, 600, command="make app")
+        self.use(0, 0, command=job + "끝")
+        self.put(1200, "user", "답")
+        self.save()
+        code, out, err = run(["time", "문서개정", "--root", self.proj])
+        self.assertEqual(code, 0, err)
+        self.assertIn("- 걸린 시간: 10분 (", out)
+
+    def test_odd_rows(self):
+        """JSON은 맞지만 모양이 낯선 줄은 건너뛰고, 그렇다고 알린다."""
+        self.put(0, "user", "T-002 해줘")
+        for odd in ({"message": "글"}, {"origin": "human"}, {"message": {"content": [{"type": "tool_result", "tool_use_id": ["a"], "content": 3}]}},
+                    {"message": {"content": [{"type": "tool_use", "id": {}, "name": 3, "input": "x"}]}}):
+            self.put(0, "user", "글", **odd)
+        self.use(0, 0, said=3, command="sh a.sh", cwd=7)
+        self.rows[-2]["cwd"] = 7
+        self.rows.append({"type": "attachment", "timestamp": self.rows[-1]["timestamp"], "attachment": {"type": "queued_command", "prompt": ["x"]}})
+        self.use(0, 300, command="make app")
+        self.save()
+        spent, split, notes, text = self.finish()
+        self.assertIn("빌드 5분", split)
+        self.assertIn("- 상태: 진행", text)
+        self.assertEqual(notes, ["대화 기록 1개를 읽지 못해 빠진 시간이 있을 수 있음"])
+
+    def test_no_command_table(self):
+        write(self.proj, {"docs/tech-stack.md": "# 기술 스택\n"})
+        self.put(0, "user", "T-002 해줘")
+        self.use(0, 300, command="python tools/test.py")
+        self.save()
+        _, split, notes, _ = self.finish()
+        self.assertEqual((split, len(notes)), ("그 밖의 명령 5분", 1))
+        self.assertIn("명령 표에서 시험과 빌드 명령을 찾지 못해", notes[0])
+
+    def test_old_cards(self):
+        """시간을 나누지 않던 때의 카드: 적힌 시간은 빠지지 않고, 막힌 카드를 지금까지 일한 것으로 보지 않는다."""
+        day = self.NOW.strftime("%Y-%m-%d ")
+        write(self.proj, {self.REL: card("T-002", "할 일", "완료").replace("- 상태: 완료\n", f"- 상태: 완료\n- 시작: {day}11:00\n- 끝: {day}11:59\n- 걸린 시간: 50분\n"),
+                          "docs/plan/phase-1/T-003.md": card("T-003", "지우기", "막힘(이유)").replace("막힘(이유)\n", f"막힘(이유)\n- 시작: {day}11:30\n- 걸린 시간: 20분\n")})
+        self.put(0, "user", "T-002와 T-003 해줘")
+        self.use(0, 300, command="make app")
+        self.at = self.NOW + timedelta(hours=1)
+        self.use(0, 600, command="make app")
+        self.save()
+        code, out, err = run(["time", "--root", self.proj])
+        self.assertEqual(code, 0, err)
+        self.assertIn("걸린 시간 1시간 10분\n- 알 수 없음 1시간 5분, 92%\n- 빌드 5분, 7%\n- 오래 걸린 카드: T-002 50분, T-003 20분\n", out.replace("\r\n", "\n"))
+
+    def test_script_of_other_folder(self):
+        write(self.proj, {"b/run.sh": "python tools/test.py\n"})
+        scripts = docket_time.Scripts(self.proj)
+        scripts.learn("Write", {"file_path": "/x/a/run.sh", "content": "make app"})
+        for path, want in (("b/run.sh", "python tools/test.py\n"), ("a/run.sh", "make app"), ("$S/run.sh", "make app")):
+            self.assertEqual(scripts.read(path, None), want)
+
+    def test_command_table(self):
+        rules, scripts = docket_time.command_rules(self.TECH, docket_time.npm_scripts(self.proj)), docket_time.Scripts(self.proj)
+        full, part, build = docket_time.FULL, docket_time.PART, docket_time.BUILD
+        for text, want in (("npm test", full), ("npm run test -- --maxWorkers 3", full), ("npx vitest run", full), ("npx vitest run src/a.test.ts", part),
+                           ("vitest run --project unit", part), ("npm run dev", None), ("python -m pytest tests/a.py -q", part), ("pytest tests -q", full), ("make app --help", None), ("npm test -- --runInBand src/a.test.ts", part), ("npx vitest run --coverage", full),
+                           ("npm test -- --config x/a.ts", full), ("python tools/test.py --failfast Cards", part), ("sim --check", full), ("sim app", None), ("dev test", full),
+                           ("dev test --unit", part), ("dev test --build-only", build), ("py -3 C:\\p\\tools\\test.py -j 2", full), ("timeout 60 ./tools/test.py", None),
+                           ("echo python tools/test.py", None), ("grep x tools/test.py", None), ("git commit -m 'python tools/test.py'", None),
+                           ("cat > note.md <<'E'\npython tools/test.py\nE", None), ("X=1 python -X utf8 tools/test.py > out.txt 2>&1 &", full),
+                           ("make app; python tools/test.py One", part), ("for i in 1 2; do python tools/test.py; done", full), ("python 'tools/test.py", full)):
+            with self.subTest(text):
+                self.assertEqual(docket_time.command_kind(text, rules, scripts, self.proj)[0], want)
 
 
 class JobCommand(CardBase):
