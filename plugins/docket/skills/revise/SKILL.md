@@ -13,7 +13,7 @@ Before starting, read `../../reference/conventions.md` (relative to this skill's
 ## 0. Readiness
 
 1. If neither `docs/.docket.json` nor the older `docs/.ld.json` (conventions §2) exists, say only: "이 저장소는 Docket을 쓰지 않습니다. `/docket:kickoff` 또는 `/docket:adopt`로 시작하세요." and stop.
-2. Read `docs/STATUS.md`. Note a task in `진행` or `막힘`: a revision that unblocks it is expected; a revision that changes what a `진행` task is doing needs the user's explicit yes.
+2. Read `docs/STATUS.md`. When `진행 중` names `문서 개정 (시험 속도)`, that revision belongs to `/docket:speed`: read `../speed/SKILL.md` and follow it from its step 0.3 instead. Note a task in `진행` or `막힘`: a revision that unblocks it is expected; a revision that changes what a `진행` task is doing needs the user's explicit yes.
 3. `git status --short`: if there are uncommitted changes outside the documents to revise (e.g. a task in progress), say so. The `DOC:` commit will contain only this revision's files; do not touch or discard the other changes.
 
 4. Called from `prd`, `tech-stack` or `spec` (their document is already `확정`): follow steps 0-5 here with the user's request; the calling skill adds only what is special to its document. These rules hold:

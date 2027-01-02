@@ -9,7 +9,7 @@ Docket is a Claude Code plugin. Say "I want to start a new project" and it inter
 
 > **Language:** Docket's skills, documents and screens are in Korean. This page keeps the Korean labels you will see on screen and in files, with their meaning in English.
 
-> **Status: 0.9.9, in personal use.** It has 17 skills, 3 agents, 3 hooks and a desktop app, Docket Board. It is used on Windows. On a Mac the board app has been installed and is in use, but **not everything has been checked there yet**. The design is in [`docs/spec/architecture.md`](../../docs/spec/architecture.md) (Korean).
+> **Status: 0.9.9, in personal use.** It has 18 skills, 3 agents, 3 hooks and a desktop app, Docket Board. It is used on Windows. On a Mac the board app has been installed and is in use, but **not everything has been checked there yet**. The design is in [`docs/spec/architecture.md`](../../docs/spec/architecture.md) (Korean).
 
 ## Requirements
 
@@ -76,6 +76,7 @@ If you have a clone of this repository, you can install from it with `claude plu
 | `/docket:status` | Where the project stands and what to do next |
 | `/docket:find` | Find an earlier decision and its reason |
 | `/docket:ui` | UI mockups: make, change, approve |
+| `/docket:speed` | Slow tests or builds: measure, find the cause, and write the way you pick into the project's documents |
 | `/docket:board` | Create or update Docket Board, or get the Windows app |
 
 ## Options
@@ -149,6 +150,10 @@ They are collected one per line under `고칠 문서` in `STATUS.md`, in two kin
 **Batch verification** (`/docket:verify`)
 
 This is for projects where checks such as builds, flashing or device tests are slow. Small cards go through quick checks, review and commit, then wait as `검증대기`. When every card of a batch set at planning time (`- 묶음 B1 (T-012, T-013): … — 대기`) is committed, it builds once, checks them all and marks them done. You can also say per card "build this one right away" or "leave the build for the batch".
+
+**Slow tests and builds** (`/docket:speed`)
+
+It measures where the time goes from the times on the cards and this PC's transcripts, finds the cause (for example the app is built again for every single test), and shows the ways with their effect and drawback. You pick; it writes the command into `tech-stack.md` and `CLAUDE.md`, and `/docket:next` uses the quick command while working. The full suite still runs before each commit unless you choose to leave it to the batch. Changing the test tool itself becomes a task card. It never removes tests. `/docket:next` recommends it when one full run takes more than 5 minutes or the same test command ran more than 5 times.
 
 **UI mockups** (`/docket:ui`)
 
@@ -302,7 +307,7 @@ The exact terms are in [LICENSE](LICENSE).
 
 "새 프로젝트를 시작할 거야"라고 하면 인터뷰로 개요를 잡고, 기획·기술 스택·설계·개발 계획 문서를 차례로 만든 뒤, 작업 하나씩 개발하는 흐름을 이끄는 Claude Code 플러그인이다. 개발하면서 문서는 리비전을 올려 가며 고치고, 결정과 경과는 모두 저장소의 `docs/`에 남는다.
 
-> **상태: 0.9.9, 개인 사용 중.** 스킬 17개, 에이전트 3개, 훅 3개와 데스크톱 앱인 Docket 보드가 있다. Windows에서 쓰고 있다. 맥에서도 보드를 앱으로 설치해 쓰고 있지만 **아직 모든 것을 확인하지는 않았다**. 설계는 저장소의 [`docs/spec/architecture.md`](../../docs/spec/architecture.md)에 있다.
+> **상태: 0.9.9, 개인 사용 중.** 스킬 18개, 에이전트 3개, 훅 3개와 데스크톱 앱인 Docket 보드가 있다. Windows에서 쓰고 있다. 맥에서도 보드를 앱으로 설치해 쓰고 있지만 **아직 모든 것을 확인하지는 않았다**. 설계는 저장소의 [`docs/spec/architecture.md`](../../docs/spec/architecture.md)에 있다.
 
 ## 필요한 것
 
@@ -369,6 +374,7 @@ claude plugin update docket@ludiclab
 | `/docket:status` | 현황과 다음 할 일 |
 | `/docket:find` | 지난 결정과 이유 찾기 |
 | `/docket:ui` | UI 시안 만들기, 고치기, 확정 |
+| `/docket:speed` | 시험이나 빌드가 느릴 때 재고, 까닭을 찾고, 고른 방법을 프로젝트 문서에 적는다 |
 | `/docket:board` | Docket 보드 만들기와 업데이트, Windows 앱 안내 |
 
 ## 옵션
@@ -440,6 +446,7 @@ claude plugin update docket@ludiclab
 - 아직 단계에 넣지 않은 기능은 `docs/plan/backlog.md`에 모으고, `/docket:plan`이 단계를 계획할 때 본다. 작업 중 발견한 일은 `/docket:next`가 리뷰 지적과 함께 물어보고, 고른 것만 적는다
 - 결정 `/docket:decide`, 문서 개정 `/docket:revise`, 피드백 `/docket:feedback`, 현황 `/docket:status`, 찾기 `/docket:find`, 단계 정리 `/docket:phase-end`, 구조 점검 `/docket:restructure`
 - 묶음 검증 `/docket:verify` — 빌드·플래시·기기 확인처럼 느린 검증이 오래 걸리는 프로젝트용. 작은 카드는 빠른 검증·리뷰·커밋까지 하고 `검증대기`로 두었다가, 계획 때 정한 묶음(`- 묶음 B1 (T-012, T-013): … — 대기`)이 다 커밋되면 한 번에 빌드해 확인하고 `완료`로 바꾼다. "이번 작업은 바로 빌드까지 해줘", "빌드는 나중에 묶어서"로 카드마다 바꿀 수 있다.
+- 느린 시험과 빌드 `/docket:speed` — 카드에 적힌 시간과 이 PC의 대화 기록으로 시간이 어디에 드는지 재고, 까닭(예: 시험 하나마다 앱을 새로 빌드)을 찾아 방법을 효과, 단점과 함께 보인다. 고른 명령을 `tech-stack.md`와 `CLAUDE.md`에 적으면 `/docket:next`가 고치는 동안 그 빠른 명령을 쓴다. 전체 시험은 묶음 검증으로 미루기로 고르지 않는 한 커밋 전에 그대로 돈다. 시험 도구를 고치는 일은 작업 카드로 만들고, 시험을 줄이지는 않는다. 전체 시험 한 번이 5분을 넘거나 같은 시험 명령을 다섯 번 넘게 돌리면 `/docket:next`가 권한다.
 - UI 시안 `/docket:ui` — 화면을 만들거나 바꾸는 카드가 있으면 `/docket:plan`이 어떤 카드에 시안을 먼저 만들지 한 번 묻는다. 고른 카드는 `시안: 필요`로 적히고, 시안을 확정하기 전에는 시작되지 않는다. `/docket:ui`(또는 그 카드에 이른 `/docket:next`)가 `docs/ui/phase-N/`에 HTML 시안과 PNG(`docket.sh shot`, Edge·Chrome 헤드리스)를 만들고, 말한 곳을 고치고, 확정한다고 하면 `확정`으로 적는다. `/docket:ui 단계 N`은 단계의 시안을 한 번에 하고, "시안 없이 하자"고 하면 바로 시작한다. 화면이 없는 카드와 고르지 않은 카드는 전과 같다. "이번 작업은 시안을 먼저 만들어줘", "이전과 이후 시안 비교해줘"처럼 언제든 말해도 된다. 구현한 뒤에는 화면을 확정한 시안과 나란히 놓은 이미지(`<화면>-compare-<ID>.png`)를 만들어 비교한다. 다른 곳은 코드를 고치고, 차이를 그대로 두거나 시안을 고칠 때는 먼저 묻는다. 오래 가는 화면과 디자인 값은 UI 스펙(`SCR-NNN`)에 모은다.
 
 문서와 출력은 한국어다.

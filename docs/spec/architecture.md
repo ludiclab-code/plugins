@@ -1,6 +1,6 @@
 # Docket 플러그인 아키텍처
 
-- 리비전: 2.34   - 상태: 확정   - 최근 개정: 2027-01-02
+- 리비전: 2.35   - 상태: 확정   - 최근 개정: 2027-01-02
 - 근거: [overview.md](../docket/overview.md), [tech-stack.md](../tech-stack.md), 보관한 [제작 계획](../archive/docket/plan.md) 6~8절·11절, [ADR-0001](../decisions/0001-format-reading-module.md), [ADR-0003](../decisions/0003-file-module.md), `plugins/docket/`의 코드(0.9.8)
 - 표기: [가정] 아직 확인 안 됨(확인 방법 적음), [미정] 아직 안 정함
 
@@ -10,7 +10,7 @@
 
 ```mermaid
 flowchart LR
-  U[사용자] -->|명령| S[스킬 17개]
+  U[사용자] -->|명령| S[스킬 18개]
   U -->|보드 버튼·입력| B[보드]
   B -->|Claude Code 실행| S
   S -->|따름| C[conventions.md]
@@ -49,7 +49,7 @@ flowchart LR
 | 시작 | `kickoff` (새 프로젝트), `adopt` (이미 있는 프로젝트) |
 | 문서 단계 | `prd`, `tech-stack`, `spec`, `plan` |
 | 개발 | `ui` (시안 만들기와 확정), `next` (작업 하나), `verify` (묶음 검증), `phase-end` (단계 정리) |
-| 문서와 구조 고치기 | `decide` (ADR), `revise` (문서 개정), `feedback`, `restructure` (구조 점검) |
+| 문서와 구조 고치기 | `decide` (ADR), `revise` (문서 개정), `feedback`, `restructure` (구조 점검), `speed` (느린 시험과 빌드의 까닭을 찾고 고른 방법을 문서와 카드에 적음) |
 | 찾기 (읽기만) | `status`, `find` |
 | 요청할 때만 | `board` (보드 만들기와 업데이트. Windows에서 보드가 없으면 아티팩트와 로컬 앱 중 고르게 하고, 앱은 받는 곳만 알린다) |
 
@@ -150,10 +150,10 @@ plugins/                     저장소 루트 = 마켓플레이스 ludiclab
 
 | 리비전 | 날짜 | 바뀐 내용 | 이유 |
 | --- | --- | --- | --- |
-| 2.30 | 2027-01-02 | 시험 파일을 나누고 스크립트를 바로 부르는 경우를 적음 | T-078 |
 | 2.31 | 2027-01-02 | `rev` 명령과 변경 이력 표 읽기를 더함 | T-079 |
 | 2.32 | 2027-01-02 | 파일을 다루는 모듈 `docket_files.py`를 적음 | T-089, ADR-0003 |
 | 2.33 | 2027-01-02 | `archive` 명령과 단계 목록 읽기를 더함 | T-080 |
 | 2.34 | 2027-01-02 | 시간을 나누어 적고 모아 보는 `time` 명령 | T-081 |
+| 2.35 | 2027-01-02 | 스킬 `speed`를 더해 18개 | T-082 |
 
 이전 이력: [spec-architecture.changelog.md](../archive/changelog/spec-architecture.changelog.md)

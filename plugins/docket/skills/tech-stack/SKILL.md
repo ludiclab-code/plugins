@@ -45,7 +45,7 @@ Rules:
 
 ## 2. Commands and CLAUDE.md
 
-After the areas are chosen, fill the `명령` table (빌드, 실행, 테스트, and others as needed) in `tech-stack.md`. Where the toolchain is installed, run a harmless version check to confirm each command exists; mark anything unverified as `[가정]`.
+After the areas are chosen, fill the `명령` table (빌드, 실행, 테스트, 시험 일부, and others as needed) in `tech-stack.md`. `시험 일부` is the quick command used while working: it runs chosen tests, and reuses a slow preparation (build, server) when the tool can; then the `빠른 시험` note under the table says how to see that what it reuses was made from the current code. Without a slow preparation, remove the note. Where the toolchain is installed, run a harmless version check to confirm each command exists; mark anything unverified as `[가정]`.
 
 Then update the repository's `CLAUDE.md`: replace the `[미정] 기술 스택 단계에서 정함` lines under 명령 and 코드 규칙 with the chosen commands and code rules (language, style, formatter). Change nothing else in `CLAUDE.md` without asking.
 
