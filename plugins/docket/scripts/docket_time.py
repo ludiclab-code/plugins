@@ -670,8 +670,7 @@ def without(windows, others):
 def phase_report(root, lay, name):
     now = datetime.now()
     files = doc_files(root, lay)
-    arc = lay.dir_of("archive")
-    phases = [f for f in files if lay.is_phase(f) and not f.startswith(arc)]
+    phases = [f for f in files if lay.is_open_phase(f)]
     archived = [f for f in files if lay.is_archived_phase(f)]
     if name:
         hit, done = lay.find_phase(phases, archived, name)

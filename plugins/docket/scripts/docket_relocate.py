@@ -17,7 +17,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from docket_format import HISTORY_ROW, card_field, map_links, moved_link  # noqa: E402
-from docket_files import CannotWrite, default_root, git, move_files, NotUtf8, open_repo, read_text, remove_empty, stop_not_utf8, top_docs  # noqa: E402
+from docket_files import CannotWrite, default_root, git, move_files, no_repo, NotUtf8, open_repo, read_text, remove_empty, stop_not_utf8, top_docs  # noqa: E402
 from docket_paths import DEFAULTS, Layout, load_marker, marker_path, PLAN_DOCS  # noqa: E402
 
 NEW_PLAN = DEFAULTS["plan"]
@@ -91,7 +91,7 @@ class Move:
         out = []
         code, st, _ = git(self.root, "status", "--porcelain", "--untracked-files=normal")
         if code:
-            return ["git 저장소가 아님"]
+            return [no_repo(self.root) or "git 상태를 읽을 수 없음"]
         if st.strip():
             out.append(f"커밋하지 않은 변경 {len(st.splitlines())}개 (먼저 커밋할 것)")
         for f in self.files:

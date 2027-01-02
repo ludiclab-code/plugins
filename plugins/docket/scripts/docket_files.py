@@ -165,8 +165,21 @@ def top_docs(root, docs):
 
 
 def git(root, *args):
-    r = subprocess.run(["git", "-c", "core.quotepath=off", *args], cwd=root, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    """(종료 코드, 출력, 오류 글). git을 실행하지 못하면 예외를 내지 않고 127로 답한다."""
+    try:
+        r = subprocess.run(["git", "-c", "core.quotepath=off", *args], cwd=root, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    except OSError as e:
+        return 127, "", f"git을 실행하지 못함: {e.strerror}"
     return r.returncode, r.stdout, r.stderr
+
+
+def no_repo(root):
+    """git으로 다룰 수 없는 까닭. 다룰 수 있으면 빈 글."""
+    if not git(root, "rev-parse", "--git-dir")[0]:
+        return ""
+    if git(root, "--version")[0]:  # 개발자 도구가 없는 맥처럼, 실행은 되지만 늘 실패하는 git도 있다
+        return "git을 실행하지 못함 (설치했는지, PATH에 있는지 확인할 것)"
+    return "git 저장소가 아님"
 
 
 def default_root():

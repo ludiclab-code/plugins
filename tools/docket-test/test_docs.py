@@ -12,7 +12,7 @@ import unittest
 from datetime import date
 from unittest import mock
 
-from base import AdoptedBase, Base, CardBase, DOCKET_SH, HERE, PHASE_FILES, PHASE_HEAD, card, docket_format, git, git_init, roadmap, run, spoil, tree, write
+from base import AdoptedBase, Base, CardBase, DOCKET_SH, HERE, PHASE_FILES, PHASE_HEAD, card, docket_format, git, git_init, roadmap, run, run_without_git, spoil, tree, write
 import docket_archive
 import docket_files
 import docket_paths
@@ -159,6 +159,9 @@ class Rev(Base):
         git_init(self.proj)
         write(self.proj, {"docs/새 [문서].md": self.doc()})
         self.assertIn("1.0 (그대로)", self.ok("docs/새 [문서].md", "둘", "T-000"))
+        code, out, err = run_without_git(["rev", self.DOC, "셋", "T-000", "--root", self.proj])  # git을 실행하지 못할 때도 같다
+        self.assertEqual((code, err), (0, ""), out)
+        self.assertIn("git에서 읽지 못해", out)
 
     def test_archive(self):
         write(self.proj, {self.DOC: self.doc(7).replace("내용 0", "[가](../prd.md#x) [나](https://a.b/c) [다](#저장) [마](/a/b.md) [바](Q:/x.md) `[라](x.md)`")
@@ -359,6 +362,13 @@ class Relocate(AdoptedBase):
         self.assertIn("tool.sh:1", out)
         st = subprocess.run(["git", "-C", self.proj, "status", "--porcelain"], capture_output=True).stdout
         self.assertEqual(st, b"")
+
+    def test_git_not_installed(self):
+        before = tree(self.proj)
+        code, out, err = run_without_git(["relocate", self.proj, "--apply"])
+        self.assertEqual((code, err), (1, ""), out)
+        self.assertIn("git을 실행하지 못함", out)
+        self.assertEqual(tree(self.proj), before)
 
     def test_apply(self):
         code, out, err = run(["relocate", self.proj, "--apply"])
@@ -805,6 +815,32 @@ class ArchivePhase(Base):
         code, out, _ = run(["archive", "1", "--root", self.plain, "--apply"])
         self.assertEqual(code, 1)
         self.assertIn("git 저장소가 아님", out)
+
+    def test_git_not_installed(self):
+        """Git이 없는 PC에서는 그 까닭을 알리고 아무것도 바꾸지 않는다 (구조 점검 2027-01-02 R-2)."""
+        def check(*args):
+            before = tree(self.proj)
+            code, out, err = run_without_git(args)
+            self.assertEqual((code, err), (1, ""), out)
+            self.assertIn("git을 실행하지 못함", out)
+            self.assertNotIn("git 저장소가 아님", out)
+            self.assertEqual(tree(self.proj), before)
+        check("archive", "1", "--root", self.proj, "--apply")
+        self.assertEqual(self.archive("1", "--apply")[0], 0)
+        check("archive", "1", "--root", self.proj)  # 이미 보관된 단계
+
+    def test_record_is_not_open_phase(self):
+        """`paths.phases`에 맞는 기록 문서는 열린 단계가 아니다 (구조 점검 2027-01-02 R-1)."""
+        old = {"docs/old/phase-1.md": self.PHASE, "docs/old/phase-7.md": self.PHASE, "docs/old/phase-7/T-001.md": card("T-001", "저장", "완료") + "- 걸린 시간: 9분\n"}
+        write(self.proj, {"docs/.docket.json": json.dumps({"paths": {"phases": ["docs/plan/phase-*.md", "docs/old/phase-*.md"], "records": ["docs/old/"]}}), **old})
+        code, out, err = self.archive("1")
+        self.assertEqual(code, 0, out + err)
+        self.assertIn("docs/plan/phase-1.md → docs/archive/plan/phase-1.md", out)
+        for command in ("archive", "time"):
+            code, _, err = run([command, "7", "--root", self.proj])
+            self.assertEqual(code, 1)
+            self.assertIn("단계 파일을 찾지 못했습니다: 7", err)
+        self.assertNotIn("9분", run(["time", "--root", self.proj])[1])
 
 
 class DefaultPattern(Base):

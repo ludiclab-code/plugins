@@ -35,6 +35,14 @@ def run(args, data=None, env=None, cwd=None):
     return r.returncode, r.stdout.decode("utf-8"), r.stderr.decode("utf-8")
 
 
+def run_without_git(args):
+    """PATH에 Git이 없는 것처럼 명령을 부른다. 실행기도 PATH의 프로그램을 쓰므로 스크립트를 바로 부른다."""
+    with tempfile.TemporaryDirectory() as empty:
+        r = subprocess.run([sys.executable, os.path.join(os.path.dirname(DOCKET_SH), f"docket_{args[0]}.py"), *args[1:]], capture_output=True,
+                           env={**os.environ, "PATH": empty, "PYTHONIOENCODING": "utf-8"}, timeout=60)
+    return r.returncode, r.stdout.decode("utf-8"), r.stderr.decode("utf-8")
+
+
 def git(root, *args):
     subprocess.run(["git", "-C", root, *args], check=True, capture_output=True)
 
@@ -219,6 +227,7 @@ PHASE_FILES = [  # (.docket.json의 paths, 단계 파일, 보관한 단계 파�
     ({"phases": ["docs/plan/*.md", "docs/track/README.md"]}, ["docs/plan/first.md", "docs/track/README.md"], ["docs/archive/track/README.md"], ["docs/plan/README.md", "docs/archive/decisions/README.md"]),
     ({"phases": ["docs/tasks/step*.md"]}, ["docs/tasks/step1.md"], ["docs/archive/tasks/step0.md"], ["docs/plan/roadmap.md", "docs/tasks/first.md", "docs/archive/decisions/0001-a.md"]),
     ({"phases": ["docs/plan/*.md"], "records": ["docs/plan/old*"]}, ["docs/plan/first.md"], [], ["docs/plan/old1.md", "docs/plan/roadmap.md"]),
+    ({"phases": ["docs/plan/phase-*.md", "docs/archive/plan/phase-*.md"]}, ["docs/plan/phase-2.md"], ["docs/archive/plan/phase-1.md"], ["docs/plan/roadmap.md"]),  # 보관 폴더에도 맞는 값
     ({}, ["docs/plan/phase-1.md"], ["docs/archive/old/phase-9.md", "docs/archive/plan/phase-0.md"], ["docs/plan/roadmap.md", "docs/plan/first.md", "docs/archive/plan/first.md"]),
 ]
 DOC_STATES = [  # (문서의 글, 머리말의 상태 또는 None)

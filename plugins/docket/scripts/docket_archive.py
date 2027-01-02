@@ -11,7 +11,7 @@
 리비전과 변경 이력은 바꾸지 않는다. 옮기기 전에 `rev`로 적는다. 글로 적힌 옛 경로와 코드 안의 경로는 고치지 않고 알려만 준다.
 끝나지 않은 작업이 있거나, 작업을 하나도 찾지 못했거나, 옮길 자리에 파일이 있거나, 단계 정리 말고 다른 특수 작업이 진행 중이면 아무것도 바꾸지 않는다.
 종료 코드 0 = 됨(이미 보관된 단계 포함), 1 = 지금은 보관할 수 없음(쓰거나 옮기다 실패하면 모두 되돌린다), 또는 옮겼지만
-git에 올리지 못함(직접 돌릴 명령을 알린다), 2 = Docket 저장소가 아님 또는 사용법 오류.
+git에 올리지 못했거나(직접 돌릴 명령을 알린다) 올렸는지 확인하지 못함, 2 = Docket 저장소가 아님 또는 사용법 오류.
 표준 라이브러리만 쓴다.
 """
 import os
@@ -22,7 +22,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from docket_format import (  # noqa: E402
     HISTORY_ROW, LINK, RUN, archived_task, card_field, checkbox_task, doc_state, heading_task, join_run, link_path, link_text, list_item, map_links, moved_link, phase_rows,
     plain_lines, split_run, state_word)
-from docket_files import CannotWrite, NotUtf8, doc_files, git, move_files, open_repo, read_text, remove_empty, stop_not_utf8, take_root, top_docs  # noqa: E402
+from docket_files import CannotWrite, NotUtf8, doc_files, git, move_files, no_repo, open_repo, read_text, remove_empty, stop_not_utf8, take_root, top_docs  # noqa: E402
 
 USAGE = "사용법: docket.sh archive <단계 번호나 트랙 이름> [--apply] [--root 폴더]"
 
@@ -188,8 +188,9 @@ class Archive:
                 other = [j for j in split_run(line[len(RUN):].strip())[1] if j[0] != "단계 정리"] if line.startswith(RUN) else []
                 if other:
                     self.blocks.append(f"다른 특수 작업이 진행 중: {join_run([], other)}")
-        if git(self.root, "rev-parse", "--git-dir")[0]:
-            self.blocks.append("git 저장소가 아님")
+        why = no_repo(self.root)
+        if why:
+            self.blocks.append(why)
 
     def frozen(self, f):
         return f.startswith((self.lay.dir_of("archive"), self.lay.dir_of("log"), self.lay.dir_of("decisions"))) or self.lay.is_record(f) or f in self.map
@@ -281,10 +282,13 @@ def main(argv):
         return code
     files = doc_files(root, lay)
     arc = lay.dir_of("archive")
-    hit, done = lay.find_phase([f for f in files if lay.is_phase(f) and not f.startswith(arc)],
+    hit, done = lay.find_phase([f for f in files if lay.is_open_phase(f)],
                                [f for f in files if lay.is_archived_phase(f) and os.path.dirname(f) + "/" == arc + "plan/"], args[0])
     if done:
         print(f"Docket archive: 이미 보관된 단계입니다: {', '.join(done)}")
+        if git(root, "--version")[0]:
+            print(f"git에 올렸는지는 확인하지 못했습니다: {no_repo(root)}")
+            return 1
         todo = [x for x in (add_command(root, lay, f) for f in done) if x]
         if todo:
             print("아직 git에 올리지 않았습니다. 직접 올리세요: " + "; ".join(todo))

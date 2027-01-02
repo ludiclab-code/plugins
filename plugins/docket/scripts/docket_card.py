@@ -84,12 +84,12 @@ class Files:
 
 
 def phase_files(files, lay):
-    """열린 단계 파일. 기록 전용(records)은 보관된 것처럼 뺀다 (conventions §2)."""
+    """열린 단계 파일 모두. paths.phases에 적은 순서로 찾는다."""
     found = []
     for g in lay.phases:
         for p in sorted(glob.glob(os.path.join(glob.escape(files.root), g))):
             r = os.path.relpath(p, files.root).replace("\\", "/")
-            if lay.is_phase(r) and not lay.is_record(r) and r not in found:
+            if lay.is_open_phase(r) and r not in found:
                 found.append(r)
     return found
 

@@ -183,6 +183,10 @@ class Layout:
         # fnmatch의 *는 /도 맞추므로 카드 파일(phase-1/T-001.md)을 먼저 뺀다
         return self._phase_glob(path) and not self.is_card(path) and not self._plan_doc(path)
 
+    def is_open_phase(self, path):
+        """열린 단계 파일. 보관한 것과, 보관한 것처럼 읽는 기록 전용(records) 문서는 아니다 (conventions §2)."""
+        return self.is_phase(path) and not self.is_record(path) and not path.startswith(self.dir_of("archive"))
+
     def _plan_doc(self, path):
         """단계 파일 옆의 단계가 아닌 문서. `paths.phases`가 `docs/plan/*.md`처럼 넓으면 이름이 맞는다."""
         folder, _, name = path.rpartition("/")

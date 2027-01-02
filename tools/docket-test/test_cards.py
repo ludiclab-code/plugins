@@ -343,7 +343,7 @@ class SharedTables(Base):
         for paths, phases, old, others in PHASE_FILES:
             with self.subTest(paths):
                 lay, every = Layout({"paths": paths}), phases + old + others
-                self.assertEqual([p for p in every if lay.is_phase(p) and not lay.is_record(p)], phases)
+                self.assertEqual([p for p in every if lay.is_open_phase(p)], phases)
                 self.assertEqual([p for p in every if lay.is_archived_phase(p)], old)
 
     def test_phase_files_in_commands(self):

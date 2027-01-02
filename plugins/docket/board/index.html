@@ -484,7 +484,7 @@ async function readProject(d, archived) {
   if (f) { try { mark = JSON.parse((await d.read(f)).replace(/^\uFEFF/, "")); if (!mark || typeof mark !== "object" || Array.isArray(mark)) throw 0; } catch { throw new Error(`${f} 파일의 형식이 잘못되어 읽을 수 없습니다.`); } }
   if (!mark) throw new Error("docs/.docket.json을 찾지 못했습니다. 폴더를 옮겼거나, Docket을 쓰는 프로젝트의 맨 위 폴더가 아닙니다.");
   const L = layout(mark), status = await soft(d.read(L.status), ""), found = [];
-  for (const g of L.phases) { const re = globRe(g); for (const e of await soft(d.list(dirOf(g)), [])) { const p = dirOf(g) + "/" + e.name; if (!e.dir && re.test(p) && !isPlanDoc(L, p) && !isRecord(L, p) && !found.includes(p)) found.push(p); } }
+  for (const g of L.phases) { const re = globRe(g); for (const e of await soft(d.list(dirOf(g)), [])) { const p = dirOf(g) + "/" + e.name; if (!e.dir && re.test(p) && !isPlanDoc(L, p) && !isRecord(L, p) && !p.startsWith(L.archive + "/") && !found.includes(p)) found.push(p); } }
   const num = (a, b) => a.localeCompare(b, "ko", {numeric: true}); found.sort(num);
   const old = [];
   for (const e of await soft(d.list(L.archive), [])) if (e.dir) for (const f of await soft(d.list(L.archive + "/" + e.name), [])) { const p = L.archive + "/" + e.name + "/" + f.name; if (!f.dir && isOldPhase(L, p)) old.push(p); }

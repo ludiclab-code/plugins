@@ -15,13 +15,12 @@
 """
 import os
 import re
-import subprocess
 import sys
 from datetime import date
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from docket_format import LINK, history, link_path, link_text, map_links, moved_link, revision_head  # noqa: E402
-from docket_files import CannotWrite, NotUtf8, open_repo, read_text, stop_not_utf8, take_root, write_files  # noqa: E402
+from docket_files import CannotWrite, NotUtf8, git, no_repo, open_repo, read_text, stop_not_utf8, take_root, write_files  # noqa: E402
 
 USAGE = "사용법: docket.sh rev <문서> '<바뀐 내용>' '<이유 ID>' [--major] [--root 폴더]"
 TABLE = ["| 리비전 | 날짜 | 바뀐 내용 | 이유 |", "| --- | --- | --- | --- |"]
@@ -60,21 +59,13 @@ def real_names(root, rel):
 def committed(root, rel):
     """마지막 커밋의 글: (알 수 있는지, 글). 커밋에 없는 문서는 (True, None)."""
     folder, name = os.path.split(os.path.realpath(os.path.join(root, rel)))  # 링크로 둔 문서는 원본의 커밋을 본다
-
-    def git(*args):
-        r = subprocess.run(["git", "--literal-pathspecs", *args], cwd=folder, capture_output=True)
-        return r.returncode, r.stdout.decode("utf-8", "replace")
-
-    try:
-        code, out = git("ls-tree", "HEAD", "--", name)
-        if code:  # 첫 커밋 전이거나, git 저장소가 아님
-            return git("rev-parse", "--git-dir")[0] == 0 and git("rev-parse", "--verify", "-q", "HEAD")[0] == 1, None
-        if not out.strip():
-            return True, None
-        code, out = git("show", f"HEAD:./{name}")
-        return code == 0, out
-    except OSError:  # git이 없음
-        return False, None
+    code, out, _ = git(folder, "--literal-pathspecs", "ls-tree", "HEAD", "--", name)
+    if code:  # 첫 커밋 전이거나, git 저장소가 아니거나, git이 없음
+        return not no_repo(folder) and git(folder, "rev-parse", "--verify", "-q", "HEAD")[0] == 1, None
+    if not out.strip():
+        return True, None
+    code, out, _ = git(folder, "--literal-pathspecs", "show", f"HEAD:./{name}")
+    return code == 0, out
 
 
 def cell(text):
