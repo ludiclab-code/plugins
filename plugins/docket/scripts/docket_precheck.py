@@ -18,7 +18,7 @@ from collections import defaultdict
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from docket_format import (  # noqa: E402
     BATCH_STATES, CARD_STATES, DONE_STATES, MOCKUP_STATES, OPEN_MOCKUPS, archived_task, batch_item, card_fields, checkbox_task, doc_state,
-    LINK, field_items, heading_task, link_path, list_item, mockups, plain_lines, state_word, strip_code)
+    LINK, field_items, heading_task, link_path, list_item, mockups, phase_rows, plain_lines, state_word, strip_code)
 from docket_files import default_root, NotUtf8, open_repo, read_text  # noqa: E402
 
 DOC_STATES = {"초안", "검토됨", "확정"}
@@ -250,17 +250,17 @@ class Check:
         for p in sorted(phases):
             if p not in linked and plan + "backlog.md" not in self.unread:
                 self.add("단계 목록", road, f"{p}의 줄이 없음")
-        part = re.search(r"^## 단계[ \t]*$(.*?)(?=^## |\Z)", strip_code(self.docs[road]), flags=re.S | re.M)
-        rows = [r for r in (part.group(1).splitlines() if part else []) if r.startswith("|")]
-        if len(rows) < 3:
+        table, lines = phase_rows(self.docs[road]), self.docs[road].split("\n")
+        if not table:
             self.add("단계 목록", road, "'## 단계' 표가 없거나 비어 있음")
             return
-        cells = [[c.strip() for c in re.split(r"(?<!\\)\|", r)[1:-1]] for r in rows]
-        if "상태" not in cells[0]:
+        names = [strip_code(c).strip() for c in table[0]]
+        if "상태" not in names:
             self.add("단계 목록", road, "'상태' 칸이 없음")
             return
-        at = cells[0].index("상태")
-        for c in cells[2:]:
+        at = names.index("상태")
+        for n, spans in table[1]:
+            c = [strip_code(lines[n][a:b]).strip() for a, b in spans]
             st = re.split(r"[\s(]", c[at], maxsplit=1)[0] if len(c) > at else ""
             if st not in PHASE_STATES:
                 self.add("단계 목록", road, f"단계 {c[0] if c else ''}의 상태 값 '{st}' (대기/진행/보류/완료)")

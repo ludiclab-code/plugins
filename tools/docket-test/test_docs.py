@@ -1,4 +1,4 @@
-"""Docket 문서 시험: 사전 점검(precheck), 문서 개정(rev), 표준 위치로 옮기기(relocate), 시안 이미지(shot). test_hooks.py가 함께 돌린다."""
+"""Docket 문서 시험: 사전 점검(precheck), 문서 개정(rev), 단계 보관(archive), 표준 위치로 옮기기(relocate), 시안 이미지(shot). test_hooks.py가 함께 돌린다."""
 import contextlib
 import io
 import json
@@ -12,7 +12,8 @@ import unittest
 from datetime import date
 from unittest import mock
 
-from base import AdoptedBase, Base, CardBase, DOCKET_SH, HERE, PHASE_HEAD, card, docket_format, git, git_init, roadmap, run, spoil, tree, write
+from base import AdoptedBase, Base, CardBase, DOCKET_SH, HERE, PHASE_FILES, PHASE_HEAD, card, docket_format, git, git_init, roadmap, run, spoil, tree, write
+import docket_archive
 import docket_files
 import docket_paths
 import docket_relocate
@@ -518,6 +519,292 @@ class Relocate(AdoptedBase):
         self.assertIn("커밋하지 않은 변경 1개", out)
         self.assertIn("진행 중인 작업 P2-08", out)
         self.assertTrue(os.path.isfile(os.path.join(self.proj, "docs", "tasks", "phase2.md")))
+
+
+class ArchivePhase(Base):
+    """docket.sh archive: 끝난 단계를 archive/plan/으로 옮기고 링크와 단계 목록을 맞춘다 (conventions §12)."""
+    PHASE = ("# 단계 1: 처음\n\n- 리비전: 1.1   - 상태: 검토됨   - 최근 개정: 2026-01-01\n- 근거: [스펙](../spec/a.md)\n\n## 작업\n\n"
+             "- [T-001](phase-1/T-001.md) 저장 — 상태를 지킴 — 완료\n- [T-002](phase-1/T-002.md) 목록 — 완료\n\n"
+             "## 변경 이력 (최근 5줄)\n\n| 리비전 | 날짜 | 바뀐 내용 | 이유 |\n| --- | --- | --- | --- |\n| 1.0 | 2026-01-01 | 처음 | 계획 |\n")
+
+    def setUp(self):
+        super().setUp()
+        write(self.proj, {
+            "docs/plan/phase-1.md": self.PHASE,
+            "docs/plan/phase-1/T-001.md": card("T-001", "저장", "완료") + "- 읽을 것: [스펙](../../spec/a.md#저장), [앞](T-002.md), [단계](../phase-1.md)\n",
+            "docs/plan/phase-1/T-002.md": card("T-002", "목록", "완료"),
+            "docs/plan/phase-2.md": "# 단계 2\n\n- 상태: 초안\n\n[앞 단계](phase-1.md), `phase-1.md`\n",
+            "docs/plan/roadmap.md": roadmap((1, "phase-1.md", "진행"), (2, "phase-2.md", "대기")),
+            "docs/log/2026-01.md": "# 일지\n\n## T-001 저장 — 2026-01-02\n\n- 한 일: [카드](../plan/phase-1/T-001.md), `plan/phase-1.md`\n",
+            "docs/log/2026-02.md": "# 일지\n\n## T-002 목록 — 2026-02-01\n\n## T-001 저장 — 2026-02-02\n",
+            "docs/spec/a.md": "# 가\n\n[폴더](../plan/phase-1/), `[x](../plan/phase-1.md)`, [돌아가는](../spec/a.md)\n\nplan/phase-1.md에 적었다\n",
+            "docs/README.md": "# 지도\n\n| [plan/phase-1.md](plan/phase-1.md) | 단계 1 |\n",
+            "CLAUDE.md": "[단계](docs/plan/phase-1.md)\n",
+            "src/a.py": "# docs/plan/phase-1.md\n# docs/plan/phase-10.md\n",
+        })
+        git_init(self.proj)
+
+    def archive(self, *args):
+        return run(["archive", *args, "--root", self.proj])
+
+    def set(self, rel, old, new):
+        text = self.read(rel)
+        self.assertIn(old, text)
+        write(self.proj, {rel: text.replace(old, new)})
+
+    def links(self):
+        r = subprocess.run([sys.executable, os.path.join(HERE, "check_links.py"), self.proj], capture_output=True, env={**os.environ, "PYTHONIOENCODING": "utf-8"})
+        return r.stdout.decode("utf-8")
+
+    def refused(self, name, *says):
+        """아무것도 바꾸지 않고 이유를 알린다."""
+        before = tree(self.proj)
+        code, out, err = self.archive(name, "--apply")
+        self.assertEqual(code, 1, out + err)
+        for s in says:
+            self.assertIn(s, out + err)
+        self.assertIn("아무것도 바꾸지 않았습니다", out + err)
+        self.assertNotIn("Traceback", err)
+        self.assertEqual(tree(self.proj), before)
+
+    def test_shows_only(self):
+        before = tree(self.proj)
+        code, out, err = self.archive("1")
+        self.assertEqual((code, err), (0, ""))
+        self.assertIn("옮길 파일 3개, 일지 링크가 있는 작업 2개", out)
+        self.assertIn("--apply", out)
+        self.assertRegex(out, r"옛 경로 \(직접 확인\): docs/spec/a\.md:3, docs/spec/a\.md:5, src/a\.py:1\r?\n")
+        self.assertEqual(tree(self.proj), before)
+
+    def test_apply(self):
+        code, out, err = self.archive("1", "--apply")
+        self.assertEqual((code, err), (0, ""), out)
+        self.assertFalse(os.path.exists(os.path.join(self.proj, "docs", "plan", "phase-1")))
+        phase = self.read("docs/archive/plan/phase-1.md")
+        self.assertIn("- [T-001](phase-1/T-001.md) 저장 — 상태를 지킴 — 완료, [일지](../../log/2026-02.md)\n- [T-002](phase-1/T-002.md) 목록 — 완료, [일지](../../log/2026-02.md)\n", phase)
+        self.assertIn("- 리비전: 1.1   - 상태: 확정   - 최근 개정: 2026-01-01\n- 근거: [스펙](../../spec/a.md)\n", phase)
+        self.assertIn("[스펙](../../../spec/a.md#저장), [앞](T-002.md), [단계](../phase-1.md)", self.read("docs/archive/plan/phase-1/T-001.md"))
+        self.assertIn("| 1 | 이름 1: 목표 | 된다 | [phase-1.md](../archive/plan/phase-1.md) | 완료 |\n| 2 | 이름 2: 목표 | 된다 | [phase-2.md](phase-2.md) | 대기 |", self.read("docs/plan/roadmap.md"))
+        self.assertIn("[앞 단계](../archive/plan/phase-1.md), `phase-1.md`", self.read("docs/plan/phase-2.md"))
+        self.assertIn("[카드](../archive/plan/phase-1/T-001.md), `plan/phase-1.md`", self.read("docs/log/2026-01.md"))
+        self.assertIn("[폴더](../archive/plan/phase-1/), `[x](../plan/phase-1.md)`, [돌아가는](../spec/a.md)", self.read("docs/spec/a.md"))
+        self.assertIn("| [archive/plan/phase-1.md](archive/plan/phase-1.md) | 단계 1 |", self.read("docs/README.md"))
+        self.assertEqual(self.read("CLAUDE.md"), "[단계](docs/archive/plan/phase-1.md)\n")
+        self.assertIn("깨진 링크 0개", self.links())
+        staged = subprocess.run(["git", "-C", self.proj, "diff", "--cached", "--name-status", "-M30"], capture_output=True).stdout.decode("utf-8").splitlines()
+        self.assertEqual([x[0] for x in staged], ["R"] * 3, staged)
+        code, out, _ = run(["precheck", self.proj])
+        self.assertNotRegex(out, r"\[(링크|단계 목록|작업 카드)\]")
+        code, out, err = self.archive("1", "--apply")  # 다시 부르면 이미 보관된 것을 알린다
+        self.assertEqual((code, err), (0, ""))
+        self.assertIn("이미 보관된 단계입니다: docs/archive/plan/phase-1.md", out)
+
+    def test_keeps_line_ends(self):
+        for rel in ("docs/plan/phase-1.md", "docs/plan/roadmap.md"):
+            p = os.path.join(self.proj, *rel.split("/"))
+            with open(p, "rb") as f:
+                raw = f.read().replace(b"\r\n", b"\n").replace(b"\n", b"\r\n")
+            with open(p, "wb") as f:
+                f.write(raw)
+        self.assertEqual(self.archive("1", "--apply")[0], 0)
+        for rel in ("docs/archive/plan/phase-1.md", "docs/plan/roadmap.md"):
+            with open(os.path.join(self.proj, *rel.split("/")), "rb") as f:
+                raw = f.read()
+            self.assertEqual(raw.count(b"\n"), raw.count(b"\r\n"), rel)
+            self.assertIn("완료".encode("utf-8"), raw)
+            self.assertNotIn(b"\r,", raw)
+
+    def test_open_work(self):
+        cases = [
+            ("진행 중인 카드", "docs/plan/phase-1/T-002.md", "- 상태: 완료", "- 상태: 진행", "T-002 (진행)"),
+            ("검증대기", "docs/plan/phase-1/T-002.md", "- 상태: 완료", "- 상태: 검증대기", "T-002 (검증대기)"),
+            ("목록만 다름", "docs/plan/phase-1.md", "목록 — 완료", "목록 — 진행", "T-002 (카드는 완료인데 목록은 진행)"),
+            ("목록에 없음", "docs/plan/phase-1.md", "- [T-002](phase-1/T-002.md) 목록 — 완료\n", "", "T-002 (단계 파일의 목록에 없음)"),
+            ("카드 파일이 없음", "docs/plan/phase-1.md", "## 변경", "- [T-003](phase-1/T-003.md) 셋 — 완료\n\n## 변경", "T-003 (카드 파일이 없음)"),
+            ("옛 형식의 작업", "docs/plan/phase-1.md", "## 변경", "- [ ] **T-004 넷**\n\n## 변경", "체크하지 않은 옛 형식의 작업: T-004"),
+            ("링크가 다른 곳을 가리킴", "docs/plan/phase-1.md", "## 변경", "- [T-006](T-006.md) 여섯 — 대기\n\n## 변경", "T-006 (링크가 이 단계의 카드를 가리키지 않음)"),
+            ("단계 파일 안의 카드", "docs/plan/phase-1.md", "## 변경", "### T-005 다섯\n\n- 상태: 완료\n\n## 변경", "카드 본문 (먼저 카드 파일로 나눌 것: /docket:plan): T-005"),
+        ]
+        for name, rel, old, new, says in cases:
+            with self.subTest(name):
+                was = self.read(rel)
+                self.set(rel, old, new)
+                self.refused("1", says)
+                write(self.proj, {rel: was})
+        self.set("docs/plan/phase-1.md", "## 변경", "- [x] **T-004 넷**\n- [ ] 작업이 아닌 줄\n- [T-201](phase-2/T-201.md) 넘긴 것 — 대기\n\n## 변경")  # 끝낸 옛 작업, 작업이 아닌 줄, 다른 단계의 카드는 막지 않는다
+        self.assertEqual(self.archive("1", "--apply")[0], 0)
+
+    def test_no_work(self):
+        """작업을 하나도 읽지 못한 단계는 모두 끝난 것으로 보지 않는다. 옛 형식으로 끝낸 작업만 있는 단계는 된다."""
+        self.refused("2", "작업을 하나도 찾지 못함")
+        write(self.proj, {"docs/plan/phase-2.md": "# 단계 2\n\n- [x] **T-021 옛 작업**\n"})
+        self.assertEqual(self.archive("2", "--apply")[0], 0)
+
+    def test_sub_folder(self):
+        """카드 폴더 안의 폴더와 그것을 가리키는 링크도 함께 옮기고 빈 폴더를 남기지 않는다."""
+        write(self.proj, {"docs/plan/phase-1/img/home/a.txt": "x", "docs/spec/a.md": "[그림](../plan/phase-1/img/home/)\n"})
+        self.set("docs/plan/phase-1/T-002.md", "- 목표: a", "- 목표: [그림](img/), [홈](img/home/)")
+        self.assertEqual(self.archive("1", "--apply")[0], 0)
+        self.assertIn("- 목표: [그림](img/), [홈](img/home/)", self.read("docs/archive/plan/phase-1/T-002.md"))
+        self.assertEqual(self.read("docs/spec/a.md"), "[그림](../archive/plan/phase-1/img/home/)\n")
+        self.assertFalse(os.path.exists(os.path.join(self.proj, "docs", "plan", "phase-1")))
+
+    def test_git_add_fails(self):
+        """옮긴 뒤 git에 올리지 못하면 할 일을 알리고, 다시 불러도 다 됐다고 하지 않는다."""
+        lock = os.path.join(self.proj, ".git", "index.lock")
+        write(self.proj, {".git/index.lock": ""})
+        for _ in range(2):
+            code, out, err = self.archive("1", "--apply")
+            self.assertEqual(code, 1, out + err)
+            self.assertIn("git add -A -- docs/plan/phase-1.md docs/plan/phase-1/ docs/archive/plan/phase-1.md docs/archive/plan/phase-1/", out)
+        os.remove(lock)
+        git(self.proj, "add", "-A", "--", "docs/plan/phase-1.md", "docs/plan/phase-1/", "docs/archive/plan/phase-1.md", "docs/archive/plan/phase-1/")
+        self.assertEqual(self.archive("1", "--apply")[0], 0)
+
+    def test_bom_and_outside_docs(self):
+        """BOM이 있는 문서와 docs/ 밖의 계획·일지 폴더에서도 된다."""
+        root = os.path.join(self.tmp, "outside")
+        write(root, {
+            "docs/.docket.json": json.dumps({"paths": {"plan": "work/plan/", "log": "work/log/"}}),
+            "work/plan/phase-1.md": "\ufeff" + self.PHASE.replace("../spec/a.md", "../../docs/a.md"), "docs/a.md": "[단계](../work/plan/phase-1.md)\n",
+            "work/plan/phase-1/T-001.md": card("T-001", "저장", "완료"), "work/plan/phase-1/T-002.md": card("T-002", "목록", "완료"),
+            "work/plan/roadmap.md": "\ufeff" + roadmap((1, "phase-1.md", "진행")), "work/log/2026-01.md": "## T-001 저장 — 2026-01-02\n\n## T-002 목록 — 2026-01-02\n"})
+        git_init(root)
+        code, out, err = run(["archive", "1", "--root", root, "--apply"])
+        self.assertEqual((code, err), (0, ""), out)
+
+        def text(rel):
+            with open(os.path.join(root, *rel.split("/")), encoding="utf-8") as f:
+                return f.read()
+        phase = text("docs/archive/plan/phase-1.md")
+        self.assertTrue(phase.startswith("\ufeff# 단계 1"))
+        self.assertIn("완료, [일지](../../../work/log/2026-01.md)", phase)
+        self.assertIn("[스펙](../../a.md)", phase)
+        self.assertEqual(text("docs/a.md"), "[단계](archive/plan/phase-1.md)\n")
+        self.assertTrue(text("work/plan/roadmap.md").startswith("\ufeff# 로드맵"))
+        self.assertIn("[phase-1.md](../../docs/archive/plan/phase-1.md) | 완료 |", text("work/plan/roadmap.md"))
+
+    def test_place_taken(self):
+        for rel in ("docs/archive/plan/phase-1.md", "docs/archive/plan/phase-1/note.txt"):
+            with self.subTest(rel):
+                write(self.proj, {rel: "내 메모\n"})
+                self.refused("1", "옮길 자리에 이미 파일이 있음")
+                shutil.rmtree(os.path.join(self.proj, "docs", "archive"))
+
+    def test_other_job(self):
+        write(self.proj, {"docs/STATUS.md": "# 현황\n\n- 진행 중: 문서 개정 (T-003 전)\n"})
+        self.refused("1", "다른 특수 작업이 진행 중: 문서 개정 (T-003 전)")
+        write(self.proj, {"docs/STATUS.md": "# 현황\n\n- 진행 중: 단계 정리 (단계 1)\n"})
+        self.assertEqual(self.archive("1", "--apply")[0], 0)
+        self.assertIn("- 진행 중: 단계 정리 (단계 1)", self.read("docs/STATUS.md"))
+
+    def test_phase_list(self):
+        """줄이 없거나 단계 목록이 없으면 옮기지 않는다. 링크가 없는 줄은 단계 번호로 찾는다."""
+        write(self.proj, {"docs/plan/roadmap.md": roadmap((2, "phase-2.md", "대기"))})
+        self.refused("1", "docs/plan/phase-1.md의 줄이 없음")
+        write(self.proj, {"docs/plan/roadmap.md": roadmap((1, "phase-2.md", "대기"))})  # 번호는 같지만 다른 파일을 가리킨다
+        self.refused("1", "docs/plan/phase-1.md의 줄이 없음")
+        os.remove(os.path.join(self.proj, "docs", "plan", "roadmap.md"))
+        self.refused("1", "단계 목록 docs/plan/roadmap.md이 없음")
+        write(self.proj, {"docs/plan/roadmap.md": roadmap((1, "없음", "보류 (준비 중)")).replace("된다", "`a|b`가 된다")})
+        self.assertEqual(self.archive("1", "--apply")[0], 0)
+        self.assertIn("| 1 | 이름 1: 목표 | `a|b`가 된다 | [phase-1.md](../archive/plan/phase-1.md) | 완료 |", self.read("docs/plan/roadmap.md"))
+
+    def test_track(self):
+        """이름 붙은 트랙은 단계 목록에 줄이 없어도 된다."""
+        write(self.proj, {
+            "docs/plan/phase-ble.md": "# 트랙 BLE\n\n## 작업\n\n- [T-011](phase-ble/T-011.md) 연결 — 완료\n",
+            "docs/plan/phase-ble/T-011.md": card("T-011", "연결", "완료"),
+        })
+        code, out, err = self.archive("BLE", "--apply")
+        self.assertEqual((code, err), (0, ""), out)
+        for s in ("이름 붙은 트랙이라 그대로 둠", "머리말에 상태가 없어", "일지에 항목이 없어 링크를 붙이지 않은 작업: T-011"):
+            self.assertIn(s, out)
+        self.assertEqual(self.read("docs/archive/plan/phase-ble.md"), "# 트랙 BLE\n\n## 작업\n\n- [T-011](phase-ble/T-011.md) 연결 — 완료\n")
+        self.assertTrue(os.path.isfile(os.path.join(self.proj, "docs/archive/plan/phase-ble/T-011.md")))
+        for name, named in (("phase-v2", True), ("phase-2-board", False), ("phase-3", False), ("step4", False), ("first", True)):
+            with self.subTest(name):
+                self.assertEqual(docket_archive.is_named("docs/plan/" + name + ".md"), named)
+
+    def test_archived_before_loose_name(self):
+        """이미 보관한 단계 1을 다시 부르면 번호로 끝나는 다른 트랙을 고르지 않는다."""
+        write(self.proj, {"docs/plan/phase-ble-1.md": "# 트랙\n\n- [T-011](phase-ble-1/T-011.md) 연결 — 완료\n", "docs/plan/phase-ble-1/T-011.md": card("T-011", "연결", "완료"),
+                          "docs/plan/roadmap.md": roadmap((1, "phase-1.md", "진행"), ("BLE", "phase-ble-1.md", "진행"))})
+        self.assertEqual(self.archive("1", "--apply")[0], 0)
+        code, out, _ = self.archive("1", "--apply")
+        self.assertEqual(code, 0)
+        self.assertIn("이미 보관된 단계입니다: docs/archive/plan/phase-1.md", out)
+        self.assertTrue(os.path.isfile(os.path.join(self.proj, "docs/plan/phase-ble-1.md")))
+
+    def test_which_phase(self):
+        for args in ((), ("1", "2"), ("--force",), (" ",)):
+            with self.subTest(args):
+                self.assertEqual(self.archive(*args)[0], 2)
+        self.refused("9", "단계 파일을 찾지 못했습니다: 9")
+        self.assertEqual(run(["archive", "1", "--root", self.plain])[0], 2)
+        cases = [("1", ["phase-1.md", "phase-11.md"], ["phase-1.md"]), ("1", ["step1.md", "step11.md"], ["step1.md"]), ("2", ["a2.md", "b2.md"], ["a2.md", "b2.md"]),
+                 ("단계 3", ["phase-3.md"], ["phase-3.md"]), ("first", ["first.md", "phase-first.md"], ["first.md"]), ("phase-1", ["phase-1.md"], ["phase-1.md"]),
+                 ("BLE", ["phase-ble.md"], ["phase-ble.md"]), ("7", ["phase-07.md"], ["phase-07.md"])]
+        for name, files, want in cases:
+            with self.subTest(name=name, files=files):
+                self.assertEqual(docket_archive.find_phase(["docs/plan/" + f for f in files], [], name)[0], ["docs/plan/" + f for f in want])
+
+    def test_other_names(self):
+        """표준이 아닌 단계 파일의 이름과 폴더에서도 된다 (공용 표 PHASE_FILES)."""
+        for n, (paths, phases, _, _) in enumerate(PHASE_FILES):
+            with self.subTest(paths):
+                root = os.path.join(self.tmp, f"other{n}")
+                phase = phases[0]
+                stem, plan = os.path.basename(phase)[:-3], paths.get("plan", "docs/plan/")
+                link = os.path.relpath(phase, plan).replace("\\", "/")
+                write(root, {
+                    "docs/.docket.json": json.dumps({"paths": paths}), phase: f"# 단계\n\n- 상태: 확정\n\n- [T-001]({stem}/T-001.md) 가 — 완료\n",
+                    f"{phase[:-3]}/T-001.md": card("T-001", "가", "완료"), plan + "roadmap.md": roadmap((1, link, "진행")), "docs/log/2026-01.md": "# 일지\n\n## T-001 가 — 2026-01-01\n"})
+                git_init(root)
+                code, out, err = run(["archive", stem, "--root", root, "--apply"])
+                self.assertEqual((code, err), (0, ""), out)
+                with open(os.path.join(root, "docs/archive/plan", stem + ".md"), encoding="utf-8") as f:
+                    self.assertIn(f"- [T-001]({stem}/T-001.md) 가 — 완료, [일지](../../log/2026-01.md)", f.read())
+                with open(os.path.join(root, plan, "roadmap.md"), encoding="utf-8") as f:
+                    self.assertIn("| 완료 |", f.read())
+                self.assertTrue(os.path.isfile(os.path.join(root, "docs/archive/plan", stem, "T-001.md")))
+                self.assertFalse(os.path.exists(os.path.join(root, *phase[:-3].split("/"))))
+
+    def test_put_back(self):
+        """옮기다 실패하면 git이 무시하는 파일까지 모두 되돌린다."""
+        write(self.proj, {".gitignore": "*.tmp\n", "docs/plan/phase-1/a.tmp": "x"})
+        before, dirs, real = tree(self.proj), sorted(d for d, _, _ in os.walk(self.proj) if ".git" not in d), os.rename
+        for at in (1, 3):
+            with self.subTest(at):
+                calls, out, err = [], io.StringIO(), io.StringIO()
+
+                def rename(a, b):
+                    calls.append(a)
+                    if len(calls) == at:
+                        raise PermissionError(13, "Permission denied")
+                    real(a, b)
+                with mock.patch.object(os, "rename", rename), contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                    code = docket_archive.main(["archive", "1", "--root", self.proj, "--apply"])
+                self.assertEqual(code, 1)
+                self.assertIn("아무것도 바꾸지 않았습니다.", err.getvalue())
+                self.assertEqual((tree(self.proj), sorted(d for d, _, _ in os.walk(self.proj) if ".git" not in d)), (before, dirs))
+        self.assertEqual(self.archive("1", "--apply")[0], 0)
+        self.assertEqual(self.read("docs/archive/plan/phase-1/a.tmp"), "x")
+
+    def test_not_utf8(self):
+        raw = spoil(self.proj, "docs/spec/a.md")
+        code, out, err = self.archive("1", "--apply")
+        self.assertEqual(code, 1)
+        self.assertIn("docs/spec/a.md 파일이 UTF-8이 아니어서 멈췄습니다", err)
+        with open(os.path.join(self.proj, "docs/spec/a.md"), "rb") as f:
+            self.assertEqual(f.read(), raw)
+        self.assertTrue(os.path.isfile(os.path.join(self.proj, "docs/plan/phase-1.md")))
+
+    def test_without_git(self):
+        shutil.copytree(os.path.join(self.proj, "docs"), os.path.join(self.plain, "docs"))
+        code, out, _ = run(["archive", "1", "--root", self.plain, "--apply"])
+        self.assertEqual(code, 1)
+        self.assertIn("git 저장소가 아님", out)
 
 
 class DefaultPattern(Base):

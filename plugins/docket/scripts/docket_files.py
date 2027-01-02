@@ -135,6 +135,26 @@ def move_files(root, moves, new):
             f"되돌리지 못한 파일: {', '.join(left)}. git status로 확인하세요." if left else "아무것도 바꾸지 않았습니다."), left) from None
 
 
+def remove_empty(root, moves):
+    """파일을 옮긴 뒤 비게 된 폴더를 지운다. 무엇이든 남아 있는 폴더는 지워지지 않는다."""
+    dirs = set()
+    for f in moves:
+        while os.path.dirname(f):
+            f = os.path.dirname(f)
+            dirs.add(f)
+    for d in sorted(dirs, key=len, reverse=True):
+        try:
+            os.rmdir(os.path.join(root, d))
+        except OSError:
+            pass
+
+
+def top_docs(root, docs):
+    """링크를 함께 고칠 루트의 CLAUDE.md와 README.md. docs에 든 문서의 링크(symlink)이면 한 번만 고치도록 뺀다."""
+    real = {os.path.realpath(os.path.join(root, f)) for f in docs}
+    return [f for f in ("CLAUDE.md", "README.md") if os.path.isfile(os.path.join(root, f)) and os.path.realpath(os.path.join(root, f)) not in real]
+
+
 def git(root, *args):
     r = subprocess.run(["git", "-c", "core.quotepath=off", *args], cwd=root, capture_output=True, text=True, encoding="utf-8", errors="replace")
     return r.returncode, r.stdout, r.stderr

@@ -16,13 +16,12 @@ import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from docket_format import card_field, map_links, moved_link  # noqa: E402
-from docket_files import CannotWrite, default_root, git, move_files, NotUtf8, open_repo, read_text, stop_not_utf8  # noqa: E402
+from docket_format import HISTORY_ROW, card_field, map_links, moved_link  # noqa: E402
+from docket_files import CannotWrite, default_root, git, move_files, NotUtf8, open_repo, read_text, remove_empty, stop_not_utf8, top_docs  # noqa: E402
 from docket_paths import DEFAULTS, Layout, load_marker, marker_path, PLAN_DOCS  # noqa: E402
 
 NEW_PLAN = DEFAULTS["plan"]
 UNDO = "시작할 때 커밋하지 않은 변경이 없었으므로 git stash -u를 하면 옮기기 전으로 돌아갑니다 (git이 무시하는 파일은 직접 되돌리세요)."
-HISTORY = re.compile(r"^\|\s*\d+\.\d+\s*\|")
 
 
 def standard(name):
@@ -159,7 +158,7 @@ class Move:
                         return head + to[len(self.new_arc):] + t[len(core):]
                 return t
             rx = re.compile(r"(?<![\w./*-])[A-Za-z][\w-]*(?:[/.][\w.-]+)*/?(?![\w*])")
-            text = "\n".join(ln if HISTORY.match(ln) else rx.sub(word, ln) for ln in text.split("\n"))
+            text = "\n".join(ln if HISTORY_ROW.match(ln) else rx.sub(word, ln) for ln in text.split("\n"))
         return re.sub(r"\x00(\d+)\x00", lambda m: keep[int(m.group(1))], text), links, words
 
     def new_marker(self):
@@ -199,9 +198,7 @@ class Move:
         blocks = self.blockers()
         edits, links, words = {}, 0, 0
         docs = [x for x in self.files if x.endswith(".md")]
-        real = {os.path.realpath(os.path.join(self.root, x)) for x in docs}  # 루트의 문서가 docs/ 문서의 링크이면 한 번만 고친다
-        tops = [x for x in ("CLAUDE.md", "README.md") if os.path.isfile(os.path.join(self.root, x)) and os.path.realpath(os.path.join(self.root, x)) not in real]
-        for f in docs + tops:
+        for f in docs + top_docs(self.root, docs):
             old = self.read(f)
             new, a, b = self.rewrite(f, old)
             if new != old:
@@ -231,11 +228,7 @@ class Move:
         data = self.new_marker()
         new = {f: text.encode("utf-8") for f, text in edits.items()}
         move_files(self.root, self.map, {**new, marker: (json.dumps(data, ensure_ascii=False, indent=2) + "\n").encode("utf-8")})
-        for d in sorted({os.path.dirname(a) for a in self.map}, key=len, reverse=True):
-            try:
-                os.rmdir(os.path.join(self.root, d))  # 빈 폴더만 지워진다
-            except OSError:
-                pass
+        remove_empty(self.root, self.map)
         code, _, err = git(self.root, "add", "-A", "--", "docs", marker, *[x for x in ("CLAUDE.md", "README.md") if x in edits])
         if code:
             print("옮겼지만 git add에 실패했습니다: " + err.strip())

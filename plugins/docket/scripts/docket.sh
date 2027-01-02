@@ -5,6 +5,7 @@
 #   sh docket.sh card <작업 ID> <상태> [막힘 이유] [--root 폴더]    카드·목록·묶음 줄·STATUS 상태를 함께 바꿈 (대기|진행|검증대기|완료|막힘)
 #   sh docket.sh job <문서개정|구조점검|묶음검증|단계정리> <시작 [대상]|끝> [--root 폴더]  특수 작업이 진행 중임을 STATUS에 적고 지움
 #   sh docket.sh rev <문서> '<바뀐 내용>' '<이유 ID>' [--major] [--root 폴더]  문서의 리비전, 날짜, 변경 이력, 이력 보관을 맞춤
+#   sh docket.sh archive <단계 번호나 트랙 이름> [--apply] [--root 폴더]  끝난 단계를 archive/plan/으로 옮기고 링크와 단계 목록을 고침
 #   sh docket.sh relocate [저장소 폴더] [--apply]                  단계 문서와 카드를 표준 위치(docs/plan/)로 옮기고 링크를 고침
 #   sh docket.sh shot <시안.html> [출력.png] [--size WxH]           시안 이미지 (<http(s)://주소> <출력.png>로 구현 화면, compare로 두 그림을 나란히: 시안과 구현, 이전과 이후)
 # 종료 코드 127 = Python 3을 찾지 못해 실행하지 못함 (훅은 0). 그 밖의 코드는 각 스크립트의 것이고,
@@ -71,9 +72,10 @@ run() {
     card) $py "$here/docket_card.py" "$@" ;;
     job) $py "$here/docket_job.py" "$@" ;;
     rev) $py "$here/docket_rev.py" "$@" ;;
+    archive) $py "$here/docket_archive.py" "$@" ;;
     relocate) $py "$here/docket_relocate.py" "$@" ;;
     shot) $py "$here/docket_shot.py" "$@" ;;
-    *) echo "사용법: sh docket.sh hook <이름> | precheck [폴더] | card <작업 ID> <상태> [이유] [--root 폴더] | job <종류> <시작 [대상]|끝> [--root 폴더] | rev <문서> <바뀐 내용> <이유 ID> [--major] [--root 폴더] | relocate [폴더] [--apply] | shot <시안.html> [출력.png] | shot <주소> <출력.png> | shot compare <이전.png> <이후.png> <출력.png>" >&2; exit 2 ;;
+    *) echo "사용법: sh docket.sh hook <이름> | precheck [폴더] | card <작업 ID> <상태> [이유] [--root 폴더] | job <종류> <시작 [대상]|끝> [--root 폴더] | rev <문서> <바뀐 내용> <이유 ID> [--major] [--root 폴더] | archive <단계 번호나 트랙 이름> [--apply] [--root 폴더] | relocate [폴더] [--apply] | shot <시안.html> [출력.png] | shot <주소> <출력.png> | shot compare <이전.png> <이후.png> <출력.png>" >&2; exit 2 ;;
   esac
 }
 

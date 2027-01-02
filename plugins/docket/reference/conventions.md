@@ -245,7 +245,7 @@ Changing documents during development:
 ## 12. Size and archive
 
 - A document over `limits.docLines` (default 300) lines is split. Card files count too; a card that long is split into `a`/`b` cards.
-- At the end of a phase: each list line of the phase file gets a log link (`- [T-012](phase-2/T-012.md) <이름> — 완료, [일지](../../log/YYYY-MM.md)`); then the phase file and its card folder move to `archive/plan/` (`git mv`, so the list links keep working and card bodies stay whole for search). In the moved files only relative links are changed: they are one level deeper now. Replaced ADRs, finished feedback and checklist items now enforced by tools also move to `archive/` (same structure as `docs/`). The mockup folder `docs/ui/phase-N/` stays where it is (§16).
+- At the end of a phase: each list line of the phase file gets a log link (`- [T-012](phase-2/T-012.md) <이름> — 완료, [일지](../../log/YYYY-MM.md)`); then the phase file and its card folder move to `archive/plan/`, so the list links keep working and card bodies stay whole for search. `docket.sh archive <N or track name> --apply` does this, with the row in `plan/roadmap.md` and the links (without `--apply` it only shows); it changes nothing while a card of the phase is not `완료`. In the moved files only relative links are changed: they are one level deeper now. Replaced ADRs, finished feedback and checklist items now enforced by tools also move to `archive/` (same structure as `docs/`). The mockup folder `docs/ui/phase-N/` stays where it is (§16).
 - Before archiving, move constraints that still apply into the spec or the checklist.
 - Specs hold the current what and how; the why lives in ADRs.
 
