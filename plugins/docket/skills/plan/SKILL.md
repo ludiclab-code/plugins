@@ -42,6 +42,7 @@ Splitting rules (conventions §6):
 - Checkable: the done criterion is an observable result, reusing the PRD acceptance wording (exact output text, exit codes) where a REQ applies. "Tests exist" or "works well" is not a done criterion.
 - Size S / M / L is information, not a reason to split. An L card stays whole when it gives one result and fits one session; split it when it does not. In the summary, say in one line why each L card is one card.
 - The first task of phase 1 usually sets up the skeleton so the build and test commands from `tech-stack.md` actually run.
+- A card that makes or changes a test, build or device tool to which the rules of conventions §17 apply (slow, or uses a device) takes them into its 완료 기준 (only what applies), and the command table into 바뀔 것 같은 문서.
 - Order follows the architecture's dependency rules (lower layers first) and NFR risk (verify risky assumptions early). `선행 작업` names real dependencies only.
 - Kind `기능` changes behavior; `정리` restructures without behavior change and needs tests that pass before and after.
 - Verification batches (conventions §6), when the project's full check is slow (a long build, flashing, a device or hardware check; see `tech-stack.md` and the test strategy). Plan them together with splitting and order:

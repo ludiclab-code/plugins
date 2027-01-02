@@ -30,7 +30,7 @@ Areas, in order (skip those that do not apply, and say why):
 1. 언어와 런타임
 2. 프레임워크·주요 라이브러리
 3. 데이터 저장 (형식, 위치, 저장 방식 — tie it to data-safety principles if any)
-4. 테스트 (framework, how to run, what kinds)
+4. 테스트 (framework, how to run, what kinds; when the full run will be slow or needs a device, whether the choice allows what conventions §17 asks of test tools)
 5. 빌드·배포·실행 방법 (packaging, target platforms, CI if wanted)
 6. 개발 환경 (tools to install, formatter, linter)
 7. 외부 서비스 (only if the PRD needs any; costs and rate limits)
